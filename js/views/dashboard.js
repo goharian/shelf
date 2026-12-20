@@ -1,104 +1,119 @@
-import { CATEGORIES, CATEGORY_MAP, MARVEL_URL } from '../data/constants.js';
-import { overallStats, categoryStats, nowPlaying, sortSwByRelease, completionsByDay, dayKey } from '../data/selectors.js';
-import { esc, formatNumber } from '../ui/dom.js';
-import { icon } from '../ui/icons.js';
-import { categoryChip, progressBar, progressRing, priorityBadge, animateIn, setBar, setRing, poster, hydratePosters } from '../ui/components.js';
+// Dashboard: the "save point" — a living pixel world, an XP-style HUD, the quest log of what's in
+// progress, one card per world (each with its own animated diorama) and the activity map.
+
+import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
+import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } from '../data/selectors.js';
+import { esc } from '../ui/dom.js';
+import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { say } from '../ui/dialogue.js';
+import { setup, spriteURL, animate } from '../pixel/pixel.js';
+import * as S from '../pixel/sprites.js';
+import { DIORAMAS } from '../pixel/dioramas.js';
+import { mountWorld } from '../pixel/world.js';
+import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg } from '../pixel/theme.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
+const SW_LABEL = Object.fromEntries(SW_STATUSES.map((s) => [s.id, s.label]));
+const HUD_IMG = {};
+const hudImg = (k) => (HUD_IMG[k] ??= spriteURL(S.HUD[k].rows, S.HUD[k].pal, 2));
 
-function summary(state) {
+function hudHTML(state) {
   const s = overallStats(state);
-  const rest = s.total - s.completed - s.inProgress;
-  const w = (n) => (s.total ? (n / s.total) * 100 : 0);
+  const SEG = 40;
+  const lit = Math.round((s.percent / 100) * SEG);
+  const level = Math.max(1, Math.floor(s.completed / 5) + 1);
+  const slot = (img, value, label, cls = '') => `
+    <div class="slot ${cls}"><span class="slot__icon"><img src="${img}" alt=""></span>
+      <span class="slot__v num">${value}</span><span class="slot__l">${label}</span></div>`;
   return `
-    <section class="summary card reveal">
-      <div data-ref="ring">${progressRing(s.percent, { size: 140, label: `${s.percent}% מהבקלוג הושלמו` })}</div>
-      <div class="summary__body">
-        <div class="stats">
-          <div class="stat"><span class="stat__label">${icon('layers', { size: 15 })}סה״כ פריטים</span><b class="stat__value" data-ref="total">${formatNumber(s.total)}</b></div>
-          <div class="stat stat--done"><span class="stat__label">${icon('checkCircle', { size: 15 })}הושלמו</span><b class="stat__value" data-ref="done">${formatNumber(s.completed)}</b></div>
-          <div class="stat stat--active"><span class="stat__label">${icon('play', { size: 15 })}בתהליך</span><b class="stat__value" data-ref="active">${formatNumber(s.inProgress)}</b></div>
-        </div>
-        <div class="stack" aria-hidden="true">
-          <span class="stack__seg stack__seg--done" data-ref="seg-done" style="width:${w(s.completed)}%"></span>
-          <span class="stack__seg stack__seg--active" data-ref="seg-active" style="width:${w(s.inProgress)}%"></span>
-          <span class="stack__seg stack__seg--rest" data-ref="seg-rest" style="width:${w(rest)}%"></span>
-        </div>
-        <div class="legend">
-          <span><i class="dot dot--done"></i>הושלם</span>
-          <span><i class="dot dot--active"></i>בתהליך</span>
-          <span><i class="dot dot--rest"></i>מחכה בתור</span>
-        </div>
+    <div class="xp">
+      <div class="xp__top">
+        <span class="xp__lv num">LV ${level}</span>
+        <span class="xp__name">התקדמות כללית</span>
+        <span class="xp__pct num">${s.completed}/${s.total} · ${s.percent}%</span>
       </div>
-    </section>`;
+      <div class="xp__bar" role="progressbar" aria-valuenow="${s.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות כללית">
+        ${Array.from({ length: SEG }, (_, i) => `<i class="${i < lit ? 'on' : ''}"></i>`).join('')}</div>
+      <p class="xp__hint">עוד ${Math.max(0, level * 5 - s.completed)} השלמות לרמה הבאה</p>
+    </div>
+    <div class="slots">
+      ${slot(hudImg('chest'), s.total, 'באוסף')}
+      ${slot(hudImg('trophy'), s.completed, 'הושלמו', 'slot--done')}
+      ${slot(hudImg('sword'), s.inProgress, 'בתהליך', 'slot--active')}
+    </div>`;
 }
 
-/** Up to three posters fanned on each category card: in-progress first, then high priority. */
-function posterStack(state, catId) {
-  const rank = { in_progress: 0, watching: 0, to_watch: 1 };
-  const pool = catId === 'starwars'
-    ? sortSwByRelease(state.starWars).map((t) => ({ ...t, category: 'starwars' }))
-    : state.items.filter((i) => i.category === catId)
-      .map((i, n) => ({ ...i, _n: n }))
-      .sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || (a.priority === 'high' ? 0 : 1) - (b.priority === 'high' ? 0 : 1) || a._n - b._n);
-  const picks = pool.filter((x) => x.status !== 'completed' && x.status !== 'watched' && x.status !== 'abandoned').slice(0, 3);
-  return picks.map((x) => poster(x, { cls: 'poster--mini' })).join('');
-}
-
-function categoryCard(state, c, i) {
-  const s = categoryStats(state, c.id);
-  const unit = c.id === 'starwars' ? 'כותרים' : 'פריטים';
-  const meta = s.total
-    ? `${s.total} ${unit} · ${s.completed} הושלמו${s.inProgress ? ` · ${s.inProgress} ${c.id === 'starwars' ? 'בצפייה' : 'בתהליך'}` : ''}`
-    : 'עדיין ריק — זה הזמן להוסיף';
-  return `
-    <a class="cat-card reveal" href="${href(c.id)}" style="--c:${c.color};--i:${i}" data-cat="${c.id}">
-      <div class="cat-card__top">
-        ${categoryChip(c.id, 42)}
-        <span class="cat-card__stack" data-ref="stack">${posterStack(state, c.id)}</span>
-      </div>
-      <h3 class="cat-card__title">${c.label}</h3>
-      <p class="cat-card__meta" data-ref="meta">${meta}</p>
-      <div class="cat-card__progress">
-        ${progressBar(s.percent, { color: c.color, label: `התקדמות ב${c.label}` })}
-        <span class="cat-card__pct" data-ref="pct">${s.percent}%</span>
-      </div>
-    </a>`;
-}
-
-function marvelCard(i) {
-  return `
-    <a class="cat-card cat-card--marvel reveal" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--c:#f05252;--i:${i}">
-      <div class="cat-card__top">
-        <span class="cat-chip" style="--c:#f05252;--s:42px">${icon('shield', { size: 20 })}</span>
-        <span class="ext-badge">${icon('external', { size: 12 })}אתר חיצוני</span>
-      </div>
-      <h3 class="cat-card__title">מארוול</h3>
-      <p class="cat-card__desc">סדר הצפייה המלא ומעקב אחרי מה שכבר נצפה מנוהלים באתר ייעודי — בלי לשכפל כאן קטלוג.</p>
-      <span class="cat-card__link">לרשימת הצפייה ${icon('chevronLeft', { size: 14 })}</span>
-    </a>`;
-}
-
-function nowPlayingSection(state) {
+function questHTML(state) {
   const list = nowPlaying(state);
-  if (!list.length) return '';
-  const rows = list.slice(0, 8).map((x) => {
-    const c = CATEGORY_MAP[x.category];
-    return `
-      <a class="np-row" href="${href(x.category)}" style="--c:${c.color}">
-        ${poster(x, { cls: 'poster--thumb' })}
-        <span class="np-row__text"><span class="np-row__title"><bdi>${esc(x.title)}</bdi></span><span class="np-row__cat">${c.label}</span></span>
-        ${x.kind === 'item' ? priorityBadge(x.priority, { withLabel: false }) : ''}
-        ${icon('chevronLeft', { size: 16, cls: 'np-row__chev' })}
-      </a>`;
+  const rows = list.slice(0, 8).map((e) => {
+    const cat = CATEGORY_MAP[e.category];
+    const status = e.kind === 'sw' ? SW_LABEL.watching : STATUS_MAP[e.status].label;
+    const doneLabel = e.kind === 'sw' ? 'נצפה' : 'הושלם';
+    return `<li class="quest__row" style="--tint:${TINT[e.category]}">
+      <span class="quest__cursor" aria-hidden="true">▶</span>
+      ${poster(e)}
+      <a class="quest__text" href="${href(e.category)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
+        <span class="quest__title"><bdi>${esc(e.title)}</bdi></span>
+        <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
+      </a>
+      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(e.title)}">✓ ${doneLabel}</button></span>
+    </li>`;
   }).join('');
-  return `
-    <section class="section reveal" data-ref="now">
-      <div class="section__head"><h2 class="section__title">${icon('play', { size: 16 })}בתהליך עכשיו</h2><span class="muted">${list.length}</span></div>
-      <div class="np-list card">${rows}</div>
-    </section>`;
+  return `<div class="quest__frame">
+      <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span></div>
+      ${list.length ? `<ul class="quest__list">${rows}</ul>` : '<p class="quest__empty">אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.</p>'}
+    </div>`;
+}
+
+function cardMeta(s, id) {
+  const unit = id === 'starwars' ? 'כותרים' : 'פריטים';
+  return `<span><b class="num">${s.total}</b> ${unit}</span>
+    <span class="dot-done"><b class="num">${s.completed}</b> ${id === 'starwars' ? 'נצפו' : 'הושלמו'}</span>
+    ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> ${id === 'starwars' ? 'בצפייה' : 'בתהליך'}</span>` : ''}`;
+}
+
+function worldCards(state) {
+  const cards = CATEGORIES.map((c) => {
+    const s = categoryStats(state, c.id);
+    return `<a class="wcard" href="${href(c.id)}" style="--tint:${TINT[c.id]}" data-cat="${c.id}">
+      <span class="wcard__scene"><canvas data-diorama="${c.id}" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME[c.id]}</span></span>
+      <span class="wcard__body">
+        <span class="wcard__head"><img src="${pixelIcon(c.id)}" alt="" width="18" height="18"><span class="wcard__title">${c.label}</span><span class="wcard__pct num" data-ref="pct">${s.percent}%</span></span>
+        ${segBar(s.percent)}
+        <span class="wcard__meta" data-ref="meta">${cardMeta(s, c.id)}</span>
+      </span>
+      ${c.id === 'books' ? `<span class="critter critter--owl" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 3)}" alt=""></span>` : ''}
+    </a>`;
+  }).join('');
+  return `${cards}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
+    <span class="wcard__scene"><canvas data-diorama="marvel" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME.marvel}</span></span>
+    <span class="wcard__body">
+      <span class="wcard__head"><img src="${pixelIcon('marvel')}" alt="" width="18" height="18"><span class="wcard__title">מארוול</span><span class="wcard__pct">↗</span></span>
+      <span class="wcard__ext">רשימת הצפייה המלאה נפתחת באתר חיצוני</span>
+    </span>
+  </a>`;
+}
+
+/** Animated card scenes; returns a disposer. */
+function mountDioramas(root) {
+  const scenes = [...root.querySelectorAll('canvas[data-diorama]')].map((cv) => ({ cv, draw: DIORAMAS[cv.dataset.diorama], ctx: null, W: 0 }));
+  const H = 44;
+  function size() {
+    const scale = innerWidth < 700 ? 2 : 3;
+    scenes.forEach((s) => {
+      const w = Math.ceil(s.cv.parentElement.clientWidth / scale);
+      if (!w || (w === s.W && s.scale === scale)) return;
+      s.W = w; s.scale = scale; s.ctx = setup(s.cv, w, H, scale);
+      s.cv.parentElement.style.height = `${H * scale + 3}px`;
+    });
+  }
+  size();
+  const ro = new ResizeObserver(size);
+  ro.observe(root);
+  const stop = animate((f) => scenes.forEach((s) => s.ctx && s.draw(s.ctx, s.W, H, f)));
+  return () => { stop(); ro.disconnect(); };
 }
 
 const WEEKS = 26;
@@ -167,74 +182,83 @@ function activitySection(state) {
 
 function template(state) {
   return `
-    <section class="page-head reveal">
-      <div>
-        <p class="eyebrow">2027 ואילך</p>
-        <h1 class="page-title">הבקלוג שלי</h1>
-        <p class="page-sub">מה לשחק, לקרוא, לראות ולשמוע — בקצב שלי.</p>
+    <header class="world" data-ref="world" aria-label="העולם">
+      <canvas data-layer="far" aria-hidden="true"></canvas>
+      <canvas data-layer="mid" aria-hidden="true"></canvas>
+      <canvas data-layer="front" aria-hidden="true"></canvas>
+      <div class="world__spots" aria-hidden="true"></div>
+      <div class="world__title">
+        <p class="eyebrow">קובץ שמירה · 2027 ואילך</p>
+        <h1>הבקלוג שלי</h1>
+        <p class="world__sub">מה לשחק, לקרוא, לראות ולשמוע. בקצב שלי.</p>
       </div>
-      <button type="button" class="btn btn--primary" data-action="add">${icon('plus', { size: 16 })}<span>פריט חדש</span></button>
+      <canvas data-layer="fx" aria-hidden="true"></canvas>
+    </header>
+    <section class="hud px-frame" aria-label="התקדמות">
+      <div class="hud__stats" data-ref="hud">${hudHTML(state)}</div>
+      <button type="button" class="px-btn px-btn--primary hud__add" data-action="add">+ פריט חדש</button>
     </section>
-    ${summary(state)}
-    <section class="section">
-      <div class="section__head"><h2 class="section__title">קטגוריות</h2></div>
-      <div class="cat-grid">
-        ${CATEGORIES.map((c, i) => categoryCard(state, c, i)).join('')}
-        ${marvelCard(CATEGORIES.length)}
-      </div>
+    <section class="block" data-ref="quest">${questHTML(state)}</section>
+    <section class="block">
+      <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + 1}</span></div>
+      <div class="worlds" data-ref="worlds">${worldCards(state)}</div>
     </section>
-    <div data-ref="now-wrap">${nowPlayingSection(state)}</div>
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
 }
 
-export function mountDashboard(root, { store }) {
+export function mountDashboard(root, { store, toggleDone, openEntity }) {
   root.innerHTML = template(store.getState());
-  animateIn(root);
   hydratePosters(root);
-
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
 
+  const stopDioramas = mountDioramas(ref('worlds'));
+  const days = Math.max(1, Math.round((Date.now() - new Date('2026-01-01').getTime()) / 864e5));
+  const world = mountWorld(ref('world'), {
+    onEgg(kind) {
+      if (kind === 'fire') say('נקודת שמירה. ההתקדמות נשמרה.', 'מדורה');
+      if (kind === 'chest') say('זו לא הייתה תיבה. היא מימיק. בפעם הבאה תבדוק פעמיים.', 'תיבה?');
+      if (kind === 'hole') say(`ליד החור השחור, שעה אחת שווה שבע שנים. כאן הבקלוג חיכה רק <b class="num">${days}</b> ימים.`, 'אופק אירועים');
+    },
+  });
+
   async function onClick(e) {
-    if (!e.target.closest('[data-action="add"]')) return;
-    const res = await itemDialog({ category: 'games' });
-    if (res?.action === 'save') {
-      const item = store.addItem(res.data);
-      toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const { action } = el.dataset;
+    if (action === 'add') {
+      const res = await itemDialog({ category: 'games' });
+      if (res?.action === 'save') {
+        const item = store.addItem(res.data);
+        toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+      }
+    } else if (action === 'quest-done') {
+      toggleDone?.(el.dataset.kind, el.dataset.id);
+    } else if (action === 'open' && openEntity) {
+      e.preventDefault();
+      openEntity(el.dataset.cat, el.dataset.id);
     }
   }
   root.addEventListener('click', onClick);
 
   return {
     update(state) {
-      // Patch values in place so transitions play instead of re-rendering everything.
-      const s = overallStats(state);
-      setRing(ref('ring').firstElementChild, s.percent);
-      ref('total').textContent = formatNumber(s.total);
-      ref('done').textContent = formatNumber(s.completed);
-      ref('active').textContent = formatNumber(s.inProgress);
-      const w = (n) => `${s.total ? (n / s.total) * 100 : 0}%`;
-      ref('seg-done').style.width = w(s.completed);
-      ref('seg-active').style.width = w(s.inProgress);
-      ref('seg-rest').style.width = w(s.total - s.completed - s.inProgress);
-
-      CATEGORIES.forEach((c, i) => {
-        const card = root.querySelector(`[data-cat="${c.id}"]`);
-        const tmp = document.createElement('div');
-        tmp.innerHTML = categoryCard(state, c, i);
-        const fresh = tmp.firstElementChild;
-        const stack = ref('stack', fresh).innerHTML;
-        if (ref('stack', card).dataset.sig !== stack.length + stack.slice(0, 400)) {
-          ref('stack', card).innerHTML = stack;
-          ref('stack', card).dataset.sig = stack.length + stack.slice(0, 400);
-        }
-        ref('meta', card).textContent = ref('meta', fresh).textContent;
-        ref('pct', card).textContent = ref('pct', fresh).textContent;
-        setBar(card.querySelector('.bar'), categoryStats(state, c.id).percent);
+      ref('hud').innerHTML = hudHTML(state);
+      ref('quest').innerHTML = questHTML(state);
+      CATEGORIES.forEach((c) => {
+        const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
+        const s = categoryStats(state, c.id);
+        ref('pct', card).textContent = `${s.percent}%`;
+        ref('meta', card).innerHTML = cardMeta(s, c.id);
+        setSeg(card.querySelector('.seg'), s.percent);
       });
-      ref('now-wrap').innerHTML = nowPlayingSection(state).replace('section reveal', 'section');
       ref('activity-wrap').innerHTML = activitySection(state).replace('section reveal', 'section');
       hydratePosters(root);
     },
-    destroy() { root.removeEventListener('click', onClick); },
+    summonDragon() { world.summonDragon(); },
+    destroy() {
+      root.removeEventListener('click', onClick);
+      stopDioramas();
+      world.destroy();
+    },
   };
 }

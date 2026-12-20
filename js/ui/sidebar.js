@@ -1,8 +1,13 @@
 import { CATEGORIES, MARVEL_URL } from '../data/constants.js';
-import { categoryStats } from '../data/selectors.js';
+import { categoryStats, overallStats } from '../data/selectors.js';
 import { icon } from './icons.js';
 import { MOD_LABEL } from './palette.js';
 import { relTime } from './syncDialog.js';
+import { pixelIcon, TINT } from '../pixel/theme.js';
+import { spriteURL, setup, animate } from '../pixel/pixel.js';
+import { HUD } from '../pixel/sprites.js';
+
+const CHEST = spriteURL(HUD.chest.rows, HUD.chest.pal, 3);
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 
@@ -20,30 +25,32 @@ function syncButton(s) {
 }
 
 export function renderSidebar(el, state, activeKey, sync = null) {
-  const link = (key, to, label, iconHtml, count = '') => `
-    <a class="nav__link ${activeKey === key ? 'is-active' : ''}" href="${to}" ${activeKey === key ? 'aria-current="page"' : ''}>
-      ${iconHtml}<span class="nav__label">${label}</span>${count !== '' ? `<span class="nav__count">${count}</span>` : ''}
+  const link = (key, to, label, count, keyHint, ext = false) => `
+    <a class="nav__link ${activeKey === key ? 'is-active' : ''}" href="${to}" ${activeKey === key ? 'aria-current="page"' : ''}
+       ${ext ? 'target="_blank" rel="noopener noreferrer"' : ''} style="--tint:${TINT[key]}">
+      <span class="nav__cursor" aria-hidden="true">▶</span>
+      <img class="nav__px" src="${pixelIcon(key)}" alt="" width="18" height="18">
+      <span class="nav__label">${label}</span>
+      ${count !== '' ? `<span class="nav__count">${count}</span>` : ''}
+      ${ext ? icon('external', { size: 13, cls: 'nav__ext' }) : ''}
+      ${keyHint != null ? `<kbd class="nav__key">${keyHint}</kbd>` : ''}
     </a>`;
 
+  const stats = overallStats(state);
   el.innerHTML = `
     <div class="brand">
-      <span class="brand__mark" aria-hidden="true">${icon('layers', { size: 18 })}</span>
-      <span class="brand__text"><b>מדף</b><small>הבקלוג האישי שלי</small></span>
+      <span class="brand__mark" aria-hidden="true"><img src="${CHEST}" alt="" width="36" height="36"></span>
+      <span class="brand__text"><b>מדף</b><small>קובץ שמירה 01</small></span>
       <button type="button" class="icon-btn sidebar__close" data-action="close-nav" aria-label="סגירת תפריט">${icon('x')}</button>
     </div>
     <button type="button" class="cmdk-btn" data-action="palette" aria-keyshortcuts="Control+K Meta+K">
       ${icon('search', { size: 16 })}<span>חיפוש ופקודות</span><span class="cmdk-btn__keys"><kbd class="kbd">${MOD_LABEL}</kbd><kbd class="kbd">K</kbd></span>
     </button>
     <nav class="nav" aria-label="ניווט ראשי">
-      ${link('dashboard', '#/', 'לוח בקרה', `<span class="nav__icon">${icon('grid', { size: 17 })}</span>`)}
-      <p class="nav__section">קטגוריות</p>
-      ${CATEGORIES.map((c) => link(c.id, href(c.id), c.label,
-        `<span class="nav__icon" style="color:${c.color}">${icon(c.icon, { size: 17 })}</span>`,
-        categoryStats(state, c.id).total)).join('')}
-      <a class="nav__link nav__link--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer">
-        <span class="nav__icon" style="color:#f05252">${icon('shield', { size: 17 })}</span>
-        <span class="nav__label">מארוול</span>${icon('external', { size: 13, cls: 'nav__ext' })}
-      </a>
+      <p class="nav__section">מפת העולם</p>
+      ${link('dashboard', '#/', 'נקודת השמירה', `${stats.percent}%`, 0)}
+      ${CATEGORIES.map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
+      ${link('marvel', MARVEL_URL, 'מארוול', '', null, true)}
     </nav>
     <div class="sidebar__foot">
       <p class="nav__section">סנכרון</p>
@@ -52,6 +59,34 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       <button type="button" class="nav__link nav__btn" data-action="export">${`<span class="nav__icon">${icon('download', { size: 17 })}</span>`}<span class="nav__label">ייצוא ל-JSON</span></button>
       <button type="button" class="nav__link nav__btn" data-action="import">${`<span class="nav__icon">${icon('upload', { size: 17 })}</span>`}<span class="nav__label">ייבוא מגיבוי</span></button>
       <button type="button" class="nav__link nav__btn nav__btn--danger" data-action="reset">${`<span class="nav__icon">${icon('reset', { size: 17 })}</span>`}<span class="nav__label">איפוס לנתוני ההתחלה</span></button>
-      <p class="save-note"><i class="save-dot"></i>${sync?.connected ? 'כל שינוי נשמר ומסונכרן אוטומטית' : 'כל שינוי נשמר אוטומטית בדפדפן'}</p>
+      <div class="save-note">
+        <span class="save-fire" aria-hidden="true"></span>
+        <span><b>המשחק נשמר</b><small>${sync?.connected ? 'כל שינוי נשמר ומסונכרן' : 'כל שינוי נשמר בדפדפן'}</small></span>
+      </div>
     </div>`;
+  mountFire(el.querySelector('.save-fire'));
+}
+
+// A tiny campfire next to "game saved". One animation loop for the whole app; re-renders just move the canvas.
+let fire = null;
+function mountFire(slot) {
+  if (!slot) return;
+  if (!fire) {
+    const cv = document.createElement('canvas');
+    const ctx = setup(cv, 14, 14, 2);
+    animate((f) => {
+      ctx.clearRect(0, 0, 14, 14);
+      ctx.fillStyle = '#5b3a24'; ctx.fillRect(2, 12, 10, 1); ctx.fillStyle = '#6b4a2e'; ctx.fillRect(3, 11, 8, 1);
+      for (let i = -3; i <= 3; i += 1) {
+        const h = Math.max(1, (4 - Math.abs(i)) * 2 - ((f * 7 + i * 3) % 3));
+        for (let k = 0; k < h; k += 1) {
+          const t = k / h;
+          ctx.fillStyle = t < 0.3 ? '#fff1b0' : t < 0.6 ? '#ffad42' : t < 0.85 ? '#f2603a' : '#a8302a';
+          ctx.fillRect(7 + i, 10 - k, 1, 1);
+        }
+      }
+    });
+    fire = cv;
+  }
+  slot.appendChild(fire);
 }

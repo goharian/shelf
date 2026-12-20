@@ -3,9 +3,10 @@ import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { categoryChip, progressBar, setBar, statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
 // Filters survive navigation within the session (per category).
 const uiState = {};
@@ -33,19 +34,7 @@ const select = (ref, label, options, value) => `
 
 function shell(cat, ui) {
   return `
-    <a class="back" href="#/">${icon('chevronRight', { size: 16 })}לוח בקרה</a>
-    <header class="cat-head reveal" style="--c:${cat.color}">
-      ${categoryChip(cat.id, 56)}
-      <div class="cat-head__text">
-        <h1 class="page-title">${cat.label}</h1>
-        <p class="page-sub" data-ref="sub"></p>
-      </div>
-      <div class="cat-head__progress">
-        <span class="cat-head__pct" data-ref="pct"></span>
-        ${progressBar(0, { color: cat.color, label: `התקדמות ב${cat.label}` })}
-      </div>
-      <button type="button" class="btn btn--primary cat-head__add" data-action="add">${icon('plus', { size: 16 })}<span>הוספת ${cat.singular}</span></button>
-    </header>
+    ${pagetopHTML(cat.id, { addLabel: `${cat.singular} חדש` })}
 
     <div class="toolbar reveal">
       <label class="search">
@@ -124,11 +113,7 @@ export function mountCategory(root, { store, params }) {
 
   function render(state) {
     const s = categoryStats(state, cat.id);
-    ref('sub').textContent = s.total
-      ? `${s.total} פריטים · ${s.completed} הושלמו · ${s.inProgress} בתהליך`
-      : 'עדיין אין כאן פריטים';
-    ref('pct').textContent = `${s.percent}%`;
-    setBar(root.querySelector('.cat-head .bar'), s.percent);
+    updatePagehead(root, s);
 
     const all = state.items.filter((i) => i.category === cat.id);
     const list = filterItems(all, { ...ui, category: cat.id });
@@ -243,6 +228,7 @@ export function mountCategory(root, { store, params }) {
   root.addEventListener('change', onChange);
   root.addEventListener('input', onInput);
   render(store.getState());
+  const stopBanner = mountPagetop(root, cat.id);
 
   return {
     update: render,
@@ -251,6 +237,7 @@ export function mountCategory(root, { store, params }) {
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);
+      stopBanner();
     },
   };
 }

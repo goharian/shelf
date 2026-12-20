@@ -14,6 +14,7 @@ import { shortcutsDialog } from './ui/dialogs.js';
 import { mountDashboard } from './views/dashboard.js';
 import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
+import { say, hideDialogue } from './ui/dialogue.js';
 
 const store = createStore(createLocalStorageAdapter());
 const sync = createGistSync({ store });
@@ -38,17 +39,18 @@ function parseRoute() {
     return { key: parts[1], mount: mountCategory, params: { id: parts[1] }, title: CATEGORY_MAP[parts[1]].label };
   }
   if (parts.length) { location.replace('#/'); return null; }
-  return { key: 'dashboard', mount: mountDashboard, title: 'לוח בקרה' };
+  return { key: 'dashboard', mount: mountDashboard, title: 'נקודת השמירה' };
 }
 
 function navigate() {
   const route = parseRoute();
   if (!route) return;
   current?.view.destroy?.();
+  hideDialogue();
   el.view.classList.remove('view--enter');
   void el.view.offsetWidth; // restart the enter animation
   el.view.classList.add('view--enter');
-  const view = route.mount(el.view, { store, params: route.params ?? {} });
+  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity });
   current = { key: route.key, view };
   if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
   document.title = `${route.title} · מדף`;
@@ -155,6 +157,22 @@ document.addEventListener('keydown', (e) => {
   else if (/^Digit[0-8]$/.test(e.code) && !e.shiftKey) {
     const n = Number(e.code.slice(5));
     location.hash = n === 0 ? '#/' : href(CATEGORIES[n - 1].id);
+  }
+});
+
+// ---- Konami code: summons a dragon over the save point ----
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+let kpos = 0;
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+  kpos = e.code === KONAMI[kpos] ? kpos + 1 : e.code === KONAMI[0] ? 1 : 0;
+  if (kpos < KONAMI.length) return;
+  kpos = 0;
+  if (current?.view.summonDragon) {
+    current.view.summonDragon();
+    say('דרקון זומן. +30 חיים לכל הבקלוג.', '↑↑↓↓←→←→BA');
+  } else {
+    say('הדרקון גר בנקודת השמירה. חזור לשם ונסה שוב.', '↑↑↓↓←→←→BA');
   }
 });
 

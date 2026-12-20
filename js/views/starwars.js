@@ -1,10 +1,11 @@
-import { CATEGORY_MAP, SW_STATUSES } from '../data/constants.js';
+import { SW_STATUSES } from '../data/constants.js';
 import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data/selectors.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { categoryChip, progressBar, progressRing, setBar, setRing, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { progressBar, setBar, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { swDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
 const ui = { tab: 'all', query: '', filter: 'all' };
 
@@ -26,20 +27,10 @@ function meter(key, label, iconName) {
 }
 
 function shell() {
-  const cat = CATEGORY_MAP.starwars;
   return `
-    <a class="back" href="#/">${icon('chevronRight', { size: 16 })}לוח בקרה</a>
-    <header class="cat-head reveal" style="--c:${cat.color}">
-      ${categoryChip('starwars', 56)}
-      <div class="cat-head__text">
-        <h1 class="page-title">${cat.label}</h1>
-        <p class="page-sub">רשימת צפייה לפי סדר יציאה — סרטים, סדרות ואנימציה.</p>
-      </div>
-      <button type="button" class="btn btn--primary cat-head__add" data-action="add">${icon('plus', { size: 16 })}<span>הוספת כותר</span></button>
-    </header>
+    ${pagetopHTML('starwars', { addLabel: 'כותר חדש' })}
 
     <section class="sw-progress card reveal">
-      <div data-ref="ring">${progressRing(0, { size: 120, color: cat.color })}</div>
       <div class="sw-progress__meters">
         ${meter('films', 'סרטים', 'film')}
         ${meter('series', 'סדרות ואנימציה', 'tv')}
@@ -123,7 +114,7 @@ export function mountStarWars(root, { store }) {
 
   function render(state) {
     const st = starWarsStats(state);
-    setRing(ref('ring').firstElementChild, st.all.percent);
+    updatePagehead(root, { ...st.all, inProgress: state.starWars.filter((t) => t.status === 'watching').length }, { sw: true });
     for (const key of ['films', 'series', 'all']) {
       ref(`${key}-count`).textContent = `${st[key].completed}/${st[key].total}`;
       ref(`${key}-pct`).textContent = ` · ${st[key].percent}%`;
@@ -196,6 +187,7 @@ export function mountStarWars(root, { store }) {
   root.addEventListener('change', onChange);
   root.addEventListener('input', onInput);
   render(store.getState());
+  const stopBanner = mountPagetop(root, 'starwars');
 
   return {
     update: render,
@@ -204,6 +196,7 @@ export function mountStarWars(root, { store }) {
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);
+      stopBanner();
     },
   };
 }

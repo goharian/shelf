@@ -47,8 +47,8 @@ does **not** work, because browsers block ES modules on `file://`.
 ```
 index.html            App shell
 server.js             Zero-dependency static server
-css/styles.css        Base styles and the classic look (design tokens at the top)
-css/theme-modern.css  The modern look, scoped to [data-theme="modern"]
+css/styles.css        Base layout and component styles
+css/theme-pixel.css   The pixel-art "save point" look (overrides styles.css)
 js/main.js            Bootstrap + hash router
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
@@ -61,8 +61,12 @@ js/data/              Data layer (no DOM)
   merge.js              Merging two versions of the data (per item, newest wins)
   sync.js               Sync with a secret GitHub Gist
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
-                        palette.js = command bar)
-js/views/             dashboard.js, category.js, starwars.js
+                        palette.js = command bar, dialogue.js = easter-egg dialogue box)
+js/views/             dashboard.js, category.js, starwars.js, pagetop.js (banner + page head)
+js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
+                        sprites.js, art.js, world.js (save-point panorama), dioramas.js
+                        (world cards), scenes.js + banner.js (per-page banners and easter eggs),
+                        theme.js (world tints and icons)
 ```
 
 ### Adding cloud sync later

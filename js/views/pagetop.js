@@ -1,0 +1,48 @@
+// The top of every category page: an animated pixel banner for that world (with easter eggs) and
+// the page head (icon, title, progress, add button).
+
+import { CATEGORY_MAP } from '../data/constants.js';
+import { say, chiptune } from '../ui/dialogue.js';
+import { SCENES } from '../pixel/scenes.js';
+import { mountBanner } from '../pixel/banner.js';
+import { TINT, pixelIcon, segBar, setSeg } from '../pixel/theme.js';
+
+export function pagetopHTML(id, { addLabel }) {
+  const cat = CATEGORY_MAP[id];
+  const scene = SCENES[id];
+  return `
+    <div class="pagetop reveal" style="--tint:${TINT[id]}">
+      <header class="banner" aria-label="${scene.place}">
+        <canvas data-layer="bg" aria-hidden="true"></canvas>
+        <canvas data-layer="front" aria-hidden="true"></canvas>
+        <div class="banner__spots" aria-hidden="true"></div>
+      </header>
+      <section class="pagehead">
+        <div class="pagehead__id">
+          <span class="pagehead__icon" aria-hidden="true"><img src="${pixelIcon(id, 4)}" alt=""></span>
+          <div><p class="eyebrow">${scene.place}</p><h1 class="page-title">${cat.label}</h1></div>
+        </div>
+        <div class="pagehead__prog">
+          <div class="pagehead__nums" data-ref="head-nums"></div>
+          ${segBar(0, 30)}
+        </div>
+        <button type="button" class="px-btn px-btn--primary" data-action="add">+ ${addLabel}</button>
+      </section>
+    </div>`;
+}
+
+/** Fill the page head's numbers and bar. `s` is { total, completed, inProgress, percent }. */
+export function updatePagehead(root, s, { sw = false } = {}) {
+  const nums = root.querySelector('[data-ref="head-nums"]');
+  if (!nums) return;
+  nums.innerHTML = `
+    <span><b class="num">${s.completed}/${s.total}</b> ${sw ? 'נצפו' : 'הושלמו'}</span>
+    ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> ${sw ? 'בצפייה' : 'בתהליך'}</span>` : ''}
+    <span class="pagehead__pct num">${s.percent}%</span>`;
+  setSeg(root.querySelector('.pagehead .seg'), s.percent);
+}
+
+/** Start the banner animation; returns a disposer. */
+export function mountPagetop(root, id) {
+  return mountBanner(root.querySelector('.banner'), SCENES[id], { say, extras: { chiptune } });
+}
