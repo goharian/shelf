@@ -2,7 +2,6 @@ import { CATEGORIES, MARVEL_URL } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
 import { icon } from './icons.js';
 import { MOD_LABEL } from './palette.js';
-import { getTheme } from './theme.js';
 import { relTime } from './syncDialog.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -47,12 +46,6 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       </a>
     </nav>
     <div class="sidebar__foot">
-      <p class="nav__section">תצוגה</p>
-      <div class="theme-switch" role="group" aria-label="עיצוב">
-        <button type="button" class="theme-switch__opt" data-action="theme" aria-pressed="${getTheme() === 'modern'}">מודרני</button>
-        <button type="button" class="theme-switch__opt" data-action="theme" aria-pressed="${getTheme() === 'classic'}">קלאסי</button>
-      </div>
-      <button type="button" class="nav__link nav__btn" data-action="shortcuts"><span class="nav__icon">${icon('help', { size: 17 })}</span><span class="nav__label">קיצורי מקלדת</span><kbd class="kbd">?</kbd></button>
       <p class="nav__section">סנכרון</p>
       ${syncButton(sync)}
       <p class="nav__section">גיבוי ונתונים</p>
