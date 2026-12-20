@@ -1,0 +1,133 @@
+/* =========================================================================
+   "Modern" theme — the default look.
+   A precise, product-tool feel: hairline borders, one cool accent, monospaced
+   numbers and metadata, a faint dot grid. Posters stay the loudest thing on screen.
+   Every rule is scoped to [data-theme="modern"]; removing it gives the classic look.
+   ========================================================================= */
+
+[data-theme="modern"] {
+  --bg: #09090b;
+  --bg-2: #0c0d10;
+  --surface: #111215;
+  --surface-2: #16171b;
+  --surface-3: #1f2126;
+  --line: rgba(255, 255, 255, 0.065);
+  --line-2: rgba(255, 255, 255, 0.095);
+  --line-3: rgba(255, 255, 255, 0.15);
+  --text: #ededef;
+  --text-2: #a1a1aa;
+  --text-3: #6e6e78;
+  --accent: #9ba7ff;
+  --primary: #ededef;
+  --primary-ink: #09090b;
+  --done: #4ade80;
+  --active: #fbbf24;
+
+  --radius: 12px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --shadow: none;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Heebo', monospace;
+}
+
+[data-theme="modern"] body {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.2px) 0 0 / 22px 22px,
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme="modern"] ::selection { background: rgba(155, 167, 255, 0.3); }
+
+/* Monospaced numbers and metadata — the "instrument" layer. */
+[data-theme="modern"] :is(
+  .stat__value, .nav__count, .cat-card__pct, .cat-head__pct, .ring__label b, .ring__label small,
+  .sw-meter__val, .tab__count, .sw-item__n, .sw-item__year, .rating b, .tile__rating,
+  .section__head .muted, .activity__facts dd.num, .heat__month, .season, .seasons__count,
+  .results-meta span, .eyebrow
+) {
+  font-family: var(--font-mono);
+  font-feature-settings: 'zero' 1;
+  letter-spacing: 0;
+}
+
+/* ---------- Layout & sidebar ---------- */
+[data-theme="modern"] .sidebar { background: rgba(9, 9, 11, 0.82); backdrop-filter: blur(10px); }
+[data-theme="modern"] .brand__mark { background: var(--accent); color: #0b0d1f; border-radius: 9px; box-shadow: none; }
+[data-theme="modern"] .brand__text b { font-weight: 700; }
+[data-theme="modern"] .nav__section { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; padding-top: 16px; }
+[data-theme="modern"] .nav__link { padding: 7px 10px; font-size: 14px; border-radius: 6px; }
+[data-theme="modern"] .nav__link.is-active { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+[data-theme="modern"] .nav__count { background: none; padding: 0; font-size: 11.5px; min-width: 0; }
+[data-theme="modern"] .save-dot { box-shadow: none; }
+[data-theme="modern"] .cmdk-btn { background: var(--surface); }
+[data-theme="modern"] .topbar { background: rgba(9, 9, 11, 0.85); }
+
+/* ---------- Typography ---------- */
+[data-theme="modern"] .eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--text-3); font-size: 12px; font-weight: 400; letter-spacing: 0.02em;
+}
+[data-theme="modern"] .eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 1px; background: var(--accent); }
+[data-theme="modern"] .page-title { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; }
+[data-theme="modern"] .page-sub { font-size: 15px; }
+[data-theme="modern"] .section { margin-top: 36px; }
+[data-theme="modern"] .section__head { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+[data-theme="modern"] .section__title { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--text); }
+[data-theme="modern"] .section__title .icon { color: var(--accent); }
+[data-theme="modern"] .section__head .muted { font-size: 12px; }
+
+/* ---------- Surfaces ---------- */
+[data-theme="modern"] .card { border-color: var(--line-2); }
+[data-theme="modern"] .modal__card { border-radius: 14px; box-shadow: 0 24px 70px -20px rgba(0, 0, 0, 0.9); }
+[data-theme="modern"] .modal::backdrop, [data-theme="modern"] .palette::backdrop { background: rgba(4, 4, 6, 0.7); }
+
+/* ---------- Buttons & inputs ---------- */
+[data-theme="modern"] .btn { border-radius: 8px; font-weight: 500; }
+[data-theme="modern"] .btn--primary { box-shadow: none; }
+[data-theme="modern"] .input { border-radius: 8px; }
+[data-theme="modern"] .icon-btn { border-radius: 7px; }
+[data-theme="modern"] :focus-visible { outline-color: var(--accent); }
+
+/* ---------- Summary ---------- */
+[data-theme="modern"] .summary { gap: 32px; padding: 24px 26px; }
+[data-theme="modern"] .stat { background: transparent; border-radius: 8px; border-color: var(--line); padding: 12px 14px; }
+[data-theme="modern"] .stat__label { font-size: 12.5px; color: var(--text-3); }
+[data-theme="modern"] .stat__value { font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
+[data-theme="modern"] .stack { height: 6px; border-radius: 2px; }
+[data-theme="modern"] .dot { border-radius: 2px; }
+
+[data-theme="modern"] .ring__track { stroke-width: 6; }
+[data-theme="modern"] .ring__fill { stroke-width: 6; stroke-linecap: butt; filter: none; }
+[data-theme="modern"] .summary .ring__fill { stroke: var(--accent); }
+[data-theme="modern"] .ring__label b { font-weight: 500; letter-spacing: -0.04em; }
+[data-theme="modern"] .ring__label small { font-size: 0.45em; font-weight: 400; color: var(--text-3); }
+
+[data-theme="modern"] .bar { height: 4px; border-radius: 2px; }
+
+/* ---------- Category cards ---------- */
+[data-theme="modern"] .cat-grid { gap: 12px; }
+[data-theme="modern"] .cat-card { border-color: var(--line-2); padding: 16px; transition: border-color 0.2s, background 0.2s; }
+[data-theme="modern"] .cat-card:hover { transform: none; background: var(--surface-2); border-color: color-mix(in srgb, var(--c) 40%, var(--line-2)); }
+[data-theme="modern"] .cat-card::before { height: 1px; }
+[data-theme="modern"] .cat-card__title { font-size: 16px; font-weight: 600; }
+[data-theme="modern"] .cat-card__meta { font-size: 12.5px; color: var(--text-3); }
+[data-theme="modern"] .cat-card--marvel { background: var(--surface); border-color: rgba(240, 82, 82, 0.28); }
+[data-theme="modern"] .cat-card__link { font-weight: 500; }
+[data-theme="modern"] .cat-chip { border-radius: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent); background: color-mix(in srgb, var(--c) 9%, transparent); }
+[data-theme="modern"] .ext-badge { border-radius: 4px; }
+
+/* ---------- Lists, tiles, posters ---------- */
+[data-theme="modern"] .poster { border-radius: 5px; }
+[data-theme="modern"] .poster--mini { border-radius: 3px; }
+[data-theme="modern"] .poster--thumb { border-radius: 4px; }
+[data-theme="modern"] .tile__cover { border-radius: 8px; }
+[data-theme="modern"] .tile__status, [data-theme="modern"] .tile__rating { border-radius: 5px; }
+[data-theme="modern"] .item, [data-theme="modern"] .sw-item { border-radius: 10px; }
+[data-theme="modern"] .status-badge, [data-theme="modern"] .status-select, [data-theme="modern"] .tag { border-radius: 5px; }
+[data-theme="modern"] .season { border-radius: 4px; font-size: 11.5px; }
+[data-theme="modern"] .tab { border-radius: 6px; }
+[data-theme="modern"] .view-toggle, [data-theme="modern"] .view-toggle__btn { border-radius: 7px; }
+[data-theme="modern"] .toast { border-radius: 10px; }
+
+/* ---------- Activity map ---------- */
+[data-theme="modern"] .heat__cell { border-radius: 2px; --heat: var(--accent); }

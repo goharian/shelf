@@ -1,0 +1,171 @@
+// App bootstrap: wires the data layer to the UI and runs a tiny hash router.
+
+import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
+import { createLocalStorageAdapter } from './data/storage.js';
+import { createStore } from './data/store.js';
+import { renderSidebar } from './ui/sidebar.js';
+import { exportBackup, importBackup, resetData } from './ui/backup.js';
+import { toast } from './ui/toast.js';
+import { installPosterListeners } from './ui/components.js';
+import { createPalette, MOD_LABEL } from './ui/palette.js';
+import { shortcutsDialog } from './ui/dialogs.js';
+import { toggleTheme, themeLabel } from './ui/theme.js';
+import { mountDashboard } from './views/dashboard.js';
+import { mountCategory } from './views/category.js';
+import { mountStarWars } from './views/starwars.js';
+
+const store = createStore(createLocalStorageAdapter());
+installPosterListeners();
+
+const el = {
+  app: document.getElementById('app'),
+  sidebar: document.getElementById('sidebar'),
+  view: document.getElementById('view'),
+  importInput: document.getElementById('import-input'),
+};
+
+let current = null; // { key, view }
+let pendingEdit = null; // item to open once the route it lives on has mounted
+const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
+
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
+  if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }
+  if (parts[0] === 'c' && CATEGORY_MAP[parts[1]]) {
+    return { key: parts[1], mount: mountCategory, params: { id: parts[1] }, title: CATEGORY_MAP[parts[1]].label };
+  }
+  if (parts.length) { location.replace('#/'); return null; }
+  return { key: 'dashboard', mount: mountDashboard, title: 'לוח בקרה' };
+}
+
+function navigate() {
+  const route = parseRoute();
+  if (!route) return;
+  current?.view.destroy?.();
+  el.view.classList.remove('view--enter');
+  void el.view.offsetWidth; // restart the enter animation
+  el.view.classList.add('view--enter');
+  const view = route.mount(el.view, { store, params: route.params ?? {} });
+  current = { key: route.key, view };
+  if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
+  document.title = `${route.title} · מדף`;
+  renderSidebar(el.sidebar, store.getState(), route.key);
+  setNavOpen(false);
+  window.scrollTo({ top: 0 });
+}
+
+store.subscribe((state, meta) => {
+  if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
+  current?.view.update(state, meta);
+  renderSidebar(el.sidebar, state, current?.key);
+});
+
+// ---- Mobile navigation drawer ----
+function setNavOpen(open) {
+  el.app.classList.toggle('nav-open', open);
+  document.querySelector('[data-action="open-nav"]')?.setAttribute('aria-expanded', String(open));
+}
+
+// ---- Global actions (sidebar, top bar) ----
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-action]');
+  if (!a) return;
+  switch (a.dataset.action) {
+    case 'open-nav': setNavOpen(true); break;
+    case 'close-nav': setNavOpen(false); break;
+    case 'export': setNavOpen(false); exportBackup(store); break;
+    case 'import': setNavOpen(false); importBackup(store, el.importInput); break;
+    case 'reset': setNavOpen(false); resetData(store); break;
+    case 'palette': setNavOpen(false); palette.open(); break;
+    case 'theme': if (a.getAttribute('aria-pressed') !== 'true') onToggleTheme(); break;
+    case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
+    default: break;
+  }
+});
+
+// ---- Command palette ----
+function openEntity(category, id) {
+  if (current?.key === category) { current.view.openEditor?.(id); return; }
+  pendingEdit = id;
+  location.hash = href(category);
+}
+
+function toggleDone(kind, id) {
+  const state = store.getState();
+  if (kind === 'item') {
+    const item = state.items.find((i) => i.id === id);
+    if (!item) return;
+    const prev = item.status;
+    const next = prev === 'completed' ? 'planned' : 'completed';
+    store.updateItem(id, { status: next });
+    toast(next === 'completed' ? `"${item.title}" סומן כהושלם` : `"${item.title}" הוחזר לתכנון`,
+      { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: prev }) });
+  } else {
+    const before = state.starWars.find((t) => t.id === id);
+    if (!before) return;
+    store.toggleSwWatched(id);
+    const watched = store.getState().starWars.find((t) => t.id === id)?.status === 'watched';
+    toast(watched ? `"${before.title}" סומן כנצפה` : `"${before.title}" סומן כלא נצפה`, {
+      tone: 'success', actionLabel: 'ביטול',
+      onAction: () => { const out = store.removeSwTitle(id); if (out) store.restoreSwTitle(before, out.index); },
+    });
+  }
+}
+
+function onToggleTheme() {
+  toggleTheme();
+  renderSidebar(el.sidebar, store.getState(), current?.key);
+  toast(`העיצוב הוחלף: ${themeLabel()}`);
+}
+
+const palette = createPalette({
+  store,
+  actions: {
+    add: () => el.view.querySelector('[data-action="add"]')?.click(),
+    openEntity,
+    toggleDone,
+    toggleTheme: onToggleTheme,
+    themeLabel: () => `כעת: ${themeLabel()}`,
+    showShortcuts: () => shortcutsDialog(MOD_LABEL),
+    exportData: () => exportBackup(store),
+    importData: () => importBackup(store, el.importInput),
+    resetData: () => resetData(store),
+  },
+});
+
+// ---- Keyboard shortcuts ----
+// Matched by physical key (e.code) so they also work with a Hebrew keyboard layout.
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyK') {
+    e.preventDefault();
+    if (palette.isOpen()) palette.close();
+    else if (!document.querySelector('dialog.modal[open]')) palette.open();
+    return;
+  }
+  if (e.key === 'Escape' && el.app.classList.contains('nav-open')) { setNavOpen(false); return; }
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if (document.querySelector('dialog[open]')) return;
+  const target = e.target;
+  if (target.closest?.('input, textarea, select, [contenteditable="true"]')) {
+    if (e.key === 'Escape' && target.matches('[data-ref="q"]')) target.blur();
+    return;
+  }
+
+  const search = el.view.querySelector('[data-ref="q"]');
+  if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) { e.preventDefault(); shortcutsDialog(MOD_LABEL); }
+  else if (e.code === 'Slash' || e.key === '/') { e.preventDefault(); if (search) { search.focus(); search.select(); } else palette.open(); }
+  else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); el.view.querySelector('[data-action="add"]')?.click(); }
+  else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
+  else if (/^Digit[0-8]$/.test(e.code) && !e.shiftKey) {
+    const n = Number(e.code.slice(5));
+    location.hash = n === 0 ? '#/' : href(CATEGORIES[n - 1].id);
+  }
+});
+
+window.addEventListener('hashchange', navigate);
+navigate();
+
+if (!store.isPersisting()) {
+  toast('שימו לב: הדפדפן חוסם שמירה מקומית, שינויים לא יישמרו', { tone: 'error', duration: 8000 });
+}

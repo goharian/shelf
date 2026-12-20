@@ -1,0 +1,379 @@
+// Modal dialogs. Each returns a Promise with the user's choice; views decide what to do with it.
+
+import { ITEM_CATEGORIES, STATUSES, PRIORITIES, CATEGORY_MAP, DEFAULT_STATUS, DEFAULT_PRIORITY } from '../data/constants.js';
+import { MAX_SW_SEASONS } from '../data/schema.js';
+import { searchPosters, posterShape } from '../data/posters.js';
+import { esc } from './dom.js';
+import { icon } from './icons.js';
+import { poster, hydratePosters } from './components.js';
+
+export function openDialog(html, { onReady, onSubmit } = {}) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'modal';
+    dialog.innerHTML = html;
+    document.body.appendChild(dialog);
+    let done = false;
+
+    // Resolve immediately so the UI behind updates while the closing animation plays.
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+      dialog.classList.add('modal--closing');
+      setTimeout(() => dialog.close(), 140);
+    };
+
+    dialog.addEventListener('close', () => { dialog.remove(); if (!done) { done = true; resolve(null); } });
+    dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    dialog.addEventListener('mousedown', (e) => { if (e.target === dialog) finish(null); });
+    dialog.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-dialog]');
+      if (!btn) return;
+      const kind = btn.dataset.dialog;
+      if (kind === 'close') finish(null);
+      else if (kind === 'confirm') finish(true);
+      else if (kind === 'delete') finish({ action: 'delete' });
+    });
+    const form = dialog.querySelector('form');
+    form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const value = onSubmit ? onSubmit(form) : true;
+      if (value) finish(value);
+    });
+
+    dialog.showModal();
+    onReady?.(dialog);
+  });
+}
+
+const head = (title, sub = '') => `
+  <header class="modal__head">
+    <div><h2 class="modal__title">${esc(title)}</h2>${sub ? `<p class="modal__sub">${sub}</p>` : ''}</div>
+    <button type="button" class="icon-btn" data-dialog="close" aria-label="סגירה">${icon('x')}</button>
+  </header>`;
+
+const foot = ({ isEdit, saveLabel }) => `
+  <footer class="modal__foot">
+    ${isEdit ? `<button type="button" class="btn btn--danger-ghost" data-dialog="delete">${icon('trash', { size: 16 })}<span>מחיקה</span></button>` : ''}
+    <span class="spacer"></span>
+    <button type="button" class="btn btn--ghost" data-dialog="close">ביטול</button>
+    <button type="submit" class="btn btn--primary">${icon('check', { size: 16 })}<span>${saveLabel}</span></button>
+  </footer>`;
+
+function showError(form, name, message) {
+  const input = form.elements[name];
+  const field = input.closest('.field');
+  field.classList.add('field--error');
+  let err = field.querySelector('.field__error');
+  if (!err) {
+    err = document.createElement('span');
+    err.className = 'field__error';
+    field.appendChild(err);
+  }
+  err.textContent = message;
+  input.focus();
+  input.addEventListener('input', () => field.classList.remove('field--error'), { once: true });
+}
+
+
+// ---------------------------------------------------------------------------
+// Poster picker (shared by item & Star Wars dialogs)
+// ---------------------------------------------------------------------------
+function posterField(value) {
+  return `
+    <div class="poster-field" data-poster-field>
+      <input type="hidden" name="poster" value="${esc(value ?? '')}">
+      <div class="poster-field__preview" data-pf-preview></div>
+      <div class="poster-field__side">
+        <span class="field__label">פוסטר</span>
+        <p class="poster-field__hint" data-pf-hint></p>
+        <div class="poster-field__actions">
+          <button type="button" class="btn btn--ghost btn--sm" data-pf="search">${icon('search', { size: 14 })}<span>חיפוש פוסטר</span></button>
+          <button type="button" class="btn btn--ghost btn--sm" data-pf="url">${icon('external', { size: 14 })}<span>קישור לתמונה</span></button>
+          <button type="button" class="btn btn--ghost btn--sm" data-pf="none">${icon('ban', { size: 14 })}<span>ללא</span></button>
+          <button type="button" class="btn btn--ghost btn--sm" data-pf="auto">${icon('reset', { size: 14 })}<span>אוטומטי</span></button>
+        </div>
+        <div class="poster-field__url" data-pf-urlrow hidden>
+          <input class="input input--sm" type="url" dir="ltr" placeholder="https://…/poster.jpg" data-pf-urlinput aria-label="קישור לתמונת פוסטר">
+          <button type="button" class="btn btn--primary btn--sm" data-pf="apply-url">החלה</button>
+        </div>
+      </div>
+      <div class="poster-field__results" data-pf-results hidden></div>
+    </div>`;
+}
+
+function wirePosterField(dialog, getEntity) {
+  const root = dialog.querySelector('[data-poster-field]');
+  const input = root.querySelector('[name=poster]');
+  const preview = root.querySelector('[data-pf-preview]');
+  const hint = root.querySelector('[data-pf-hint]');
+  const results = root.querySelector('[data-pf-results]');
+  const urlRow = root.querySelector('[data-pf-urlrow]');
+  const urlInput = root.querySelector('[data-pf-urlinput]');
+
+  const refresh = () => {
+    const v = input.value;
+    const entity = { ...getEntity(), poster: v || null };
+    preview.innerHTML = poster(entity, { cls: 'poster--fill' });
+    hydratePosters(preview);
+    hint.textContent = v === 'none' ? 'ללא פוסטר — תוצג תמונת הקטגוריה'
+      : v ? 'נבחר ידנית'
+      : 'נמצא אוטומטית לפי השם · אפשר להחליף';
+    root.querySelector('[data-pf=auto]').hidden = !v;
+    root.querySelector('[data-pf=none]').hidden = v === 'none';
+    results.querySelectorAll('[data-pf=pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.url === v)));
+  };
+
+  async function search() {
+    const entity = getEntity();
+    results.hidden = false;
+    if (!entity.title.trim()) { results.innerHTML = '<p class="poster-field__msg">כתבו קודם שם כדי לחפש פוסטר.</p>'; return; }
+    results.innerHTML = '<p class="poster-field__msg"><span class="spinner"></span>מחפש…</p>';
+    let list = [];
+    try { list = await searchPosters(entity, 10); } catch { list = []; }
+    results.innerHTML = list.length
+      ? `<div class="pf-grid pf-grid--${posterShape(entity.category)}">${list.map((c) => `
+          <button type="button" class="pf-cand" data-pf="pick" data-url="${esc(c.url)}" title="${esc(c.label)} · ${esc(c.source)}" aria-pressed="false">
+            <img src="${esc(c.url)}" alt="${esc(c.label)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()">
+            <span>${esc(c.label)}</span>
+          </button>`).join('')}</div>`
+      : '<p class="poster-field__msg">לא נמצאו תוצאות. אפשר לשנות את השם או להדביק קישור לתמונה.</p>';
+    refresh();
+  }
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pf]');
+    if (!b) return;
+    const act = b.dataset.pf;
+    if (act === 'search') search();
+    else if (act === 'url') { urlRow.hidden = !urlRow.hidden; if (!urlRow.hidden) urlInput.focus(); }
+    else if (act === 'apply-url') {
+      const u = urlInput.value.trim();
+      if (!/^https?:\/\/\S+$/i.test(u)) { urlInput.focus(); urlInput.classList.add('input--invalid'); return; }
+      urlInput.classList.remove('input--invalid');
+      input.value = u; urlRow.hidden = true; refresh();
+    }
+    else if (act === 'none') { input.value = 'none'; refresh(); }
+    else if (act === 'auto') { input.value = ''; refresh(); }
+    else if (act === 'pick') { input.value = b.dataset.url; refresh(); }
+  });
+  urlInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); root.querySelector('[data-pf=apply-url]').click(); }
+  });
+  // Re-resolve the automatic poster when the name/category changes.
+  dialog.querySelector('[name=title]').addEventListener('change', refresh);
+  dialog.querySelector('[name=category]')?.addEventListener('change', () => { if (!results.hidden) search(); else refresh(); });
+  dialog.querySelectorAll('[name=format]').forEach((r) => r.addEventListener('change', refresh));
+  refresh();
+}
+
+// ---------------------------------------------------------------------------
+// Generic item
+// ---------------------------------------------------------------------------
+export function itemDialog({ item = null, category = 'games' } = {}) {
+  const isEdit = Boolean(item);
+  const v = item ?? { title: '', category, status: DEFAULT_STATUS, priority: DEFAULT_PRIORITY, notes: '', rating: null };
+
+  const statusChips = STATUSES.map((s) => `
+    <label class="choice" style="--c:${s.color}">
+      <input type="radio" name="status" value="${s.id}" ${s.id === v.status ? 'checked' : ''}>
+      <span>${icon(s.icon, { size: 15 })}${s.label}</span>
+    </label>`).join('');
+
+  const priorityChips = PRIORITIES.map((p) => `
+    <label class="choice choice--seg" style="--c:${p.color}">
+      <input type="radio" name="priority" value="${p.id}" ${p.id === v.priority ? 'checked' : ''}>
+      <span>${p.label}</span>
+    </label>`).join('');
+
+  const ratingChips = ['', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `
+    <label class="rate ${n === '' ? 'rate--none' : ''}">
+      <input type="radio" name="rating" value="${n}" ${String(v.rating ?? '') === String(n) ? 'checked' : ''}>
+      <span>${n === '' ? '—' : n}</span>
+    </label>`).join('');
+
+  const categoryOptions = ITEM_CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === v.category ? 'selected' : ''}>${c.label}</option>`).join('');
+
+  const html = `
+    <form class="modal__card" novalidate>
+      ${head(isEdit ? 'עריכת פריט' : `הוספת ${CATEGORY_MAP[v.category]?.singular ?? 'פריט'}`)}
+      <div class="modal__body">
+        ${posterField(v.poster)}
+        <div class="field-row">
+          <label class="field field--grow">
+            <span class="field__label">שם</span>
+            <input class="input" name="title" value="${esc(v.title)}" dir="auto" maxlength="300" autocomplete="off" placeholder="שם הפריט" required>
+          </label>
+          <label class="field">
+            <span class="field__label">קטגוריה</span>
+            <span class="select-wrap"><select class="input" name="category">${categoryOptions}</select>${icon('chevronDown', { size: 14 })}</span>
+          </label>
+        </div>
+        <fieldset class="field">
+          <legend class="field__label">סטטוס</legend>
+          <div class="choices">${statusChips}</div>
+        </fieldset>
+        <fieldset class="field">
+          <legend class="field__label">עדיפות</legend>
+          <div class="segmented">${priorityChips}</div>
+        </fieldset>
+        <fieldset class="field">
+          <legend class="field__label">דירוג <span class="muted">· אופציונלי, 1–10</span></legend>
+          <div class="rate-row">${ratingChips}</div>
+        </fieldset>
+        <label class="field">
+          <span class="field__label">הערות אישיות</span>
+          <textarea class="input" name="notes" rows="3" dir="auto" placeholder="מה חשוב לזכור? מי המליץ? איפה עצרתי?">${esc(v.notes)}</textarea>
+        </label>
+      </div>
+      ${foot({ isEdit, saveLabel: isEdit ? 'שמירה' : 'הוספה' })}
+    </form>`;
+
+  return openDialog(html, {
+    onReady: (d) => {
+      wirePosterField(d, () => ({ category: d.querySelector('[name=category]').value, title: d.querySelector('[name=title]').value }));
+      if (!isEdit) d.querySelector('[name=title]').focus();
+    },
+    onSubmit: (form) => {
+      const fd = new FormData(form);
+      const title = String(fd.get('title') ?? '').trim();
+      if (!title) { showError(form, 'title', 'צריך לתת שם'); return null; }
+      return {
+        action: 'save',
+        data: {
+          title,
+          category: fd.get('category'),
+          status: fd.get('status'),
+          priority: fd.get('priority'),
+          rating: fd.get('rating') || null,
+          notes: String(fd.get('notes') ?? ''),
+          poster: fd.get('poster') || null,
+        },
+      };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Star Wars title
+// ---------------------------------------------------------------------------
+export function swDialog({ title = null, defaultFormat = 'film' } = {}) {
+  const isEdit = Boolean(title);
+  const v = title ?? { title: '', format: defaultFormat, animated: false, released: String(new Date().getFullYear() + 1), seasons: [false], notes: '' };
+  const year = v.released.slice(0, 4);
+
+  const html = `
+    <form class="modal__card" novalidate>
+      ${head(isEdit ? 'עריכת כותר' : 'הוספת כותר למלחמת הכוכבים', 'הרשימה מסודרת לפי סדר יציאה')}
+      <div class="modal__body">
+        ${posterField(v.poster)}
+        <label class="field">
+          <span class="field__label">שם</span>
+          <input class="input" name="title" value="${esc(v.title)}" dir="auto" maxlength="300" autocomplete="off" required>
+        </label>
+        <div class="field-row">
+          <fieldset class="field">
+            <legend class="field__label">סוג</legend>
+            <div class="segmented">
+              <label class="choice choice--seg"><input type="radio" name="format" value="film" ${v.format === 'film' ? 'checked' : ''}><span>${icon('film', { size: 15 })}סרט</span></label>
+              <label class="choice choice--seg"><input type="radio" name="format" value="series" ${v.format === 'series' ? 'checked' : ''}><span>${icon('tv', { size: 15 })}סדרה</span></label>
+            </div>
+          </fieldset>
+          <label class="field">
+            <span class="field__label">שנת יציאה</span>
+            <input class="input input--num" name="year" type="number" inputmode="numeric" min="1977" max="2100" value="${esc(year)}" required>
+          </label>
+          <label class="field" data-seasons-field ${v.format === 'film' ? 'hidden' : ''}>
+            <span class="field__label">עונות</span>
+            <input class="input input--num" name="seasonCount" type="number" inputmode="numeric" min="1" max="${MAX_SW_SEASONS}" value="${v.seasons.length}">
+          </label>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="animated" ${v.animated ? 'checked' : ''}>
+          <span class="check__box">${icon('check', { size: 13 })}</span>
+          <span>הפקת אנימציה</span>
+        </label>
+        <label class="field">
+          <span class="field__label">הערות אישיות</span>
+          <textarea class="input" name="notes" rows="2" dir="auto">${esc(v.notes)}</textarea>
+        </label>
+      </div>
+      ${foot({ isEdit, saveLabel: isEdit ? 'שמירה' : 'הוספה' })}
+    </form>`;
+
+  return openDialog(html, {
+    onReady: (d) => {
+      wirePosterField(d, () => ({
+        category: 'starwars',
+        title: d.querySelector('[name=title]').value,
+        format: d.querySelector('[name=format]:checked')?.value ?? 'film',
+      }));
+      const field = d.querySelector('[data-seasons-field]');
+      d.querySelectorAll('[name=format]').forEach((r) => r.addEventListener('change', () => { field.hidden = r.value === 'film' && r.checked; }));
+      if (!isEdit) d.querySelector('[name=title]').focus();
+    },
+    onSubmit: (form) => {
+      const fd = new FormData(form);
+      const name = String(fd.get('title') ?? '').trim();
+      if (!name) { showError(form, 'title', 'צריך לתת שם'); return null; }
+      const y = Number(fd.get('year'));
+      if (!Number.isInteger(y) || y < 1977 || y > 2100) { showError(form, 'year', 'שנה לא תקינה'); return null; }
+      const released = String(y) === year && isEdit ? v.released : `${y}-12`;
+      return {
+        action: 'save',
+        data: {
+          title: name,
+          format: fd.get('format'),
+          animated: fd.get('animated') === 'on',
+          released,
+          seasonCount: Number(fd.get('seasonCount')) || 1,
+          notes: String(fd.get('notes') ?? ''),
+          poster: fd.get('poster') || null,
+        },
+      };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Confirm
+// ---------------------------------------------------------------------------
+export function confirmDialog({ title, message, confirmLabel = 'אישור', danger = false }) {
+  const html = `
+    <div class="modal__card modal__card--sm" role="alertdialog" aria-labelledby="confirm-title">
+      <div class="modal__body">
+        <span class="confirm-icon ${danger ? 'confirm-icon--danger' : ''}">${icon(danger ? 'reset' : 'help', { size: 22 })}</span>
+        <h2 class="modal__title" id="confirm-title">${esc(title)}</h2>
+        <p class="modal__text">${esc(message)}</p>
+      </div>
+      <footer class="modal__foot">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-dialog="close">ביטול</button>
+        <button type="button" class="btn ${danger ? 'btn--danger' : 'btn--primary'}" data-dialog="confirm">${esc(confirmLabel)}</button>
+      </footer>
+    </div>`;
+  return openDialog(html, { onReady: (d) => d.querySelector('[data-dialog=close].btn').focus() }).then(Boolean);
+}
+
+/** Read-only list of keyboard shortcuts. */
+export function shortcutsDialog(modLabel) {
+  const k = (...keys) => keys.map((x) => `<kbd class="kbd">${x}</kbd>`).join('');
+  const rows = [
+    [k(modLabel, 'K'), 'חיפוש ופקודות'],
+    [k('/'), 'חיפוש בעמוד הנוכחי'],
+    [k('N'), 'פריט חדש'],
+    [k('0'), 'לוח בקרה'],
+    [k('1') + '–' + k('8'), 'מעבר לקטגוריה'],
+    [k('G'), 'מעבר בין פוסטרים לרשימה'],
+    [k('?'), 'החלון הזה'],
+    [k('esc'), 'סגירה'],
+  ];
+  return openDialog(`
+    <div class="modal__card modal__card--sm">
+      ${head('קיצורי מקלדת', 'כל האתר עובד גם בלי עכבר.')}
+      <div class="modal__body">
+        <dl class="shortcuts">${rows.map(([keys, label]) => `<div class="shortcuts__row"><dt>${label}</dt><dd>${keys}</dd></div>`).join('')}</dl>
+      </div>
+    </div>`);
+}

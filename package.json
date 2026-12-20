@@ -1,0 +1,14 @@
+{
+  "name": "shelf-entertainment-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal entertainment backlog dashboard (Hebrew, RTL). Vanilla JS, no build step, localStorage persistence.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

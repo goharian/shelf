@@ -1,0 +1,98 @@
+// Pure, derived-data functions. No DOM, no storage.
+
+import { PRIORITY_MAP, STATUS_ORDER } from './constants.js';
+
+const collator = new Intl.Collator('he', { sensitivity: 'base', numeric: true });
+const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+
+function tally(list, isDone, isActive) {
+  const total = list.length;
+  const completed = list.filter(isDone).length;
+  const inProgress = list.filter(isActive).length;
+  return { total, completed, inProgress, percent: pct(completed, total) };
+}
+
+const itemDone = (i) => i.status === 'completed';
+const itemActive = (i) => i.status === 'in_progress';
+const swDone = (t) => t.status === 'watched';
+const swActive = (t) => t.status === 'watching';
+
+export function categoryStats(state, categoryId) {
+  if (categoryId === 'starwars') return tally(state.starWars, swDone, swActive);
+  return tally(state.items.filter((i) => i.category === categoryId), itemDone, itemActive);
+}
+
+export function overallStats(state) {
+  const a = tally(state.items, itemDone, itemActive);
+  const b = tally(state.starWars, swDone, swActive);
+  const total = a.total + b.total;
+  const completed = a.completed + b.completed;
+  return { total, completed, inProgress: a.inProgress + b.inProgress, percent: pct(completed, total) };
+}
+
+// ---------- Star Wars ----------
+export const swSection = (t) => (t.format === 'film' && !t.animated ? 'films' : 'series');
+
+export function sortSwByRelease(list) {
+  return [...list].sort((a, b) => a.released.localeCompare(b.released) || a.order - b.order);
+}
+
+export function starWarsStats(state) {
+  const films = state.starWars.filter((t) => swSection(t) === 'films');
+  const series = state.starWars.filter((t) => swSection(t) === 'series');
+  return {
+    films: tally(films, swDone, swActive),
+    series: tally(series, swDone, swActive),
+    all: tally(state.starWars, swDone, swActive),
+  };
+}
+
+// ---------- Items: filter & sort ----------
+export const SORTS = {
+  // Ties keep insertion order (Array#sort is stable), so series like Witcher 1→2→3 stay in sequence.
+  status:   { label: 'סטטוס',          cmp: (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || prio(b) - prio(a) },
+  priority: { label: 'עדיפות',         cmp: (a, b) => prio(b) - prio(a) || STATUS_ORDER[a.status] - STATUS_ORDER[b.status] },
+  title:    { label: 'שם',             cmp: (a, b) => title(a, b) },
+  recent:   { label: 'נוסף לאחרונה',   cmp: (a, b) => b.createdAt.localeCompare(a.createdAt) || title(a, b) },
+};
+function prio(i) { return PRIORITY_MAP[i.priority]?.rank ?? 0; }
+function title(a, b) { return collator.compare(a.title, b.title); }
+
+export function matchesQuery(text, query) {
+  const q = query.trim().toLocaleLowerCase();
+  return !q || text.toLocaleLowerCase().includes(q);
+}
+
+export function filterItems(items, { category, query = '', status = 'all', priority = 'all', sort = 'status' }) {
+  return items
+    .filter((i) => (!category || i.category === category)
+      && (status === 'all' || i.status === status)
+      && (priority === 'all' || i.priority === priority)
+      && matchesQuery(i.title, query))
+    .sort((SORTS[sort] ?? SORTS.status).cmp);
+}
+
+/** Everything currently in progress across the app, for the dashboard. */
+export function nowPlaying(state) {
+  const items = state.items.filter(itemActive).map((i) => ({ kind: 'item', ...i }));
+  const sw = state.starWars.filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
+  return [...items, ...sw];
+}
+
+// ---------- Activity ----------
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export { dayKey };
+
+/** Completions grouped by local day: Map<'YYYY-MM-DD', {title, category}[]>. */
+export function completionsByDay(state) {
+  const map = new Map();
+  const add = (iso, title, category) => {
+    if (!iso) return;
+    const key = dayKey(new Date(iso));
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push({ title, category });
+  };
+  state.items.forEach((i) => { if (i.status === 'completed') add(i.completedAt, i.title, i.category); });
+  state.starWars.forEach((t) => { if (t.status === 'watched') add(t.completedAt, t.title, 'starwars'); });
+  return map;
+}

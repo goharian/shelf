@@ -1,0 +1,256 @@
+import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES } from '../data/constants.js';
+import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
+import { posterShape } from '../data/posters.js';
+import { esc, renderInto, debounce } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { categoryChip, progressBar, setBar, statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { itemDialog } from '../ui/dialogs.js';
+import { toast } from '../ui/toast.js';
+
+// Filters survive navigation within the session (per category).
+const uiState = {};
+// Remember the status an item had before it was quick-completed, so un-checking restores it.
+const prevStatus = new Map();
+
+// Grid (posters) vs list view — a per-category, per-browser convenience preference.
+const VIEW_KEY = 'shelf.view.';
+function loadViewPref(catId) {
+  try { const v = localStorage.getItem(VIEW_KEY + catId); if (v === 'grid' || v === 'list') return v; } catch { /* ignore */ }
+  return 'grid';
+}
+function saveViewPref(catId, v) {
+  try { localStorage.setItem(VIEW_KEY + catId, v); } catch { /* ignore */ }
+}
+
+const select = (ref, label, options, value) => `
+  <label class="select-wrap select-wrap--toolbar">
+    <span class="sr-only">${label}</span>
+    <select class="input input--sm" data-ref="${ref}" aria-label="${label}">
+      ${options.map(([v, l]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${l}</option>`).join('')}
+    </select>
+    ${icon('chevronDown', { size: 14 })}
+  </label>`;
+
+function shell(cat, ui) {
+  return `
+    <a class="back" href="#/">${icon('chevronRight', { size: 16 })}לוח בקרה</a>
+    <header class="cat-head reveal" style="--c:${cat.color}">
+      ${categoryChip(cat.id, 56)}
+      <div class="cat-head__text">
+        <h1 class="page-title">${cat.label}</h1>
+        <p class="page-sub" data-ref="sub"></p>
+      </div>
+      <div class="cat-head__progress">
+        <span class="cat-head__pct" data-ref="pct"></span>
+        ${progressBar(0, { color: cat.color, label: `התקדמות ב${cat.label}` })}
+      </div>
+      <button type="button" class="btn btn--primary cat-head__add" data-action="add">${icon('plus', { size: 16 })}<span>הוספת ${cat.singular}</span></button>
+    </header>
+
+    <div class="toolbar reveal">
+      <label class="search">
+        ${icon('search', { size: 16 })}
+        <span class="sr-only">חיפוש לפי שם</span>
+        <input type="search" class="input" data-ref="q" placeholder="חיפוש לפי שם…" value="${esc(ui.query)}" autocomplete="off" dir="auto">
+      </label>
+      <div class="toolbar__filters">
+        ${select('status', 'סינון לפי סטטוס', [['all', 'כל הסטטוסים'], ...STATUSES.map((s) => [s.id, s.label])], ui.status)}
+        ${select('priority', 'סינון לפי עדיפות', [['all', 'כל העדיפויות'], ...PRIORITIES.map((p) => [p.id, `עדיפות ${p.label}`])], ui.priority)}
+        ${select('sort', 'מיון', Object.entries(SORTS).map(([k, s]) => [k, `מיון: ${s.label}`]), ui.sort)}
+        <div class="view-toggle" role="group" aria-label="תצוגה">
+          <button type="button" class="view-toggle__btn" data-action="view" data-view="grid" aria-pressed="${ui.view === 'grid'}" title="תצוגת פוסטרים" aria-label="תצוגת פוסטרים">${icon('grid', { size: 16 })}</button>
+          <button type="button" class="view-toggle__btn" data-action="view" data-view="list" aria-pressed="${ui.view === 'list'}" title="תצוגת רשימה" aria-label="תצוגת רשימה">${icon('menu', { size: 16 })}</button>
+        </div>
+      </div>
+    </div>
+    <div class="results-meta" data-ref="meta" aria-live="polite"></div>
+    <div class="item-list" data-ref="list"></div>`;
+}
+
+const doneButton = (item, cls = 'item__check') => {
+  const done = item.status === 'completed';
+  return `<button type="button" class="${cls}" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="${cls}-${esc(item.id)}"
+        aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(item.title)}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
+        ${icon('check', { size: 14 })}
+      </button>`;
+};
+
+function itemTile(item, i) {
+  const done = item.status === 'completed';
+  const s = STATUS_MAP[item.status];
+  return `
+    <article class="tile ${done ? 'tile--done' : ''}" style="--i:${Math.min(i, 18)};--sc:${s.color}" data-id="${esc(item.id)}">
+      <button type="button" class="tile__cover" data-action="edit" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="עריכה: ${esc(item.title)}">
+        ${poster(item, { cls: 'poster--fill' })}
+        <span class="tile__status" title="${s.label}">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>
+        ${item.rating ? `<span class="tile__rating">${icon('star', { size: 11, fill: true })}${item.rating}</span>` : ''}
+      </button>
+      ${doneButton(item, 'tile__check')}
+      <div class="tile__body">
+        <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
+        <div class="tile__meta">${priorityBadge(item.priority)}</div>
+      </div>
+    </article>`;
+}
+
+function itemRow(item, i) {
+  const done = item.status === 'completed';
+  return `
+    <article class="item ${done ? 'item--done' : ''}" style="--i:${Math.min(i, 12)}" data-id="${esc(item.id)}">
+      ${doneButton(item)}
+      <button type="button" class="item__poster" data-action="edit" data-id="${esc(item.id)}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
+      <div class="item__main">
+        <button type="button" class="item__title" data-action="edit" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(item.title)}</bdi></button>
+        <div class="item__meta">
+          ${statusSelect(item)}
+          ${priorityBadge(item.priority)}
+          ${ratingBadge(item.rating)}
+        </div>
+        ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
+      </div>
+      <div class="item__actions">
+        <button type="button" class="icon-btn" data-action="edit" data-id="${esc(item.id)}" aria-label="עריכה: ${esc(item.title)}" title="עריכה">${icon('pencil', { size: 16 })}</button>
+        <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${esc(item.id)}" aria-label="מחיקה: ${esc(item.title)}" title="מחיקה">${icon('trash', { size: 16 })}</button>
+      </div>
+    </article>`;
+}
+
+export function mountCategory(root, { store, params }) {
+  const cat = CATEGORY_MAP[params.id];
+  const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
+  root.innerHTML = shell(cat, ui);
+  const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
+  let firstRender = true;
+
+  function render(state) {
+    const s = categoryStats(state, cat.id);
+    ref('sub').textContent = s.total
+      ? `${s.total} פריטים · ${s.completed} הושלמו · ${s.inProgress} בתהליך`
+      : 'עדיין אין כאן פריטים';
+    ref('pct').textContent = `${s.percent}%`;
+    setBar(root.querySelector('.cat-head .bar'), s.percent);
+
+    const all = state.items.filter((i) => i.category === cat.id);
+    const list = filterItems(all, { ...ui, category: cat.id });
+    const filtered = ui.query || ui.status !== 'all' || ui.priority !== 'all';
+
+    ref('meta').innerHTML = filtered && all.length
+      ? `<span>${list.length} מתוך ${all.length}</span><button type="button" class="link-btn" data-action="clear">ניקוי סינון</button>`
+      : '';
+
+    let html;
+    if (!all.length) {
+      html = emptyState({
+        iconName: cat.icon,
+        title: `עוד אין ${cat.label} ברשימה`,
+        text: 'הוסיפו את הראשון — אפשר לסמן סטטוס, עדיפות והערות.',
+        action: `<button type="button" class="btn btn--primary" data-action="add">${icon('plus', { size: 16 })}<span>הוספת ${cat.singular}</span></button>`,
+      });
+    } else if (!list.length) {
+      html = emptyState({
+        iconName: 'search',
+        title: 'לא נמצאו פריטים תואמים',
+        text: 'נסו מילת חיפוש אחרת או נקו את הסינון.',
+        action: '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>',
+      });
+    } else {
+      html = list.map(ui.view === 'grid' ? itemTile : itemRow).join('');
+    }
+    const listEl = ref('list');
+    const asGrid = ui.view === 'grid' && list.length > 0;
+    listEl.className = `${asGrid ? 'tile-grid' : 'item-list'} ${asGrid ? `tile-grid--${posterShape(cat.id)}` : ''} ${firstRender ? 'is-animating' : ''}`;
+    renderInto(listEl, html);
+    hydratePosters(listEl);
+    if (firstRender) animateIn(root);
+    firstRender = false;
+  }
+
+  async function openEditor(id) {
+    const item = store.getState().items.find((i) => i.id === id);
+    if (!item) return;
+    const res = await itemDialog({ item });
+    if (res?.action === 'save') {
+      const updated = store.updateItem(id, res.data);
+      if (updated && updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
+    } else if (res?.action === 'delete') {
+      remove(id);
+    }
+  }
+
+  function remove(id) {
+    const out = store.removeItem(id);
+    if (!out) return;
+    toast(`"${out.removed.title}" נמחק`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
+  }
+
+  async function onClick(e) {
+    const el = e.target.closest('[data-action]');
+    if (!el || el.tagName === 'SELECT') return;
+    const { action, id } = el.dataset;
+    if (action === 'add') {
+      const res = await itemDialog({ category: cat.id });
+      if (res?.action === 'save') {
+        const item = store.addItem(res.data);
+        if (item.category !== cat.id) toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+      }
+    } else if (action === 'edit') {
+      openEditor(id);
+    } else if (action === 'delete') {
+      remove(id);
+    } else if (action === 'toggle-done') {
+      const item = store.getState().items.find((i) => i.id === id);
+      if (!item) return;
+      if (item.status === 'completed') {
+        store.updateItem(id, { status: prevStatus.get(id) ?? 'planned' });
+        prevStatus.delete(id);
+      } else {
+        prevStatus.set(id, item.status);
+        store.updateItem(id, { status: 'completed' });
+      }
+    } else if (action === 'view') {
+      ui.view = el.dataset.view;
+      saveViewPref(cat.id, ui.view);
+      root.querySelectorAll('[data-action="view"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
+      render(store.getState());
+    } else if (action === 'clear') {
+      Object.assign(ui, { query: '', status: 'all', priority: 'all' });
+      ref('q').value = '';
+      ref('status').value = 'all';
+      ref('priority').value = 'all';
+      render(store.getState());
+    }
+  }
+
+  function onChange(e) {
+    const t = e.target;
+    if (t.dataset.action === 'quick-status') {
+      store.updateItem(t.dataset.id, { status: t.value });
+      return;
+    }
+    const key = t.dataset.ref;
+    if (key === 'status' || key === 'priority' || key === 'sort') {
+      ui[key] = t.value;
+      render(store.getState());
+    }
+  }
+
+  const onSearch = debounce((value) => { ui.query = value; render(store.getState()); }, 120);
+  function onInput(e) {
+    if (e.target.dataset.ref === 'q') onSearch(e.target.value);
+  }
+
+  root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
+  root.addEventListener('input', onInput);
+  render(store.getState());
+
+  return {
+    update: render,
+    openEditor,
+    destroy() {
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('change', onChange);
+      root.removeEventListener('input', onInput);
+    },
+  };
+}

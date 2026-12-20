@@ -1,0 +1,72 @@
+# מדף — Personal Entertainment Dashboard
+
+A personal backlog for games, books, movies, TV series, podcasts, albums, experiences and a Star Wars
+release-order checklist. Hebrew, RTL, dark theme. No backend, no build step, no dependencies.
+
+## Run locally
+
+Requires Node.js 18+.
+
+```bash
+npm start
+```
+
+Then open <http://localhost:5173>. Use `node server.js 8080` for another port.
+Any static server works too, for example `python -m http.server 5173`. Opening `index.html` straight from disk
+does **not** work, because browsers block ES modules on `file://`.
+
+## Features
+
+- **Dashboard:** total, completed and in-progress counts, overall completion ring, category cards
+  with progress and poster previews, an "in progress now" list, and a Marvel card that links to
+  marvelwatchlist.com.
+- **Categories:** add, edit and delete items (deleting offers undo); search by title; filter by status and
+  priority; sort by status, priority, title or recently added; switch between a poster grid and a list.
+- **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
+  watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
+- **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
+  iTunes; experiences get photos from Wikimedia Commons or Hebrew Wikipedia; no API keys).
+  The edit dialog can search for other posters, use an image URL, or show no poster.
+- **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
+  `Ctrl+Enter` marks an item as done (with undo).
+- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`8` categories,
+  `G` toggle poster grid / list, `?` list of shortcuts. They match the physical key, so they also work
+  with a Hebrew keyboard layout.
+- **Activity map:** the dashboard shows the last six months, one square per day you finished something.
+  Completion dates are recorded from now on (items completed before this feature have no date).
+- **Two looks:** "modern" (default) and "classic", switched in the sidebar or the command bar and
+  remembered per browser.
+- **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import
+  and a reset to the starting data (it asks for confirmation first).
+
+## Structure
+
+```
+index.html            App shell
+server.js             Zero-dependency static server
+css/styles.css        Base styles and the classic look (design tokens at the top)
+css/theme-modern.css  The modern look, scoped to [data-theme="modern"]
+js/main.js            Bootstrap + hash router
+js/data/              Data layer (no DOM)
+  constants.js          Categories, statuses, priorities (labels/colors/icons)
+  seed.js               Initial data
+  schema.js             Validation & normalization (used for storage and imports)
+  storage.js            Persistence adapter (localStorage)
+  store.js              State + actions + subscriptions
+  selectors.js          Derived stats, filtering, sorting
+  posters.js            Poster lookup + cache
+js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
+                        palette.js = command bar, theme.js = look preference)
+js/views/             dashboard.js, category.js, starwars.js
+```
+
+### Adding cloud sync later
+
+The store only talks to an adapter with `load()`, `save(state)` and `subscribe(cb)` (see `js/data/storage.js`).
+To sync, write an adapter with the same interface (for example API-backed, with localStorage as an
+offline cache) and pass it to `createStore()` in `js/main.js`. The UI doesn't need to change.
+
+### Adding a category
+
+Add an entry to `CATEGORIES` in `js/data/constants.js`, plus seed items in `seed.js` if you want them.
+To give it posters, add a case in `searchPosters()` in `js/data/posters.js`.

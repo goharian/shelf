@@ -1,0 +1,194 @@
+// Command palette (Ctrl/⌘+K): jump to any page or item, or run any action, from the keyboard.
+// It only reads state and calls the callbacks it's given, so it holds no app logic of its own.
+
+import { CATEGORIES, CATEGORY_MAP, STATUS_MAP, MARVEL_URL } from '../data/constants.js';
+import { sortSwByRelease } from '../data/selectors.js';
+import { esc } from './dom.js';
+import { icon } from './icons.js';
+import { poster, hydratePosters } from './components.js';
+
+const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+export const MOD_LABEL = isMac ? '⌘' : 'Ctrl';
+
+/** Score how well `query` matches `text`: prefix > word start > substring > in-order letters. 0 = no match. */
+function score(text, query) {
+  const t = text.toLocaleLowerCase();
+  if (t.startsWith(query)) return 100 - Math.min(t.length, 60) / 10;
+  const at = t.indexOf(query);
+  if (at > 0) return (/[\s\-–:(]/.test(t[at - 1]) ? 70 : 50) - at / 20;
+  // Letters in order, but close together (so "wtch" finds Witcher without matching every long title).
+  if (query.length < 3) return 0;
+  let i = 0;
+  let first = -1;
+  for (let k = 0; k < t.length && i < query.length; k += 1) {
+    if (t[k] === query[i]) { if (first < 0) first = k; i += 1; if (i === query.length && k - first < query.length * 2) return 20; }
+  }
+  return 0;
+}
+
+export function createPalette({ store, actions }) {
+  let dialog = null;
+  let entries = [];
+  let shown = [];
+  let active = 0;
+
+  function staticEntries() {
+    const nav = [
+      { group: 'ניווט', label: 'לוח בקרה', iconHtml: icon('grid', { size: 16 }), kbd: '0', run: () => { location.hash = '#/'; } },
+      ...CATEGORIES.map((c, i) => ({
+        group: 'ניווט', label: c.label, keywords: c.id, kbd: String(i + 1),
+        iconHtml: `<span style="color:${c.color}">${icon(c.icon, { size: 16 })}</span>`,
+        run: () => { location.hash = href(c.id); },
+      })),
+      { group: 'ניווט', label: 'מארוול – רשימת צפייה', keywords: 'marvel mcu', iconHtml: `<span style="color:#f05252">${icon('shield', { size: 16 })}</span>`, hint: 'אתר חיצוני',
+        run: () => window.open(MARVEL_URL, '_blank', 'noopener,noreferrer') },
+    ];
+    const act = [
+      { group: 'פעולות', label: 'פריט חדש', keywords: 'add new הוספה', iconHtml: icon('plus', { size: 16 }), kbd: 'N', run: actions.add },
+      { group: 'פעולות', label: 'החלפת עיצוב', keywords: 'theme עיצוב קלאסי מודרני', iconHtml: icon('layers', { size: 16 }), hint: actions.themeLabel(), run: actions.toggleTheme },
+      { group: 'פעולות', label: 'קיצורי מקלדת', keywords: 'shortcuts keyboard help', iconHtml: icon('help', { size: 16 }), kbd: '?', run: actions.showShortcuts },
+      { group: 'פעולות', label: 'ייצוא גיבוי ל-JSON', keywords: 'export backup', iconHtml: icon('download', { size: 16 }), run: actions.exportData },
+      { group: 'פעולות', label: 'ייבוא מגיבוי', keywords: 'import restore', iconHtml: icon('upload', { size: 16 }), run: actions.importData },
+      { group: 'פעולות', label: 'איפוס לנתוני ההתחלה', keywords: 'reset', iconHtml: icon('reset', { size: 16 }), run: actions.resetData },
+    ];
+    return [...nav, ...act];
+  }
+
+  function itemEntries(state) {
+    const items = state.items.map((i) => ({
+      group: 'פריטים', entity: i, label: i.title, kind: 'item',
+      meta: `${CATEGORY_MAP[i.category].label} · ${STATUS_MAP[i.status].label}`,
+      active: i.status === 'in_progress', done: i.status === 'completed',
+      run: () => actions.openEntity(i.category, i.id),
+      toggle: () => actions.toggleDone('item', i.id),
+    }));
+    const sw = sortSwByRelease(state.starWars).map((t) => ({
+      group: 'פריטים', entity: { ...t, category: 'starwars' }, label: t.title, kind: 'sw',
+      meta: `${CATEGORY_MAP.starwars.label} · ${t.status === 'watched' ? 'נצפה' : t.status === 'watching' ? 'צופה עכשיו' : t.format === 'film' ? 'סרט' : 'סדרה'}`,
+      active: t.status === 'watching', done: t.status === 'watched',
+      run: () => actions.openEntity('starwars', t.id),
+      toggle: () => actions.toggleDone('sw', t.id),
+    }));
+    return [...items, ...sw];
+  }
+
+  function filter(query) {
+    const q = query.trim().toLocaleLowerCase();
+    if (!q) {
+      const now = entries.filter((e) => e.group === 'פריטים' && e.active).map((e) => ({ ...e, group: 'בתהליך עכשיו' }));
+      return [...now, ...entries.filter((e) => e.group !== 'פריטים')];
+    }
+    return entries
+      .map((e) => ({ e, s: Math.max(score(e.label, q), e.keywords ? score(e.keywords, q) * 0.9 : 0) }))
+      .filter((x) => x.s > 0)
+      .map((x) => ({ ...x, s: x.s + (x.e.group === 'פריטים' ? 0 : 5) }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 40)
+      .map((x) => x.e);
+  }
+
+  function rowHtml(e, i) {
+    const lead = e.entity ? poster(e.entity, { cls: 'poster--cmd' }) : `<span class="cmd__icon">${e.iconHtml}</span>`;
+    const tail = e.kbd ? `<kbd class="kbd">${e.kbd}</kbd>` : e.hint ? `<span class="cmd__hint">${esc(e.hint)}</span>` : '';
+    return `
+      <li class="cmd ${e.done ? 'cmd--done' : ''}" role="option" id="cmd-${i}" data-i="${i}" aria-selected="${i === active}">
+        ${lead}
+        <span class="cmd__text"><span class="cmd__label"><bdi>${esc(e.label)}</bdi></span>${e.meta ? `<span class="cmd__meta">${esc(e.meta)}</span>` : ''}</span>
+        ${e.done ? `<span class="cmd__done">${icon('check', { size: 13 })}</span>` : ''}
+        ${tail}
+      </li>`;
+  }
+
+  function render(query) {
+    shown = filter(query);
+    active = Math.min(active, Math.max(0, shown.length - 1));
+    const list = dialog.querySelector('.palette__list');
+    if (!shown.length) {
+      list.innerHTML = `<li class="palette__empty">אין תוצאות עבור "<bdi>${esc(query.trim())}</bdi>"</li>`;
+      return;
+    }
+    let html = '';
+    let group = null;
+    shown.forEach((e, i) => {
+      if (e.group !== group) { group = e.group; html += `<li class="palette__group" role="presentation">${group}</li>`; }
+      html += rowHtml(e, i);
+    });
+    list.innerHTML = html;
+    hydratePosters(list);
+    syncActive();
+  }
+
+  function syncActive() {
+    dialog.querySelectorAll('.cmd').forEach((el) => el.setAttribute('aria-selected', String(Number(el.dataset.i) === active)));
+    const el = dialog.querySelector(`#cmd-${active}`);
+    dialog.querySelector('.palette__input').setAttribute('aria-activedescendant', el ? el.id : '');
+    el?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function close() {
+    if (!dialog) return;
+    const d = dialog;
+    dialog = null;
+    d.classList.add('palette--closing');
+    setTimeout(() => { d.close(); d.remove(); }, 110);
+  }
+
+  function runEntry(e, { secondary = false } = {}) {
+    if (!e) return;
+    close();
+    // Let the palette close before the action opens its own dialog or navigates.
+    setTimeout(() => (secondary && e.toggle ? e.toggle() : e.run()), 0);
+  }
+
+  function open() {
+    if (dialog) return;
+    entries = [...staticEntries(), ...itemEntries(store.getState())];
+    active = 0;
+    dialog = document.createElement('dialog');
+    dialog.className = 'palette';
+    dialog.setAttribute('aria-label', 'חיפוש ופקודות');
+    dialog.innerHTML = `
+      <div class="palette__card">
+        <label class="palette__search">
+          ${icon('search', { size: 18 })}
+          <input class="palette__input" type="text" placeholder="חיפוש פריט, עמוד או פעולה…" autocomplete="off" spellcheck="false" dir="auto"
+            role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
+          <kbd class="kbd">esc</kbd>
+        </label>
+        <ul class="palette__list" id="palette-list" role="listbox"></ul>
+        <footer class="palette__foot">
+          <span><span class="kbds"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd></span>מעבר</span>
+          <span><span class="kbds"><kbd class="kbd">↵</kbd></span>פתיחה</span>
+          <span><span class="kbds"><kbd class="kbd">${MOD_LABEL}</kbd><kbd class="kbd">↵</kbd></span>סימון כהושלם</span>
+        </footer>
+      </div>`;
+    document.body.appendChild(dialog);
+    const input = dialog.querySelector('.palette__input');
+    const d = dialog;
+
+    input.addEventListener('input', () => { active = 0; render(input.value); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); active = (active + 1) % Math.max(1, shown.length); syncActive(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = (active - 1 + shown.length) % Math.max(1, shown.length); syncActive(); }
+      else if (e.key === 'Home' && !input.value) { e.preventDefault(); active = 0; syncActive(); }
+      else if (e.key === 'Enter') { e.preventDefault(); runEntry(shown[active], { secondary: e.ctrlKey || e.metaKey }); }
+    });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
+    d.addEventListener('mousemove', (e) => {
+      const li = e.target.closest('.cmd');
+      if (li && Number(li.dataset.i) !== active) { active = Number(li.dataset.i); syncActive(); }
+    });
+    d.addEventListener('click', (e) => {
+      const li = e.target.closest('.cmd');
+      if (li) runEntry(shown[Number(li.dataset.i)]);
+    });
+
+    d.showModal();
+    render('');
+    input.focus();
+  }
+
+  return { open, close, isOpen: () => Boolean(dialog) };
+}

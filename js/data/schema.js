@@ -1,0 +1,99 @@
+// Validation & normalization. Everything entering the store (localStorage, JSON import)
+// passes through here, so the rest of the app can trust the shape of the data.
+
+import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
+
+export const SCHEMA_VERSION = 1;
+const SW_STATUS_IDS = new Set(SW_STATUSES.map((s) => s.id));
+const MAX_SEASONS = 30;
+
+export function uid(prefix = 'id') {
+  const rnd = (globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36));
+  return `${prefix}-${rnd}`;
+}
+
+const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
+const str = (v, max = 5000) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+export function normalizeRating(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= 1 && n <= 10 ? n : null;
+}
+
+/** null = automatic lookup, 'none' = explicitly no poster, otherwise an http(s) image URL. */
+export function normalizePoster(v) {
+  if (v === 'none') return 'none';
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return /^https?:\/\/\S+$/i.test(s) && s.length <= 2000 ? s : null;
+}
+
+export function normalizeItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = str(raw.title, 300);
+  const category = CATEGORY_MAP[raw.category] && !CATEGORY_MAP[raw.category].special ? raw.category : null;
+  if (!title || !category) return null;
+  const now = new Date().toISOString();
+  return {
+    id: str(raw.id, 100) || uid('item'),
+    title,
+    category,
+    status: STATUS_MAP[raw.status] ? raw.status : DEFAULT_STATUS,
+    priority: PRIORITY_MAP[raw.priority] ? raw.priority : DEFAULT_PRIORITY,
+    notes: str(raw.notes),
+    rating: normalizeRating(raw.rating),
+    poster: normalizePoster(raw.poster),
+    completedAt: isoOrNull(raw.completedAt),
+    createdAt: str(raw.createdAt, 40) || now,
+    updatedAt: str(raw.updatedAt, 40) || now,
+  };
+}
+
+export function normalizeSwTitle(raw, fallbackOrder = 0) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = str(raw.title, 300);
+  if (!title) return null;
+  const format = raw.format === 'series' ? 'series' : 'film';
+  let seasons = Array.isArray(raw.seasons) ? raw.seasons.map(Boolean) : [];
+  if (format === 'film') seasons = [Boolean(seasons[0])];
+  seasons = seasons.slice(0, MAX_SEASONS);
+  if (seasons.length === 0) seasons = [false];
+  const released = /^\d{4}(-\d{2})?$/.test(raw.released) ? raw.released : String(new Date().getFullYear());
+  const now = new Date().toISOString();
+  return {
+    id: str(raw.id, 100) || uid('sw'),
+    title,
+    format,
+    animated: Boolean(raw.animated),
+    released,
+    order: Number.isFinite(raw.order) ? raw.order : fallbackOrder,
+    status: SW_STATUS_IDS.has(raw.status) ? raw.status : 'unwatched',
+    seasons,
+    notes: str(raw.notes),
+    poster: normalizePoster(raw.poster),
+    completedAt: isoOrNull(raw.completedAt),
+    createdAt: str(raw.createdAt, 40) || now,
+    updatedAt: str(raw.updatedAt, 40) || now,
+  };
+}
+
+/** Returns a clean state object, or null if `raw` isn't recognizable app data. */
+export function normalizeState(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items) || !Array.isArray(raw.starWars)) return null;
+  const seen = new Set();
+  const dedupe = (x) => {
+    if (!x) return false;
+    if (seen.has(x.id)) x.id = uid('dup');
+    seen.add(x.id);
+    return true;
+  };
+  return {
+    version: SCHEMA_VERSION,
+    items: raw.items.map(normalizeItem).filter(dedupe),
+    starWars: raw.starWars.map((t, i) => normalizeSwTitle(t, i)).filter(dedupe),
+    updatedAt: str(raw.updatedAt, 40) || new Date().toISOString(),
+  };
+}
+
+export const MAX_SW_SEASONS = MAX_SEASONS;

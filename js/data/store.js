@@ -1,0 +1,172 @@
+// Application store: owns state, exposes intent-level actions, persists through an adapter.
+// UI code never touches localStorage directly.
+
+import { createSeedState } from './seed.js';
+import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
+
+export function createStore(adapter) {
+  let state = normalizeState(adapter.load());
+  let saveOk = true;
+  if (!state) {
+    state = normalizeState(createSeedState());
+    saveOk = adapter.save(state);
+  }
+
+  const listeners = new Set();
+  const emit = (meta) => listeners.forEach((fn) => fn(state, meta));
+
+  function commit(next, meta = {}) {
+    state = { ...next, updatedAt: new Date().toISOString() };
+    saveOk = adapter.save(state);
+    emit(meta);
+  }
+
+  // Keep tabs in sync.
+  adapter.subscribe?.((raw) => {
+    const next = normalizeState(raw);
+    if (next) { state = next; emit({ external: true }); }
+  });
+
+  const now = () => new Date().toISOString();
+  const findSw = (id) => state.starWars.find((t) => t.id === id);
+
+  /** Record when something becomes done (feeds the activity map); clear it when it's undone. */
+  function stamp(prev, next, doneStatus) {
+    const wasDone = prev?.status === doneStatus;
+    const isDone = next.status === doneStatus;
+    if (isDone && !wasDone) next.completedAt = now();
+    else if (!isDone) next.completedAt = null;
+    else next.completedAt = prev.completedAt ?? next.completedAt ?? now();
+    return next;
+  }
+
+  function patchSw(id, fn) {
+    const t = findSw(id);
+    if (!t) return;
+    const next = stamp(t, fn({ ...t, seasons: [...t.seasons] }), 'watched');
+    next.updatedAt = now();
+    commit({ ...state, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
+  }
+
+  return {
+    getState: () => state,
+    isPersisting: () => saveOk,
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+
+    // ---------- Generic items ----------
+    addItem(data) {
+      const item = normalizeItem({ ...data, id: uid('item'), createdAt: now(), updatedAt: now() });
+      if (!item) throw new Error('Invalid item');
+      stamp(null, item, 'completed');
+      commit({ ...state, items: [...state.items, item] });
+      return item;
+    },
+    updateItem(id, patch) {
+      const current = state.items.find((i) => i.id === id);
+      if (!current) return null;
+      const item = normalizeItem({ ...current, ...patch, id, updatedAt: now() });
+      if (!item) throw new Error('Invalid item');
+      stamp(current, item, 'completed');
+      commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
+      return item;
+    },
+    removeItem(id) {
+      const index = state.items.findIndex((i) => i.id === id);
+      if (index < 0) return null;
+      const removed = state.items[index];
+      commit({ ...state, items: state.items.filter((i) => i.id !== id) });
+      return { removed, index };
+    },
+    restoreItem(item, index) {
+      const items = [...state.items];
+      items.splice(Math.min(index, items.length), 0, item);
+      commit({ ...state, items });
+    },
+
+    // ---------- Star Wars ----------
+    addSwTitle(data) {
+      const order = Math.max(-1, ...state.starWars.map((t) => t.order)) + 1;
+      const title = normalizeSwTitle({ ...data, id: uid('sw'), order, status: 'unwatched', createdAt: now(), updatedAt: now() });
+      if (!title) throw new Error('Invalid title');
+      commit({ ...state, starWars: [...state.starWars, title] });
+      return title;
+    },
+    updateSwTitle(id, patch) {
+      const t = findSw(id);
+      if (!t) return null;
+      let seasons = [...t.seasons];
+      const count = patch.format === 'film' ? 1 : Math.max(1, Math.min(MAX_SW_SEASONS, Number(patch.seasonCount) || seasons.length));
+      if (count > seasons.length) seasons = seasons.concat(Array(count - seasons.length).fill(false));
+      else seasons = seasons.slice(0, count);
+      let status = t.status;
+      if (status === 'watched' && !seasons.every(Boolean)) status = seasons.some(Boolean) ? 'watching' : 'unwatched';
+      const { seasonCount, ...rest } = patch;
+      const next = normalizeSwTitle({ ...t, ...rest, seasons, status, id, order: t.order, updatedAt: now() });
+      if (!next) throw new Error('Invalid title');
+      stamp(t, next, 'watched');
+      commit({ ...state, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
+      return next;
+    },
+    removeSwTitle(id) {
+      const index = state.starWars.findIndex((t) => t.id === id);
+      if (index < 0) return null;
+      const removed = state.starWars[index];
+      commit({ ...state, starWars: state.starWars.filter((t) => t.id !== id) });
+      return { removed, index };
+    },
+    restoreSwTitle(title, index) {
+      const list = [...state.starWars];
+      list.splice(Math.min(index, list.length), 0, title);
+      commit({ ...state, starWars: list });
+    },
+    /** Toggle "watched". Marking watched completes all seasons; un-marking clears them. */
+    toggleSwWatched(id) {
+      patchSw(id, (t) => {
+        const watched = t.status !== 'watched';
+        return { ...t, status: watched ? 'watched' : 'unwatched', seasons: t.seasons.map(() => watched) };
+      });
+    },
+    /** Toggle "currently watching". Season progress is kept as-is. */
+    toggleSwWatching(id) {
+      patchSw(id, (t) => {
+        if (t.status === 'watching') return { ...t, status: 'unwatched' };
+        const seasons = t.status === 'watched' && t.seasons.length > 1
+          ? t.seasons.map((v, i) => (i === t.seasons.length - 1 ? false : v)) // rewatching the last season
+          : t.status === 'watched' ? [false] : t.seasons;
+        return { ...t, status: 'watching', seasons };
+      });
+    },
+    toggleSwSeason(id, index) {
+      patchSw(id, (t) => {
+        if (index < 0 || index >= t.seasons.length) return t;
+        t.seasons[index] = !t.seasons[index];
+        const all = t.seasons.every(Boolean);
+        const any = t.seasons.some(Boolean);
+        let status = t.status;
+        if (all) status = 'watched';
+        else if (any) status = 'watching';
+        else if (status === 'watched') status = 'unwatched';
+        return { ...t, status };
+      });
+    },
+
+    // ---------- Backup ----------
+    exportData() {
+      return JSON.stringify({ app: 'shelf-entertainment', exportedAt: now(), ...state }, null, 2);
+    },
+    /** Parses and validates a backup. Returns the normalized state without applying it. */
+    parseBackup(text) {
+      let raw;
+      try { raw = JSON.parse(text); } catch { throw new Error('הקובץ אינו JSON תקין'); }
+      const next = normalizeState(raw);
+      if (!next) throw new Error('הקובץ אינו גיבוי תקין של האתר');
+      return next;
+    },
+    applyBackup(next) {
+      commit(next, { replaced: true });
+    },
+    reset() {
+      commit(normalizeState(createSeedState()), { replaced: true });
+    },
+  };
+}

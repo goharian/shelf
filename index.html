@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>מדף · הבקלוג שלי</title>
+  <meta name="description" content="דשבורד אישי לניהול בקלוג הבידור — משחקים, ספרים, סרטים, סדרות, פודקאסטים, אלבומים וחוויות.">
+  <meta name="theme-color" content="#0c0d10">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e9c77b'/%3E%3Cpath d='M8 12l8-4 8 4-8 4z M8 16l8 4 8-4 M8 20l8 4 8-4' fill='none' stroke='%230c0d10' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    // Apply the saved theme before first paint to avoid a flash of the other look.
+    try { document.documentElement.dataset.theme = localStorage.getItem('shelf.theme') === 'classic' ? 'classic' : 'modern'; }
+    catch { document.documentElement.dataset.theme = 'modern'; }
+  </script>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/theme-modern.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="תפריט"></aside>
+    <div class="scrim" data-action="close-nav" aria-hidden="true"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn" data-action="open-nav" aria-label="פתיחת תפריט" aria-expanded="false">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><line x1="4" x2="20" y1="7" y2="7"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="17" y2="17"/></svg>
+        </button>
+        <a class="topbar__brand" href="#/"><b>מדף</b><small>הבקלוג שלי</small></a>
+        <button type="button" class="icon-btn topbar__search" data-action="palette" aria-label="חיפוש ופקודות">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>
+        </button>
+      </header>
+      <main class="view" id="view" tabindex="-1"></main>
+      <footer class="footer">מדף · נשמר מקומית בדפדפן הזה · גבו מדי פעם ל-JSON</footer>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <input type="file" id="import-input" accept="application/json,.json" hidden>
+
+  <noscript><p style="padding:2rem;color:#fff">האתר דורש JavaScript.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
