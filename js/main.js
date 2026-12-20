@@ -3,6 +3,8 @@
 import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
+import { createGistSync } from './data/sync.js';
+import { syncDialog } from './ui/syncDialog.js';
 import { renderSidebar } from './ui/sidebar.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
@@ -15,6 +17,7 @@ import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
 
 const store = createStore(createLocalStorageAdapter());
+const sync = createGistSync({ store });
 installPosterListeners();
 
 const el = {
@@ -50,7 +53,7 @@ function navigate() {
   current = { key: route.key, view };
   if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
   document.title = `${route.title} · מדף`;
-  renderSidebar(el.sidebar, store.getState(), route.key);
+  renderSidebar(el.sidebar, store.getState(), route.key, sync.getStatus());
   setNavOpen(false);
   window.scrollTo({ top: 0 });
 }
@@ -58,7 +61,7 @@ function navigate() {
 store.subscribe((state, meta) => {
   if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
-  renderSidebar(el.sidebar, state, current?.key);
+  renderSidebar(el.sidebar, state, current?.key, sync.getStatus());
 });
 
 // ---- Mobile navigation drawer ----
@@ -80,6 +83,7 @@ document.addEventListener('click', (e) => {
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'theme': if (a.getAttribute('aria-pressed') !== 'true') onToggleTheme(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
+    case 'sync': setNavOpen(false); syncDialog(sync); break;
     default: break;
   }
 });
@@ -115,7 +119,7 @@ function toggleDone(kind, id) {
 
 function onToggleTheme() {
   toggleTheme();
-  renderSidebar(el.sidebar, store.getState(), current?.key);
+  renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus());
   toast(`העיצוב הוחלף: ${themeLabel()}`);
 }
 
@@ -128,6 +132,7 @@ const palette = createPalette({
     toggleTheme: onToggleTheme,
     themeLabel: () => `כעת: ${themeLabel()}`,
     showShortcuts: () => shortcutsDialog(MOD_LABEL),
+    openSync: () => syncDialog(sync),
     exportData: () => exportBackup(store),
     importData: () => importBackup(store, el.importInput),
     resetData: () => resetData(store),
@@ -165,6 +170,10 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('hashchange', navigate);
 navigate();
+
+// ---- Cross-device sync ----
+sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()));
+sync.start();
 
 if (!store.isPersisting()) {
   toast('שימו לב: הדפדפן חוסם שמירה מקומית, שינויים לא יישמרו', { tone: 'error', duration: 8000 });

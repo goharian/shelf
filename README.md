@@ -36,6 +36,11 @@ does **not** work, because browsers block ES modules on `file://`.
   Completion dates are recorded from now on (items completed before this feature have no date).
 - **Two looks:** "modern" (default) and "classic", switched in the sidebar or the command bar and
   remembered per browser.
+- **Sync between devices:** in the sidebar, "חיבור בין מכשירים" asks for a GitHub token with only the
+  `gist` scope. The data is kept in one secret gist (`shelf-data.json`) in that account; every device connected
+  with a token from the same account reads and writes it. Changes are merged per item (the newer edit wins),
+  deletions are remembered so they don't come back, and a reset or backup import replaces the data on every
+  device. Sync runs after each change, when the page comes back into view, and every 90 seconds.
 - **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import
   and a reset to the starting data (it asks for confirmation first).
 
@@ -55,6 +60,8 @@ js/data/              Data layer (no DOM)
   store.js              State + actions + subscriptions
   selectors.js          Derived stats, filtering, sorting
   posters.js            Poster lookup + cache
+  merge.js              Merging two versions of the data (per item, newest wins)
+  sync.js               Sync with a secret GitHub Gist
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, theme.js = look preference)
 js/views/             dashboard.js, category.js, starwars.js

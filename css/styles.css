@@ -1168,3 +1168,26 @@ select option { background: var(--surface-2); color: var(--text); }
 }
 .kbds, .cmdk-btn__keys { display: inline-flex; gap: 3px; direction: ltr; }
 .palette__list { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
+
+/* Sync */
+.sync-btn .nav__icon { position: relative; }
+.sync-btn__dot { position: absolute; inset-block-end: -1px; inset-inline-start: -2px; width: 7px; height: 7px; border-radius: 50%; background: var(--done); box-shadow: 0 0 0 2px var(--bg-2); }
+.sync-btn--syncing .sync-btn__dot, .sync-btn--pending .sync-btn__dot { background: var(--active); animation: pulse 1.2s ease-in-out infinite; }
+.sync-btn--problem { color: var(--danger); }
+.sync-btn--problem .sync-btn__dot { background: var(--danger); }
+.sync-btn__meta { margin-inline-start: auto; font-size: 11.5px; color: var(--text-3); }
+.sync-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 10px; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.sync-steps b { color: var(--text); font-weight: 600; }
+.sync-steps a { color: var(--accent); display: inline-flex; align-items: center; gap: 4px; }
+.sync-steps a:hover { text-decoration: underline; }
+.sync-steps code, .modal__text code { font-family: var(--font-mono, monospace); font-size: 0.92em; padding: 1px 5px; border-radius: 4px; background: var(--surface-3); color: var(--text); }
+.sync-token { font-family: var(--font-mono, monospace); letter-spacing: 0.02em; }
+.sync-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-3); line-height: 1.55; }
+.sync-note .icon { margin-top: 2px; }
+.sync-alert { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger); font-size: 13.5px; }
+.sync-alert .icon { margin-top: 2px; }
+.sync-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--line-2); background: var(--bg-2); }
+.sync-card__icon { color: var(--done); display: grid; }
+.sync-card--error .sync-card__icon { color: var(--danger); }
+.sync-card__title { font-weight: 600; }
+.sync-card__sub { font-size: 13px; color: var(--text-2); }

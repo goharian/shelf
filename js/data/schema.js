@@ -93,7 +93,24 @@ export function normalizeState(raw) {
     items: raw.items.map(normalizeItem).filter(dedupe),
     starWars: raw.starWars.map((t, i) => normalizeSwTitle(t, i)).filter(dedupe),
     updatedAt: str(raw.updatedAt, 40) || new Date().toISOString(),
+    // Sync metadata. `deleted` remembers removals (id → time) so another device doesn't bring them back;
+    // `epoch` changes on reset/import, which replace the data everywhere instead of merging.
+    deleted: normalizeDeleted(raw.deleted),
+    epoch: str(raw.epoch, 100),
+    epochAt: isoOrNull(raw.epochAt),
   };
+}
+
+const TOMBSTONE_TTL = 365 * 24 * 3600 * 1000;
+function normalizeDeleted(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const cutoff = Date.now() - TOMBSTONE_TTL;
+  for (const [id, at] of Object.entries(raw)) {
+    const t = Date.parse(at);
+    if (typeof at === 'string' && id.length <= 100 && Number.isFinite(t) && t > cutoff) out[id] = at;
+  }
+  return out;
 }
 
 export const MAX_SW_SEASONS = MAX_SEASONS;

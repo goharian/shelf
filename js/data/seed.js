@@ -91,8 +91,11 @@ const SEED_STAR_WARS = [
   ['maul',            'Maul – Shadow Lord',                   'series', true,  '2026-04', 1],
 ];
 
+// Fixed and old on purpose: when two devices sync, a real edit (newer) always beats untouched seed data.
+const SEED_TIME = '2026-01-01T00:00:00.000Z';
+
 export function createSeedState() {
-  const now = new Date().toISOString();
+  const now = SEED_TIME;
   const items = [];
   for (const [category, rows] of Object.entries(SEED_ITEMS)) {
     rows.forEach(([title, status, priority], i) => {

@@ -4,6 +4,14 @@
 import { createSeedState } from './seed.js';
 import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
 
+const withoutKey = (obj, key) => { const { [key]: _drop, ...rest } = obj ?? {}; return rest; };
+
+/** A reset or import replaces the data on every synced device instead of being merged. */
+function newEpoch(state) {
+  const at = new Date().toISOString();
+  return { ...state, deleted: {}, epoch: uid('epoch'), epochAt: at };
+}
+
 export function createStore(adapter) {
   let state = normalizeState(adapter.load());
   let saveOk = true;
@@ -74,13 +82,13 @@ export function createStore(adapter) {
       const index = state.items.findIndex((i) => i.id === id);
       if (index < 0) return null;
       const removed = state.items[index];
-      commit({ ...state, items: state.items.filter((i) => i.id !== id) });
+      commit({ ...state, items: state.items.filter((i) => i.id !== id), deleted: { ...state.deleted, [id]: now() } });
       return { removed, index };
     },
     restoreItem(item, index) {
       const items = [...state.items];
-      items.splice(Math.min(index, items.length), 0, item);
-      commit({ ...state, items });
+      items.splice(Math.min(index, items.length), 0, { ...item, updatedAt: now() });
+      commit({ ...state, items, deleted: withoutKey(state.deleted, item.id) });
     },
 
     // ---------- Star Wars ----------
@@ -111,13 +119,13 @@ export function createStore(adapter) {
       const index = state.starWars.findIndex((t) => t.id === id);
       if (index < 0) return null;
       const removed = state.starWars[index];
-      commit({ ...state, starWars: state.starWars.filter((t) => t.id !== id) });
+      commit({ ...state, starWars: state.starWars.filter((t) => t.id !== id), deleted: { ...state.deleted, [id]: now() } });
       return { removed, index };
     },
     restoreSwTitle(title, index) {
       const list = [...state.starWars];
-      list.splice(Math.min(index, list.length), 0, title);
-      commit({ ...state, starWars: list });
+      list.splice(Math.min(index, list.length), 0, { ...title, updatedAt: now() });
+      commit({ ...state, starWars: list, deleted: withoutKey(state.deleted, title.id) });
     },
     /** Toggle "watched". Marking watched completes all seasons; un-marking clears them. */
     toggleSwWatched(id) {
@@ -163,10 +171,20 @@ export function createStore(adapter) {
       return next;
     },
     applyBackup(next) {
-      commit(next, { replaced: true });
+      commit(newEpoch(next), { replaced: true });
     },
     reset() {
-      commit(normalizeState(createSeedState()), { replaced: true });
+      commit(newEpoch(normalizeState(createSeedState())), { replaced: true });
+    },
+
+    // ---------- Sync ----------
+    /** Replace state with a merged/remote version. Emitted as `fromSync` so the sync engine doesn't echo it. */
+    applyRemote(raw) {
+      const next = normalizeState(raw);
+      if (!next) return;
+      state = next;
+      saveOk = adapter.save(state);
+      emit({ external: true, fromSync: true });
     },
   };
 }
