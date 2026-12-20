@@ -1024,7 +1024,7 @@ select option { background: var(--surface-2); color: var(--text); }
 }
 
 /* =========================================================================
-   Command palette, shortcuts, activity map (shared by both themes)
+   Command palette, shortcuts, activity map 
    ========================================================================= */
 .kbd {
   display: inline-grid; place-items: center;
@@ -1050,14 +1050,6 @@ select option { background: var(--surface-2); color: var(--text); }
 .cmdk-btn:hover { color: var(--text-2); border-color: var(--line-3); }
 .cmdk-btn__keys { margin-inline-start: auto; display: flex; gap: 3px; }
 
-.theme-switch {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
-  padding: 3px; margin: 2px 0 6px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm);
-}
-.theme-switch__opt { padding: 6px 8px; font-size: 13px; color: var(--text-3); border-radius: calc(var(--radius-sm) - 3px); transition: background 0.15s, color 0.15s; }
-.theme-switch__opt:hover { color: var(--text); }
-.theme-switch__opt[aria-pressed="true"] { background: var(--surface-3); color: var(--text); cursor: default; }
 .nav__btn .kbd { margin-inline-start: auto; }
 
 /* Palette */

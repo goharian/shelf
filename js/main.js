@@ -11,7 +11,6 @@ import { toast } from './ui/toast.js';
 import { installPosterListeners } from './ui/components.js';
 import { createPalette, MOD_LABEL } from './ui/palette.js';
 import { shortcutsDialog } from './ui/dialogs.js';
-import { toggleTheme, themeLabel } from './ui/theme.js';
 import { mountDashboard } from './views/dashboard.js';
 import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
@@ -81,7 +80,6 @@ document.addEventListener('click', (e) => {
     case 'import': setNavOpen(false); importBackup(store, el.importInput); break;
     case 'reset': setNavOpen(false); resetData(store); break;
     case 'palette': setNavOpen(false); palette.open(); break;
-    case 'theme': if (a.getAttribute('aria-pressed') !== 'true') onToggleTheme(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
     case 'sync': setNavOpen(false); syncDialog(sync); break;
     default: break;
@@ -117,20 +115,12 @@ function toggleDone(kind, id) {
   }
 }
 
-function onToggleTheme() {
-  toggleTheme();
-  renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus());
-  toast(`העיצוב הוחלף: ${themeLabel()}`);
-}
-
 const palette = createPalette({
   store,
   actions: {
     add: () => el.view.querySelector('[data-action="add"]')?.click(),
     openEntity,
     toggleDone,
-    toggleTheme: onToggleTheme,
-    themeLabel: () => `כעת: ${themeLabel()}`,
     showShortcuts: () => shortcutsDialog(MOD_LABEL),
     openSync: () => syncDialog(sync),
     exportData: () => exportBackup(store),

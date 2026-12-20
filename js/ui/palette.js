@@ -46,7 +46,6 @@ export function createPalette({ store, actions }) {
     ];
     const act = [
       { group: 'פעולות', label: 'פריט חדש', keywords: 'add new הוספה', iconHtml: icon('plus', { size: 16 }), kbd: 'N', run: actions.add },
-      { group: 'פעולות', label: 'החלפת עיצוב', keywords: 'theme עיצוב קלאסי מודרני', iconHtml: icon('layers', { size: 16 }), hint: actions.themeLabel(), run: actions.toggleTheme },
       { group: 'פעולות', label: 'קיצורי מקלדת', keywords: 'shortcuts keyboard help', iconHtml: icon('help', { size: 16 }), kbd: '?', run: actions.showShortcuts },
       { group: 'פעולות', label: 'סנכרון בין מכשירים', keywords: 'sync github cloud טלפון', iconHtml: icon('cloud', { size: 16 }), run: actions.openSync },
       { group: 'פעולות', label: 'ייצוא גיבוי ל-JSON', keywords: 'export backup', iconHtml: icon('download', { size: 16 }), run: actions.exportData },

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="modern">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,11 +11,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <script>
-    // Apply the saved theme before first paint to avoid a flash of the other look.
-    try { document.documentElement.dataset.theme = localStorage.getItem('shelf.theme') === 'classic' ? 'classic' : 'modern'; }
-    catch { document.documentElement.dataset.theme = 'modern'; }
-  </script>
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/theme-modern.css">
 </head>
