@@ -12,7 +12,8 @@ import { setup, spriteURL, animate } from '../pixel/pixel.js';
 import * as S from '../pixel/sprites.js';
 import { DIORAMAS } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
-import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg } from '../pixel/theme.js';
+import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
+import { evaluate, summary, levelOf } from '../data/achievements.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 const SW_LABEL = Object.fromEntries(SW_STATUSES.map((s) => [s.id, s.label]));
@@ -23,7 +24,8 @@ function hudHTML(state) {
   const s = overallStats(state);
   const SEG = 40;
   const lit = Math.round((s.percent / 100) * SEG);
-  const level = Math.max(1, Math.floor(s.completed / 5) + 1);
+  const level = levelOf(s.completed);
+  const t = summary(evaluate(state));
   const slot = (img, value, label, cls = '') => `
     <div class="slot ${cls}" title="${label}"><span class="slot__icon"><img src="${img}" alt=""></span>
       <span class="slot__v num">${value}</span><span class="slot__l">${label}</span></div>`;
@@ -36,7 +38,8 @@ function hudHTML(state) {
       </div>
       <div class="xp__bar" role="progressbar" aria-valuenow="${s.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות כללית">
         ${Array.from({ length: SEG }, (_, i) => `<i class="${i < lit ? 'on' : ''}"></i>`).join('')}</div>
-      <p class="xp__hint">עוד ${Math.max(0, level * 5 - s.completed)} השלמות לרמה הבאה</p>
+      <p class="xp__hint">עוד ${Math.max(0, level * 5 - s.completed)} השלמות לרמה הבאה
+        <a class="xp__trophies" href="#/trophies"><img src="${trophyIcon('gold', t.unlocked > 0, 1)}" alt="" width="12" height="12"><span class="num">${t.unlocked}/${t.total}</span> גביעים · ${t.rank.name}</a></p>
     </div>
     <div class="slots">
       ${slot(hudImg('chest'), s.total, 'באוסף')}
@@ -62,7 +65,8 @@ function questHTML(state) {
     </li>`;
   }).join('');
   return `<div class="quest__frame">
-      <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span></div>
+      <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span>
+        <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
       ${list.length ? `<ul class="quest__list">${rows}</ul>` : '<p class="quest__empty">אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.</p>'}
     </div>`;
 }
@@ -207,7 +211,7 @@ function template(state) {
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
 }
 
-export function mountDashboard(root, { store, toggleDone, openEntity }) {
+export function mountDashboard(root, { store, toggleDone, openEntity, pick }) {
   root.innerHTML = template(store.getState());
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
@@ -232,6 +236,8 @@ export function mountDashboard(root, { store, toggleDone, openEntity }) {
         const item = store.addItem(res.data);
         toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
+    } else if (action === 'pick') {
+      pick?.();
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
     } else if (action === 'open' && openEntity) {

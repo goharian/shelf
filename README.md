@@ -59,14 +59,17 @@ js/data/              Data layer (no DOM)
   selectors.js          Derived stats, filtering, sorting
   posters.js            Poster lookup + cache
   merge.js              Merging two versions of the data (per item, newest wins)
+  achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)
   sync.js               Sync with a secret GitHub Gist
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
-                        palette.js = command bar, dialogue.js = easter-egg dialogue box)
-js/views/             dashboard.js, category.js, starwars.js, pagetop.js (banner + page head)
+                        palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
+                        picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks)
+js/views/             dashboard.js, category.js, starwars.js, trophies.js (trophy room),
+                        pagetop.js (banner + page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
                         sprites.js, art.js, world.js (save-point panorama), dioramas.js
                         (world cards), scenes.js + banner.js (per-page banners and easter eggs),
-                        theme.js (world tints and icons)
+                        theme.js (world tints and icons), hall.js (trophy-room hall)
 ```
 
 ### Adding cloud sync later

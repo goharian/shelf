@@ -2,10 +2,11 @@
 
 import { setup, animate } from './pixel.js';
 
-const H = 100;
+const DEFAULT_H = 100;
 const scaleFor = (w) => (w < 600 ? 2 : 3);
 
 export function mountBanner(host, scene, { say, extras = {} }) {
+  const H = scene.h ?? DEFAULT_H;
   const bg = host.querySelector('[data-layer="bg"]');
   const fg = host.querySelector('[data-layer="front"]');
   const spots = host.querySelector('.banner__spots');
@@ -50,5 +51,7 @@ export function mountBanner(host, scene, { say, extras = {} }) {
   const ro = new ResizeObserver(() => { if (Math.ceil(host.clientWidth / scaleFor(host.clientWidth)) !== W) layout(); });
   ro.observe(host);
   const stop = animate(draw, host);
-  return () => { stop(); ro.disconnect(); };
+  const dispose = () => { stop(); ro.disconnect(); };
+  dispose.redraw = layout; // repaint the static layer when the data it shows has changed
+  return dispose;
 }

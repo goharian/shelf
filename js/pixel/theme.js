@@ -1,12 +1,14 @@
 // Shared look for the pixel theme: per-world tints, world names, status colours and small HTML helpers.
 
 import { spriteURL } from './pixel.js';
-import { ICONS } from './sprites.js';
+import { ICONS, HUD, DICE } from './sprites.js';
+import { TIERS } from '../data/achievements.js';
 
 // Restrained per-world colours (desaturated versions of the category colours).
 export const TINT = {
   games: '#b39af0', books: '#e8a36a', movies: '#e0727a', tv: '#74a7e6', podcasts: '#4fc8b5',
   albums: '#d98ae6', experiences: '#a9d460', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
+  trophies: '#f2c14e',
 };
 
 export const WORLD_NAME = {
@@ -42,3 +44,22 @@ export function setSeg(el, percent) {
   const lit = Math.round((percent / 100) * cells.length);
   for (let i = 0; i < cells.length; i += 1) cells[i].classList.toggle('on', i < lit);
 }
+
+const TROPHY_DARK = { bronze: '#8a4e22', silver: '#7d8796', gold: '#a8761a', legendary: '#6a3aa8' };
+/** A 12×12 trophy in a tier's colours, or a dark silhouette while locked. */
+export function trophyIcon(tier, unlocked = true, scale = 3) {
+  const key = `trophy:${tier}:${unlocked}:${scale}`;
+  if (!iconCache.has(key)) {
+    const pal = unlocked
+      ? { y: TIERS[tier].color, Y: '#fffbe8', o: TROPHY_DARK[tier], w: '#5b3a1e' }
+      : { y: '#2c2540', Y: '#3a3150', o: '#251f36', w: '#1f1a2c' };
+    iconCache.set(key, spriteURL(HUD.trophy.rows, pal, scale));
+  }
+  return iconCache.get(key);
+}
+
+export const diceIcon = (scale = 2) => {
+  const key = `dice:${scale}`;
+  if (!iconCache.has(key)) iconCache.set(key, spriteURL(DICE.rows, DICE.pal, scale));
+  return iconCache.get(key);
+};

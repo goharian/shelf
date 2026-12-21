@@ -7,6 +7,7 @@ import { statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
+import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
 const uiState = {};
@@ -46,6 +47,7 @@ function shell(cat, ui) {
         ${select('status', 'סינון לפי סטטוס', [['all', 'כל הסטטוסים'], ...STATUSES.map((s) => [s.id, s.label])], ui.status)}
         ${select('priority', 'סינון לפי עדיפות', [['all', 'כל העדיפויות'], ...PRIORITIES.map((p) => [p.id, `עדיפות ${p.label}`])], ui.priority)}
         ${select('sort', 'מיון', Object.entries(SORTS).map(([k, s]) => [k, `מיון: ${s.label}`]), ui.sort)}
+        <button type="button" class="px-btn toolbar__pick" data-action="pick" title="הגרלה מתוך ${cat.label} (R)"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button>
         <div class="view-toggle" role="group" aria-label="תצוגה">
           <button type="button" class="view-toggle__btn" data-action="view" data-view="grid" aria-pressed="${ui.view === 'grid'}" title="תצוגת פוסטרים" aria-label="תצוגת פוסטרים">${icon('grid', { size: 16 })}</button>
           <button type="button" class="view-toggle__btn" data-action="view" data-view="list" aria-pressed="${ui.view === 'list'}" title="תצוגת רשימה" aria-label="תצוגת רשימה">${icon('menu', { size: 16 })}</button>
@@ -104,7 +106,7 @@ function itemRow(item, i) {
     </article>`;
 }
 
-export function mountCategory(root, { store, params }) {
+export function mountCategory(root, { store, params, pick }) {
   const cat = CATEGORY_MAP[params.id];
   const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
   root.innerHTML = shell(cat, ui);
@@ -178,6 +180,8 @@ export function mountCategory(root, { store, params }) {
         const item = store.addItem(res.data);
         if (item.category !== cat.id) toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
+    } else if (action === 'pick') {
+      pick?.(cat.id);
     } else if (action === 'edit') {
       openEditor(id);
     } else if (action === 'delete') {

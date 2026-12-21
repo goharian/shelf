@@ -35,17 +35,19 @@ export function createPalette({ store, actions }) {
 
   function staticEntries() {
     const nav = [
-      { group: 'ניווט', label: 'לוח בקרה', iconHtml: icon('grid', { size: 16 }), kbd: '0', run: () => { location.hash = '#/'; } },
+      { group: 'ניווט', label: 'נקודת השמירה', keywords: 'dashboard לוח בקרה', iconHtml: icon('grid', { size: 16 }), kbd: '0', run: () => { location.hash = '#/'; } },
       ...CATEGORIES.map((c, i) => ({
         group: 'ניווט', label: c.label, keywords: c.id, kbd: String(i + 1),
         iconHtml: `<span style="color:${c.color}">${icon(c.icon, { size: 16 })}</span>`,
         run: () => { location.hash = href(c.id); },
       })),
+      { group: 'ניווט', label: 'חדר הגביעים', keywords: 'trophies achievements הישגים גביעים', iconHtml: icon('star', { size: 16 }), kbd: '9', run: () => { location.hash = '#/trophies'; } },
       { group: 'ניווט', label: 'מארוול – רשימת צפייה', keywords: 'marvel mcu', iconHtml: `<span style="color:#f05252">${icon('shield', { size: 16 })}</span>`, hint: 'אתר חיצוני',
         run: () => window.open(MARVEL_URL, '_blank', 'noopener,noreferrer') },
     ];
     const act = [
       { group: 'פעולות', label: 'פריט חדש', keywords: 'add new הוספה', iconHtml: icon('plus', { size: 16 }), kbd: 'N', run: actions.add },
+      { group: 'פעולות', label: 'מה עכשיו? הגרלת ההרפתקה הבאה', keywords: 'random pick roll dice הגרלה מה עכשיו', iconHtml: icon('sparkle', { size: 16 }), kbd: 'R', run: actions.pick },
       { group: 'פעולות', label: 'קיצורי מקלדת', keywords: 'shortcuts keyboard help', iconHtml: icon('help', { size: 16 }), kbd: '?', run: actions.showShortcuts },
       { group: 'פעולות', label: 'סנכרון בין מכשירים', keywords: 'sync github cloud טלפון', iconHtml: icon('cloud', { size: 16 }), run: actions.openSync },
       { group: 'פעולות', label: 'ייצוא גיבוי ל-JSON', keywords: 'export backup', iconHtml: icon('download', { size: 16 }), run: actions.exportData },

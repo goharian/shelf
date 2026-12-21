@@ -122,6 +122,7 @@ export const ICONS = {
   experiences: ['.........', 'cccc.cccc', 'cllcdcllc', '.llcdcll.', '.llcdcll.', 'cllcdcllc', 'cccc.cccc', '.........', '.........'],
   starwars: ['........l', '.......ll', '......lc.', '.....lc..', '....lc...', '...lc....', '..mm.....', '.mdm.....', 'mm.......'],
   marvel: ['..ccccc..', '.cllllcc.', 'clcccclcc', 'clcllclcc', 'clclllclc', 'clcllclcc', 'clcccclcc', '.cllllcc.', '..ccccc..'],
+  trophies: ['ccccccccc', 'c.clccc.c', 'c.clccc.c', '.cclcccc.', '..ccccc..', '...ccc...', '....c....', '..ddddd..', '.ddddddd.'],
   dashboard: ['ddd.ddddd', 'dcd.dcccd', 'ddd.ddddd', '.........', 'ddddd.ddd', 'dcccd.dcd', 'dcccd.dcd', 'dcccd.dcd', 'ddddd.ddd'],
 };
 
@@ -252,4 +253,10 @@ export const SPIDER_HERO = {
 export const ARMOR_FLYER = {
   pal: { r: '#c0303a', y: '#f2c14e', w: '#fff1b0' },
   rows: ['.yr.....', 'wyrrrrrr', '.rrrryrr', '.....rr.'],
+};
+
+/** A die (showing five) for the "what now?" picker. */
+export const DICE = {
+  pal: { d: '#5a4e6b', l: '#f3ecdc', k: '#14111d' },
+  rows: ['.ddddddd.', 'dllllllld', 'dlklllkld', 'dllllllld', 'dlllkllld', 'dllllllld', 'dlklllkld', 'dllllllld', '.ddddddd.'],
 };

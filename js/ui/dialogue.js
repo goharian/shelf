@@ -20,23 +20,40 @@ export function hideDialogue() {
   if (el) el.hidden = true;
 }
 
-export function chiptune() {
+// ---- 8-bit sounds (one shared audio context, created on first use after a user gesture) ----
+let ac = null;
+function audio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  const ac = new AC();
-  const notes = [523, 659, 784, 1047, 880, 784, 659, 784, 1047];
+  if (!AC) return null;
+  if (!ac) ac = new AC();
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+function play(notes, { step = 0.11, len = 0.1, vol = 0.05, type = 'square' } = {}) {
+  const a = audio();
+  if (!a) return;
   notes.forEach((hz, i) => {
-    const t = ac.currentTime + i * 0.11;
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    o.type = 'square';
+    if (!hz) return;
+    const t = a.currentTime + i * step;
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type;
     o.frequency.value = hz;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.05, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    o.connect(g).connect(ac.destination);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(a.destination);
     o.start(t);
-    o.stop(t + 0.11);
+    o.stop(t + len + 0.02);
   });
-  setTimeout(() => ac.close(), 1600);
 }
+
+export const chiptune = () => play([523, 659, 784, 1047, 880, 784, 659, 784, 1047]);
+/** Reel tick for the picker. */
+export const blip = () => play([1320], { len: 0.025, vol: 0.025 });
+/** The picker landed. */
+export const ding = () => play([988, 1319], { step: 0.08, len: 0.18, vol: 0.05 });
+/** Achievement unlocked. */
+export const jingle = () => play([784, 988, 1175, 1568], { step: 0.08, len: 0.12, vol: 0.045 });
+/** Level up! */
+export const fanfare = () => { play([392, 523, 659, 784, 0, 659, 784], { step: 0.09, len: 0.1, vol: 0.05 }); setTimeout(() => play([1047], { len: 0.45, vol: 0.05 }), 650); };
