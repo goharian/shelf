@@ -49,6 +49,6 @@ export function mountBanner(host, scene, { say, extras = {} }) {
   layout();
   const ro = new ResizeObserver(() => { if (Math.ceil(host.clientWidth / scaleFor(host.clientWidth)) !== W) layout(); });
   ro.observe(host);
-  const stop = animate(draw);
+  const stop = animate(draw, host);
   return () => { stop(); ro.disconnect(); };
 }

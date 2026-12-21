@@ -339,7 +339,7 @@ export function mountWorld(host, { onEgg }) {
   layout();
   const ro = new ResizeObserver(() => { if (Math.ceil(host.clientWidth / scale) !== V) layout(); });
   ro.observe(host);
-  const stop = animate(drawFront);
+  const stop = animate(drawFront, host);
 
   return { summonDragon() { state.dragon = 0; }, destroy() { stop(); ro.disconnect(); } };
 }

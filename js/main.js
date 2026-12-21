@@ -137,12 +137,12 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyK') {
     e.preventDefault();
     if (palette.isOpen()) palette.close();
-    else if (!document.querySelector('dialog.modal[open]')) palette.open();
+    else if (!document.querySelector('dialog.modal[open]:not(.modal--closing)')) palette.open();
     return;
   }
   if (e.key === 'Escape' && el.app.classList.contains('nav-open')) { setNavOpen(false); return; }
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]:not(.modal--closing):not(.palette--closing)')) return;
   const target = e.target;
   if (target.closest?.('input, textarea, select, [contenteditable="true"]')) {
     if (e.key === 'Escape' && target.matches('[data-ref="q"]')) target.blur();

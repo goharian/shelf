@@ -85,7 +85,7 @@ function mountFire(slot) {
           ctx.fillRect(7 + i, 10 - k, 1, 1);
         }
       }
-    });
+    }, cv);
     fire = cv;
   }
   slot.appendChild(fire);

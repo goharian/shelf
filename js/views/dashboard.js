@@ -25,7 +25,7 @@ function hudHTML(state) {
   const lit = Math.round((s.percent / 100) * SEG);
   const level = Math.max(1, Math.floor(s.completed / 5) + 1);
   const slot = (img, value, label, cls = '') => `
-    <div class="slot ${cls}"><span class="slot__icon"><img src="${img}" alt=""></span>
+    <div class="slot ${cls}" title="${label}"><span class="slot__icon"><img src="${img}" alt=""></span>
       <span class="slot__v num">${value}</span><span class="slot__l">${label}</span></div>`;
   return `
     <div class="xp">
@@ -112,8 +112,9 @@ function mountDioramas(root) {
   size();
   const ro = new ResizeObserver(size);
   ro.observe(root);
-  const stop = animate((f) => scenes.forEach((s) => s.ctx && s.draw(s.ctx, s.W, H, f)));
-  return () => { stop(); ro.disconnect(); };
+  // One task per card, so cards scrolled out of view stop drawing.
+  const stops = scenes.map((s) => animate((f) => s.ctx && s.draw(s.ctx, s.W, H, f), s.cv.parentElement));
+  return () => { stops.forEach((stop) => stop()); ro.disconnect(); };
 }
 
 const WEEKS = 26;
