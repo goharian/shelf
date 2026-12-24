@@ -20,12 +20,15 @@ import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
 import { progressDialog } from './ui/progressDialog.js';
 import { progressView } from './data/progress.js';
-import { lookupEpisodes } from './data/episodes.js';
+import { connectPosters } from './data/posters.js';
+import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
 import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
 
 const store = createStore(createLocalStorageAdapter());
+connectPosters(store);
+connectEpisodes(store);
 const sync = createGistSync({ store });
 installPosterListeners();
 
@@ -116,6 +119,7 @@ function pick(scope = 'all') {
 }
 
 store.subscribe((state, meta) => {
+  if (meta?.media) return; // posters and episode counts found online: already on screen
   celebrate(state, meta);
   if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);

@@ -30,6 +30,8 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
+- **Looked up once:** poster links and episode counts are saved with the data (synced and backed up), so they are
+  not fetched again on load. The image files themselves are kept on each device by the service worker.
 - **Install as an app:** a web app manifest and a service worker let the site be installed on a phone or computer
   and opened offline. Files are fetched from the network first, so a new deploy shows up on the next load.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
@@ -63,7 +65,8 @@ js/data/              Data layer (no DOM)
   storage.js            Persistence adapter (localStorage)
   store.js              State + actions + subscriptions
   selectors.js          Derived stats, filtering, sorting
-  posters.js            Poster lookup + cache
+  posters.js            Poster lookup
+  media.js              Posters and episode counts found online, saved with the data
   progress.js           Progress inside an item (page / episode / percent)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)

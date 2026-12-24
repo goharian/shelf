@@ -2,6 +2,7 @@
 // UI code never touches localStorage directly.
 
 import { createSeedState } from './seed.js';
+import { mergeMedia, normalizeEntry } from './media.js';
 import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
 
 const withoutKey = (obj, key) => { const { [key]: _drop, ...rest } = obj ?? {}; return rest; };
@@ -27,6 +28,14 @@ export function createStore(adapter) {
     state = { ...next, updatedAt: new Date().toISOString() };
     saveOk = adapter.save(state);
     emit(meta);
+  }
+
+  // Lookups arrive in bursts, so they are readable at once but saved and announced together.
+  let mediaTimer = null;
+  function setMedia(media) {
+    state = { ...state, media };
+    clearTimeout(mediaTimer);
+    mediaTimer = setTimeout(() => commit(state, { media: true }), 400);
   }
 
   // Keep tabs in sync.
@@ -158,6 +167,17 @@ export function createStore(adapter) {
       });
     },
 
+    // ---------- Found online (posters, episode counts) ----------
+    /** Subscribers get `{ media: true }`: nothing the user did, and nothing that needs a re-render. */
+    putMedia(kind, key, value) {
+      const entry = normalizeEntry(kind, value);
+      if (entry) setMedia({ ...state.media, [kind]: { ...state.media[kind], [key]: entry } });
+    },
+    importMedia(raw) {
+      const clean = normalizeState({ ...state, media: raw }).media;
+      setMedia(mergeMedia(state.media, clean));
+    },
+
     // ---------- Backup ----------
     exportData() {
       return JSON.stringify({ app: 'shelf-entertainment', exportedAt: now(), ...state }, null, 2);
@@ -171,10 +191,10 @@ export function createStore(adapter) {
       return next;
     },
     applyBackup(next) {
-      commit(newEpoch(next), { replaced: true });
+      commit(newEpoch({ ...next, media: mergeMedia(next.media, state.media) }), { replaced: true });
     },
     reset() {
-      commit(newEpoch(normalizeState(createSeedState())), { replaced: true });
+      commit(newEpoch({ ...normalizeState(createSeedState()), media: state.media }), { replaced: true });
     },
 
     // ---------- Sync ----------

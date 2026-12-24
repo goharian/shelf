@@ -74,16 +74,15 @@ export function wireProgressFields(root, { getCategory, getTitle, seasons = null
     const differs = Number(totalInput().value) !== total;
     const marks = !differs && found.seasons?.length > 1
       ? `<div class="progf__seasons" role="group" aria-label="סיימתי עד סוף עונה"><span>סיימתי עד סוף עונה</span>${found.seasons.map((_, i) => `<button type="button" class="chip num" data-season-end="${i}">${i + 1}</button>`).join('')}</div>` : '';
-    info.innerHTML = `<p><bdi>${esc(name)}${year ? ` (${year})` : ''}</bdi> · ${what} <span class="muted">· TVmaze</span>
+    info.innerHTML = `<p><bdi>${esc(name)}${year ? ` (${year})` : ''}</bdi> · ${what} <button type="button" class="link-btn" data-refresh-found title="בדיקה אם נוספו פרקים ב-TVmaze">רענון</button>
       ${differs ? `<button type="button" class="link-btn" data-use-found>להשתמש ב-${total}</button>` : ''}</p>${marks}`;
   }
   /** Fill in the number of episodes; a number the user typed is kept, with an offer to replace it. */
-  async function lookup() {
-    found = null;
-    paintInfo();
+  async function lookup({ refresh = false } = {}) {
+    if (!refresh) { found = null; paintInfo(); }
     if (getCategory() !== 'tv') return;
     const title = getTitle();
-    const res = await lookupEpisodes(title);
+    const res = await lookupEpisodes(title, { refresh });
     if (!res || !root.isConnected || getCategory() !== 'tv' || getTitle() !== title) return;
     found = res;
     if (!totalInput().value || Number(totalInput().value) === res.total) applyFound();
@@ -98,6 +97,8 @@ export function wireProgressFields(root, { getCategory, getTitle, seasons = null
       onChange?.(read());
       return;
     }
+    const again = e.target.closest('[data-refresh-found]');
+    if (again) { again.disabled = true; again.textContent = 'בודק…'; lookup({ refresh: true }); return; }
     if (e.target.closest('[data-use-found]')) { applyFound(); paintInfo(); paint(); return; }
     const b = e.target.closest('[data-step]');
     if (!b) return;

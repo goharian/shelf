@@ -1,6 +1,7 @@
 // Validation & normalization. Everything entering the store (localStorage, JSON import)
 // passes through here, so the rest of the app can trust the shape of the data.
 
+import { normalizeMedia } from './media.js';
 import { normalizeProgress } from './progress.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
 
@@ -90,10 +91,13 @@ export function normalizeState(raw) {
     seen.add(x.id);
     return true;
   };
+  const items = raw.items.map(normalizeItem).filter(dedupe);
+  const starWars = raw.starWars.map((t, i) => normalizeSwTitle(t, i)).filter(dedupe);
   return {
     version: SCHEMA_VERSION,
-    items: raw.items.map(normalizeItem).filter(dedupe),
-    starWars: raw.starWars.map((t, i) => normalizeSwTitle(t, i)).filter(dedupe),
+    items,
+    starWars,
+    media: normalizeMedia(raw.media, { items, starWars }), // posters and episode counts found online
     updatedAt: str(raw.updatedAt, 40) || new Date().toISOString(),
     // Sync metadata. `deleted` remembers removals (id → time) so another device doesn't bring them back;
     // `epoch` changes on reset/import, which replace the data everywhere instead of merging.

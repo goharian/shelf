@@ -7,12 +7,13 @@
 //                                    Hebrew Wikipedia fallback for named places/events
 //
 // Lookups run automatically the first time an item is shown, and again whenever its title changes.
-// Automatic results are cached in their own localStorage key (not part of the user's data),
-// so app data stays clean and backups stay small. A user-chosen poster is stored on the
+// Automatic results are saved with the app's data (`state.media`), so they are synced and backed up and
+// never looked up twice. A user-chosen poster is stored on the
 // item itself (`poster`: null = automatic, 'none' = no poster, or an image URL).
 
-const CACHE_KEY = 'shelf.posters.v1';
-const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // retry failed lookups after 3 days
+import { posterKey, readMedia } from './media.js';
+
+const LEGACY_CACHE_KEY = 'shelf.posters.v1';
 const CONCURRENCY = 3;
 
 export const SQUARE_CATEGORIES = new Set(['albums', 'podcasts']);
@@ -70,20 +71,22 @@ function hebrewCore(title) {
   return words.join(' ').split(/\s+או\s+/)[0].replace(/\s+(חדש|חדשה|חדשים)$/, '').trim();
 }
 
-let cache = loadCache();
+// Results live in the app's data (state.media, see media.js), so a poster is looked up once for all devices.
+let store = null;
+const failed = new Set(); // lookups that failed this session (no connection): not saved, retried when back online
 const inflight = new Map();
 const queue = [];
 let running = 0;
 
-function loadCache() {
-  try { return JSON.parse(localStorage.getItem(CACHE_KEY)) ?? {}; } catch { return {}; }
-}
-function saveCache() {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* quota: cache is optional */ }
-}
-
-export function posterKey({ category, title, format }) {
-  return `${category}|${format ?? ''}|${String(title).trim().toLocaleLowerCase()}`;
+export function connectPosters(appStore) {
+  store = appStore;
+  globalThis.addEventListener?.('online', () => failed.clear());
+  // Move results saved by earlier versions, which kept them outside the app's data.
+  try {
+    const old = JSON.parse(localStorage.getItem(LEGACY_CACHE_KEY));
+    if (old) store.importMedia({ posters: old });
+    localStorage.removeItem(LEGACY_CACHE_KEY);
+  } catch { /* nothing to move */ }
 }
 
 /**
@@ -94,10 +97,10 @@ export function resolvePoster(entity) {
   if (entity.poster === 'none') return null;
   if (entity.poster) return entity.poster;
   if (NO_LOOKUP_CATEGORIES.has(entity.category)) return null;
-  const hit = cache[posterKey(entity)];
-  if (!hit) return undefined;
-  if (hit.u) return hit.u;
-  return Date.now() - hit.t > MISS_RETRY_MS ? undefined : null;
+  const key = posterKey(entity);
+  const hit = readMedia(store?.getState().media, 'posters', key);
+  if (hit) return hit.u;
+  return failed.has(key) ? null : undefined;
 }
 
 /** Find the best automatic poster for an entity (deduplicated, rate-limited, cached). */
@@ -107,11 +110,14 @@ export function lookupPoster(entity) {
   const key = posterKey(entity);
   if (inflight.has(key)) return inflight.get(key);
   const p = schedule(async () => {
-    let url = null;
-    try { url = (await searchPosters(entity, 1))[0]?.url ?? null; } catch { url = null; }
-    cache[key] = { u: url, t: Date.now() };
-    saveCache();
-    return url;
+    try {
+      const url = (await searchPosters(entity, 1))[0]?.url ?? null;
+      store?.putMedia('posters', key, { u: url, t: Date.now() });
+      return url;
+    } catch {
+      failed.add(key);
+      return null;
+    }
   }).finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
@@ -260,13 +266,18 @@ function parseTitle(title) {
   return { main: main.trim(), extra: extra.trim() };
 }
 
-/** Run sources in order until `limit` candidates are collected (limit 1 = first hit wins). */
+/**
+ * Run sources in order until `limit` candidates are collected (limit 1 = first hit wins).
+ * Throws if nothing was found and a source failed, so "no connection" isn't mistaken for "no poster".
+ */
 async function collect(limit, ...tasks) {
   const out = [];
+  let error = null;
   for (const task of tasks) {
-    try { out.push(...(await task())); } catch { /* try next source */ }
+    try { out.push(...(await task())); } catch (err) { error = err; /* try next source */ }
     if (out.length >= limit) break;
   }
+  if (!out.length && error) throw error;
   return out;
 }
 
@@ -321,10 +332,4 @@ export async function searchPosters({ category, title, format }, limit = 8) {
   }
   const seen = new Set();
   return list.filter((c) => !seen.has(c.url) && seen.add(c.url)).slice(0, limit);
-}
-
-/** Forget the cached automatic result for an entity (e.g. after "search again"). */
-export function forgetPoster(entity) {
-  delete cache[posterKey(entity)];
-  saveCache();
 }

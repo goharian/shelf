@@ -1,7 +1,12 @@
 // Seasons and episode counts for a TV series, from TVmaze (free, no key). Only the title is sent.
+// Each answer is saved with the app's data (state.media), so a series is looked up once for all devices.
+
+import { readMedia, showKey } from './media.js';
 
 const API = 'https://api.tvmaze.com';
-const cache = new Map(); // per session; episode lists of running shows change
+let store = null;
+const inflight = new Map();
+export const connectEpisodes = (appStore) => { store = appStore; };
 
 const SEASON_RE = /[\s–—:,-]*\(?(?:season|עונה)\s*(\d{1,2})\)?\s*$/i;
 const YEAR_RE = /\s*\((\d{4})\)\s*$/;
@@ -37,10 +42,20 @@ async function find(title) {
   return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all };
 }
 
-/** Resolves to { name, year, season, total, seasons } or null (unknown show, or no connection). */
-export function lookupEpisodes(title) {
-  const key = String(title ?? '').trim().toLowerCase();
-  if (!key) return Promise.resolve(null);
-  if (!cache.has(key)) cache.set(key, find(title).catch(() => { cache.delete(key); return null; }));
-  return cache.get(key);
+/**
+ * Resolves to { name, year, season, total, seasons } or null (unknown show, or no connection).
+ * `refresh` asks TVmaze again, for a series that got new episodes; if that fails the saved answer stays.
+ */
+export async function lookupEpisodes(title, { refresh = false } = {}) {
+  const key = showKey(title);
+  if (!key) return null;
+  const saved = readMedia(store?.getState().media, 'shows', key);
+  if (saved && !refresh) return saved.miss ? null : saved;
+  if (!inflight.has(key)) {
+    inflight.set(key, find(title).then((found) => {
+      store?.putMedia('shows', key, { ...(found ?? { miss: true }), t: Date.now() });
+      return found;
+    }).finally(() => inflight.delete(key)));
+  }
+  try { return await inflight.get(key); } catch { return saved && !saved.miss ? saved : null; }
 }
