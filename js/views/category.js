@@ -10,6 +10,7 @@ import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { itemTime, formatTime } from '../data/time.js';
+import { countdown, dateLabel, isOut } from '../data/releases.js';
 import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
@@ -77,6 +78,12 @@ function timeBadge(item, media) {
   return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? '~' : ''}${formatTime(t.left)}</span>`;
 }
 
+/** Not out yet: when it comes. */
+function releaseBadge(item) {
+  if (item.status !== 'future' || !item.release) return '';
+  return `<span class="release-badge" title="${dateLabel(item.release)}">${isOut(item.release) ? 'יצא!' : countdown(item.release) || dateLabel(item.release)}</span>`;
+}
+
 function itemTile(item, i, media) {
   const done = item.status === 'completed';
   const s = STATUS_MAP[item.status];
@@ -90,7 +97,7 @@ function itemTile(item, i, media) {
       ${doneButton(item, 'tile__check')}
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
-        <div class="tile__meta">${priorityBadge(item.priority)}${timeBadge(item, media)}</div>
+        <div class="tile__meta">${priorityBadge(item.priority)}${releaseBadge(item)}${timeBadge(item, media)}</div>
         ${progressLine(item, { compact: true })}
       </div>
     </article>`;
@@ -108,6 +115,7 @@ function itemRow(item, i, media) {
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
           ${ratingBadge(item.rating)}
+          ${releaseBadge(item)}
           ${timeBadge(item, media)}
         </div>
         ${progressLine(item)}

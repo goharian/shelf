@@ -42,6 +42,7 @@ export function createPalette({ store, actions }) {
         run: () => { location.hash = href(c.id); },
       })),
       { group: 'ניווט', label: 'חדר הגביעים', keywords: 'trophies achievements הישגים גביעים', iconHtml: icon('star', { size: 16 }), kbd: '9', run: () => { location.hash = '#/trophies'; } },
+      { group: 'ניווט', label: 'בקרוב: סרטים, סדרות ומשחקים שעומדים לצאת', keywords: 'soon upcoming releases בקרוב לוח', iconHtml: icon('hourglass', { size: 16 }), kbd: 'S', run: () => { location.hash = '#/soon'; } },
       { group: 'ניווט', label: 'מארוול – רשימת צפייה', keywords: 'marvel mcu', iconHtml: `<span style="color:#f05252">${icon('shield', { size: 16 })}</span>`, hint: 'אתר חיצוני',
         run: () => window.open(MARVEL_URL, '_blank', 'noopener,noreferrer') },
     ];

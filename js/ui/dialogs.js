@@ -7,6 +7,7 @@ import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
 import { itemTime, formatTime, hasDuration } from '../data/time.js';
+import { dateLabel } from '../data/releases.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
 
 export function openDialog(html, { onReady, onSubmit } = {}) {
@@ -173,9 +174,13 @@ function wirePosterField(dialog, getEntity) {
 // ---------------------------------------------------------------------------
 // Generic item
 // ---------------------------------------------------------------------------
-export function itemDialog({ item = null, category = 'games', media = null } = {}) {
+const releaseDay = (r) => (r?.precision === 'day' ? r.date : '');
+/** An untouched field keeps the linked release; a typed date replaces it and is no longer updated online. */
+const readRelease = (before, typed) => (typed === releaseDay(before) ? before ?? null : typed ? { id: '', date: typed, precision: 'day' } : null);
+
+export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null } = {}) {
   const isEdit = Boolean(item);
-  const v = item ?? { title: '', category, status: DEFAULT_STATUS, priority: DEFAULT_PRIORITY, notes: '', rating: null };
+  const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
   const statusChips = STATUSES.map((s) => `
     <label class="choice" style="--c:${s.color}">
@@ -216,6 +221,10 @@ export function itemDialog({ item = null, category = 'games', media = null } = {
           <legend class="field__label">סטטוס</legend>
           <div class="choices">${statusChips}</div>
         </fieldset>
+        <label class="field" data-release-field hidden>
+          <span class="field__label">תאריך יציאה <span class="muted">· ${v.release && v.release.precision !== 'day' ? `ידוע רק: ${dateLabel(v.release)}` : 'אופציונלי, לספירה לאחור'}</span></span>
+          <input class="input" name="releaseDate" type="date" value="${releaseDay(v.release)}">
+        </label>
         <div data-progress-slot>${progressFields(v.category, v.progress)}</div>
         <label class="field" data-hours-field>
           <span class="field__label">כמה שעות זה לוקח? <span class="muted" data-hours-auto></span></span>
@@ -254,6 +263,11 @@ export function itemDialog({ item = null, category = 'games', media = null } = {
         progress.lookup();
         paintHours();
       });
+      const paintRelease = () => {
+        d.querySelector('[data-release-field]').hidden = !v.release && d.querySelector('[name=status]:checked')?.value !== 'future';
+      };
+      d.querySelectorAll('[name=status]').forEach((r) => r.addEventListener('change', paintRelease));
+      paintRelease();
       const hoursField = d.querySelector('[data-hours-field]');
       const paintHours = () => {
         hoursField.hidden = !hasDuration(category.value);
@@ -280,6 +294,7 @@ export function itemDialog({ item = null, category = 'games', media = null } = {
           rating: fd.get('rating') || null,
           progress: progress.read(),
           hours: fd.get('hours') || null,
+          release: readRelease(v.release, fd.get('releaseDate')),
           notes: String(fd.get('notes') ?? ''),
           poster: fd.get('poster') || null,
         },
@@ -400,6 +415,7 @@ export function shortcutsDialog(modLabel) {
     [k('0'), 'נקודת השמירה'],
     [k('1') + '–' + k('8'), 'מעבר לעולם'],
     [k('9'), 'חדר הגביעים'],
+    [k('S'), 'בקרוב'],
     [k('G'), 'מעבר בין פוסטרים לרשימה'],
     [k('?'), 'החלון הזה'],
     [k('esc'), 'סגירה'],

@@ -3,6 +3,7 @@
 
 import { normalizeMedia } from './media.js';
 import { normalizeHours, hasDuration } from './time.js';
+import { normalizeRelease } from './releases.js';
 import { normalizeProgress } from './progress.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
 
@@ -48,6 +49,7 @@ export function normalizeItem(raw) {
     rating: normalizeRating(raw.rating),
     progress: normalizeProgress(raw.progress, category),
     hours: hasDuration(category) ? normalizeHours(raw.hours) : null, // how long it takes, if the user says so
+    release: normalizeRelease(raw.release), // when it comes out, for things not released yet
     poster: normalizePoster(raw.poster),
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,

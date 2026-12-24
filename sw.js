@@ -6,7 +6,7 @@
 
 const SHELL = 'shelf-shell-v1';
 const POSTERS = 'shelf-posters-v1';
-const MAX_POSTERS = 300;
+const MAX_POSTERS = 600;
 const SLOW_MS = 5000;
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 const noCors = new Set(); // image hosts that refuse CORS: loaded normally, not stored

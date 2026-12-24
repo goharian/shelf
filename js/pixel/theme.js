@@ -8,7 +8,7 @@ import { TIERS } from '../data/achievements.js';
 export const TINT = {
   games: '#b39af0', books: '#e8a36a', movies: '#e0727a', tv: '#74a7e6', podcasts: '#4fc8b5',
   albums: '#d98ae6', experiences: '#a9d460', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
-  trophies: '#f2c14e',
+  trophies: '#f2c14e', soon: '#5fc7d8',
 };
 
 export const WORLD_NAME = {

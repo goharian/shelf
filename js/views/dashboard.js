@@ -15,6 +15,7 @@ import { DIORAMAS } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
 import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
 import { backlogTime, formatTime } from '../data/time.js';
+import { soonBlock, moveOut } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -213,7 +214,7 @@ function activitySection(state) {
     </section>`;
 }
 
-function template(state) {
+function template(state, releases) {
   return `
     <header class="world" data-ref="world" aria-label="העולם">
       <canvas data-layer="far" aria-hidden="true"></canvas>
@@ -232,6 +233,7 @@ function template(state) {
       <button type="button" class="px-btn px-btn--primary hud__add" data-action="add">+ פריט חדש</button>
     </section>
     <section class="block" data-ref="quest">${questHTML(state)}</section>
+    <section class="block" data-ref="soon">${soonBlock(state, releases)}</section>
     <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
     <section class="block">
       <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + 1}</span></div>
@@ -240,8 +242,8 @@ function template(state) {
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
 }
 
-export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress }) {
-  root.innerHTML = template(store.getState());
+export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases }) {
+  root.innerHTML = template(store.getState(), releases);
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
 
@@ -273,18 +275,23 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       progress?.bump(el.dataset.id);
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
+    } else if (action === 'release-out') {
+      moveOut(store, el.dataset.id);
     } else if (action === 'open' && openEntity) {
       e.preventDefault();
       openEntity(el.dataset.cat, el.dataset.id);
     }
   }
   root.addEventListener('click', onClick);
+  const renderSoon = () => { renderInto(ref('soon'), soonBlock(store.getState(), releases)); hydratePosters(ref('soon')); };
+  const stopReleases = releases.subscribe(renderSoon);
 
   return {
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
       renderInto(ref('quest'), questHTML(state));
       ref('time').innerHTML = timeHTML(state);
+      renderSoon();
       CATEGORIES.forEach((c) => {
         const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
         const s = categoryStats(state, c.id);
@@ -301,6 +308,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
     destroy() {
       root.removeEventListener('click', onClick);
       stopDioramas();
+      stopReleases();
       world.destroy();
     },
   };

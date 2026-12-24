@@ -4,7 +4,7 @@
 //   TMDB_KEY=… RAWG_KEY=… node tools/fetch-releases.mjs out.json
 //
 // Films: TMDB (Israeli date when there is one). Series: TMDB + TVmaze (new shows and new seasons).
-// Games: RAWG + Wikidata (no key). If a source fails or has no key, that type keeps what the previous file had.
+// Games: IGDB (IGDB_ID + IGDB_SECRET, optional), RAWG and Wikidata (no key). If a source fails or has no key, that type keeps what the previous file had.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -14,6 +14,7 @@ const IMG = 'https://image.tmdb.org/t/p/w342';
 const NOT_SERIES = '10763,10764,10766,10767'; // news, reality, soap, talk
 const TVMAZE_TYPES = new Set(['Scripted', 'Animation', 'Documentary']);
 const TVMAZE_MIN_WEIGHT = 85;
+const WRESTLING = /\b(wrestling|wwe|tna)\b/i; // listed as scripted series
 
 const day = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
 const FROM = day();
@@ -32,12 +33,12 @@ const USER_AGENT = { 'User-Agent': 'shelf-releases/1.0 (GitHub Actions)' };
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** Errors name only the host and path: RAWG and TMDB v3 keys travel in the query string. */
-export async function getJSON(url, headers = {}, tries = 3) {
+export async function getJSON(url, headers = {}, { tries = 3, ...init } = {}) {
   const { host, pathname } = new URL(url);
   for (let i = 1; ; i += 1) {
     let status = 'no answer';
     try {
-      const res = await fetch(url, { headers, signal: AbortSignal.timeout(60000) });
+      const res = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(60000) });
       if (res.ok) return await res.json();
       status = res.status;
     } catch { /* retried below */ }
@@ -109,7 +110,7 @@ async function tmdbSeries() {
   return mapLimit([...new Set(ids)], 8, async (id) => {
     const s = await tmdb(`/tv/${id}`);
     const season = (s.seasons ?? []).filter((x) => x.season_number > 0 && inWindow(x.air_date)).sort((a, b) => a.air_date.localeCompare(b.air_date))[0];
-    if (!season || s.adult || !readable(s.name) || ['Reality', 'Talk Show', 'News'].includes(s.type)) return null;
+    if (!season || s.adult || !readable(s.name) || ['Reality', 'Talk Show', 'News'].includes(s.type) || WRESTLING.test(s.original_name)) return null;
     const poster = season.poster_path ?? s.poster_path;
     return {
       id: `tmdb-tv-${id}-s${season.season_number}`, type: 'tv', title: s.name, original: s.original_name, season: season.season_number,
@@ -127,7 +128,7 @@ export async function tvmazeSeries() {
   for (const e of episodes) {
     const s = e._embedded?.show;
     if (s && !TVMAZE_TYPES.has(s.type)) skipped.add(plain(s.name));
-    if (!s || e.number !== 1 || !inWindow(e.airdate) || !TVMAZE_TYPES.has(s.type) || s.weight < TVMAZE_MIN_WEIGHT || !readable(s.name)) continue;
+    if (!s || e.number !== 1 || !inWindow(e.airdate) || !TVMAZE_TYPES.has(s.type) || WRESTLING.test(s.name) || s.weight < TVMAZE_MIN_WEIGHT || !readable(s.name)) continue;
     if (e.season > 100) continue; // seasons numbered by year: daily and sports programmes
     const id = `tvmaze-${s.id}-s${e.season}`;
     const seen = out.get(id);
@@ -162,14 +163,44 @@ export async function series(previous = []) {
 // ---------- RAWG ----------
 async function rawgGames() {
   const key = process.env.RAWG_KEY.trim();
-  const pages = await mapLimit([1, 2, 3, 4, 5, 6], 2, (page) => getJSON(
-    `https://api.rawg.io/api/games?${new URLSearchParams({ key, dates: `${FROM},${TO}`, ordering: '-added', page_size: 40, page })}`,
-  ));
-  return pages.flatMap((p) => p.results).filter((g) => inWindow(g.released) && !g.tba).map((g) => ({
+  const found = [];
+  for (let page = 1; page <= 6; page += 1) {
+    const p = await getJSON(`https://api.rawg.io/api/games?${new URLSearchParams({ key, dates: `${FROM},${TO}`, ordering: '-added', page_size: 40, page })}`);
+    found.push(...p.results);
+    if (!p.next) break;
+  }
+  return found.filter((g) => inWindow(g.released) && !g.tba).map((g) => ({
     id: `rawg-${g.id}`, type: 'games', title: g.name, original: g.name, date: g.released, precision: precision(g.released),
     poster: g.background_image, platforms: (g.parent_platforms ?? []).map((p) => p.platform.name), score: g.added,
     url: `https://rawg.io/games/${g.slug}`,
   }));
+}
+
+// ---------- IGDB (Twitch) ----------
+const IGDB_PRECISION = { 0: 'day', 1: 'month', 2: 'year', 3: 'quarter', 4: 'quarter', 5: 'quarter', 6: 'quarter' };
+async function igdbGames() {
+  const id = process.env.IGDB_ID.trim();
+  const { access_token: token } = await getJSON('https://id.twitch.tv/oauth2/token', {}, {
+    method: 'POST', body: new URLSearchParams({ client_id: id, client_secret: process.env.IGDB_SECRET.trim(), grant_type: 'client_credentials' }),
+  });
+  const sec = (d, end = '00:00:00') => Date.parse(`${d}T${end}Z`) / 1000;
+  const list = await getJSON('https://api.igdb.com/v4/games', { 'Client-ID': id, Authorization: `Bearer ${token}`, Accept: 'application/json' }, {
+    method: 'POST',
+    // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
+    body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format;
+      where first_release_date >= ${sec(FROM)} & first_release_date <= ${sec(`${TO.slice(0, 4)}-12-31`, '23:59:59')} & hypes > 0 & game_type = (0,4,8,9,10);
+      sort hypes desc; limit 250;`,
+  });
+  return list.map((g) => {
+    const date = new Date(g.first_release_date * 1000).toISOString().slice(0, 10);
+    const formats = (g.release_dates ?? []).filter((r) => r.date === g.first_release_date).map((r) => IGDB_PRECISION[r.date_format]).filter(Boolean);
+    const exact = ['day', 'month', 'quarter', 'year'].find((p) => formats.includes(p)) ?? precision(date);
+    return {
+      id: `igdb-${g.id}`, type: 'games', title: g.name, original: g.name, date, precision: exact,
+      poster: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
+      platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url,
+    };
+  }).filter((g) => readable(g.title) && (g.precision !== 'year' || g.date > SOON) && (g.date <= TO || g.precision !== 'day'));
 }
 
 // ---------- Wikidata ----------
@@ -214,19 +245,31 @@ async function wikidataGames() {
   return found;
 }
 
-/** RAWG has exact dates and platforms, Wikidata has the well-known titles RAWG misses. */
+/** The same game appears once. The first source that knows it gives the date; the others fill in what is missing. */
 export async function games(previous = []) {
-  const results = await Promise.allSettled([process.env.RAWG_KEY ? rawgGames() : Promise.reject(new Error('RAWG_KEY is not set')), wikidataGames()]);
-  results.filter((r) => r.status === 'rejected').forEach((r) => console.log(`  games: ${r.reason.message}`));
+  const sources = [
+    process.env.IGDB_ID && process.env.IGDB_SECRET && ['IGDB', igdbGames],
+    process.env.RAWG_KEY && ['RAWG', rawgGames],
+    ['Wikidata', wikidataGames],
+  ].filter(Boolean);
+  const results = await Promise.allSettled(sources.map(([, run]) => run()));
+  results.forEach((r, i) => console.log(`  ${sources[i][0]}: ${r.status === 'fulfilled' ? r.value.length : r.reason.message}`));
   if (results.every((r) => r.status === 'rejected')) throw new Error('no source answered');
-  if (process.env.RAWG_KEY && previous.length && results.some((r) => r.status === 'rejected')) throw new Error('one source failed');
-  const [rawg, wikidata] = results.map((r) => r.value ?? []);
-  const top = Math.max(1, ...rawg.map((g) => g.score));
-  const byKey = new Map(rawg.map((g) => [gameKey(g.title), { ...g, score: (g.score / top) * 10 }]));
-  for (const g of wikidata) {
-    const same = byKey.get(gameKey(g.title));
-    if (same) Object.assign(same, { title: g.title, original: g.original, score: same.score + g.score, poster: same.poster ?? g.poster });
-    else byKey.set(gameKey(g.title), g);
+  if (previous.length && results.some((r) => r.status === 'rejected')) throw new Error('one source failed');
+  const EXACT = ['year', 'quarter', 'month', 'day'];
+  const byKey = new Map();
+  for (const { value = [] } of results) {
+    const top = Math.max(1, ...value.map((g) => g.score));
+    for (const g of value) {
+      const score = (g.score / top) * 10;
+      const same = byKey.get(gameKey(g.title));
+      if (!same) { byKey.set(gameKey(g.title), { ...g, score }); continue; }
+      same.score += score;
+      same.poster ??= g.poster;
+      if (!same.platforms.length) same.platforms = g.platforms;
+      if (EXACT.indexOf(g.precision) > EXACT.indexOf(same.precision)) Object.assign(same, { date: g.date, precision: g.precision });
+      if (g.title.length < same.title.length) Object.assign(same, { title: g.title, original: g.original }); // "Exodus", not "Exodus (Studio)"
+    }
   }
   return [...byKey.values()];
 }

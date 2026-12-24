@@ -16,6 +16,8 @@ import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
 import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
+import { mountSoon } from './views/soon.js';
+import { createReleases } from './data/releases.js';
 import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
 import { progressDialog } from './ui/progressDialog.js';
@@ -28,6 +30,7 @@ import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
 
 const store = createStore(createLocalStorageAdapter());
+const releases = createReleases(store);
 connectPosters(store);
 connectEpisodes(store);
 const sync = createGistSync({ store });
@@ -47,6 +50,7 @@ const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
+  if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
   if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }
   if (parts[0] === 'c' && CATEGORY_MAP[parts[1]]) {
@@ -64,7 +68,7 @@ function navigate() {
   el.view.classList.remove('view--enter');
   void el.view.offsetWidth; // restart the enter animation
   el.view.classList.add('view--enter');
-  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress });
+  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress, releases });
   current = { key: route.key, view };
   if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
   document.title = `${route.title} · מדף`;
@@ -219,6 +223,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); el.view.querySelector('[data-action="add"]')?.click(); }
   else if (e.code === 'KeyR' && !e.shiftKey) { e.preventDefault(); pick(current?.key && CATEGORY_MAP[current.key] ? current.key : 'all'); }
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
+  else if (e.code === 'KeyS' && !e.shiftKey) location.hash = '#/soon';
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
   else if (/^Digit[0-8]$/.test(e.code) && !e.shiftKey) {
     const n = Number(e.code.slice(5));
@@ -250,6 +255,9 @@ setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), curre
 
 // ---- Film lengths, book pages and episodes, for the time estimate ----
 createLengthFinder(store);
+
+// ---- Upcoming releases (after the first paint; the page also asks when opened) ----
+setTimeout(() => releases.refresh(), 4000);
 
 // ---- Cross-device sync ----
 sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()));

@@ -123,6 +123,7 @@ export const ICONS = {
   starwars: ['........l', '.......ll', '......lc.', '.....lc..', '....lc...', '...lc....', '..mm.....', '.mdm.....', 'mm.......'],
   marvel: ['..ccccc..', '.cllllcc.', 'clcccclcc', 'clcllclcc', 'clclllclc', 'clcllclcc', 'clcccclcc', '.cllllcc.', '..ccccc..'],
   trophies: ['ccccccccc', 'c.clccc.c', 'c.clccc.c', '.cclcccc.', '..ccccc..', '...ccc...', '....c....', '..ddddd..', '.ddddddd.'],
+  soon: ['....c....', '...ccc...', '...clc...', '...clc...', '..ccccc..', '.cccmccc.', '.c.mmm.c.', '....l....', '...l.l...'],
   dashboard: ['ddd.ddddd', 'dcd.dcccd', 'ddd.ddddd', '.........', 'ddddd.ddd', 'dcccd.dcd', 'dcccd.dcd', 'dcccd.dcd', 'ddddd.ddd'],
 };
 

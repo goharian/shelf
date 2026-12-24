@@ -1,7 +1,7 @@
 name: Upcoming releases
 
 # Once a day: collect upcoming films, series and games into releases.json on the `data` branch.
-# Needs two repository secrets: TMDB_KEY and RAWG_KEY.
+# Repository secrets: TMDB_KEY and RAWG_KEY; IGDB_ID and IGDB_SECRET are optional and add many games.
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -34,6 +34,8 @@ jobs:
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
           RAWG_KEY: ${{ secrets.RAWG_KEY }}
+          IGDB_ID: ${{ secrets.IGDB_ID }}
+          IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-releases.mjs out/releases.json
 
       - name: Save

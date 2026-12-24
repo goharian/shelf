@@ -30,6 +30,8 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
+- **Coming soon:** upcoming films, series and games by month, from a list refreshed once a day. "Waiting for it" adds the title
+  to the backlog with its release date; the dashboard counts down to the next three and says when something is out.
 - **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
   book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.
   Any item can be given its own number of hours.
@@ -61,9 +63,9 @@ css/styles.css        Base layout and component styles
 css/theme-pixel.css   The pixel-art "save point" look (overrides styles.css)
 manifest.webmanifest, sw.js, icons/   Installable app + offline support
 js/main.js            Bootstrap + hash router
-tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, RAWG). Run daily by
+tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, IGDB, RAWG, Wikidata). Run daily by
                         .github/workflows/releases.yml, which saves releases.json on the `data` branch.
-                        Needs the repository secrets TMDB_KEY and RAWG_KEY
+                        Repository secrets: TMDB_KEY, RAWG_KEY and optionally IGDB_ID + IGDB_SECRET
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
   seed.js               Initial data
@@ -73,6 +75,7 @@ js/data/              Data layer (no DOM)
   selectors.js          Derived stats, filtering, sorting
   posters.js            Poster lookup
   media.js              Posters and episode counts found online, saved with the data
+  releases.js           The upcoming list, release dates and matching with the backlog
   time.js               Time estimates per item and for the backlog
   lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
