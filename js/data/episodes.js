@@ -15,6 +15,7 @@ const plain = (s) => s.toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]
 export function parseSeriesTitle(title) {
   let name = String(title ?? '').trim();
   name = name.replace(/[\s–—:-]+(?:new season|עונה חדשה)$/i, '');
+  name = name.replace(/\s*\((?:series|tv series|סדרה)\)$/i, '');
   const season = Number(name.match(SEASON_RE)?.[1]) || null;
   name = name.replace(SEASON_RE, '');
   const year = name.match(YEAR_RE)?.[1] ?? null;
@@ -39,14 +40,14 @@ async function find(title) {
   const all = [...counts].sort((a, b) => a[0] - b[0]).map(([, n]) => n);
   const total = season ? counts.get(season) : all.reduce((a, b) => a + b, 0);
   if (!total) return null;
-  return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all };
+  return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all, runtime: show.averageRuntime ?? show.runtime ?? 0 };
 }
 
 /**
  * Resolves to { name, year, season, total, seasons } or null (unknown show, or no connection).
- * `refresh` asks TVmaze again, for a series that got new episodes; if that fails the saved answer stays.
+ * `strict` throws when there is no connection. `refresh` asks TVmaze again, for a series that got new episodes; if that fails the saved answer stays.
  */
-export async function lookupEpisodes(title, { refresh = false } = {}) {
+export async function lookupEpisodes(title, { refresh = false, strict = false } = {}) {
   const key = showKey(title);
   if (!key) return null;
   const saved = readMedia(store?.getState().media, 'shows', key);
@@ -57,5 +58,8 @@ export async function lookupEpisodes(title, { refresh = false } = {}) {
       return found;
     }).finally(() => inflight.delete(key)));
   }
-  try { return await inflight.get(key); } catch { return saved && !saved.miss ? saved : null; }
+  try { return await inflight.get(key); } catch (err) {
+    if (strict) throw err;
+    return saved && !saved.miss ? saved : null;
+  }
 }

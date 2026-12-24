@@ -3,11 +3,13 @@ import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
+import { emptyScene, mountEmpty } from '../pixel/empties.js';
+import { itemTime, formatTime } from '../data/time.js';
 import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
@@ -67,7 +69,15 @@ const doneButton = (item, cls = 'item__check') => {
       </button>`;
 };
 
-function itemTile(item, i) {
+/** How long is left (or the full length, before starting). */
+function timeBadge(item, media) {
+  const t = item.status === 'completed' || item.status === 'abandoned' ? null : itemTime(item, media);
+  if (!t || t.left <= 0) return '';
+  const started = t.left < t.total;
+  return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? '~' : ''}${formatTime(t.left)}</span>`;
+}
+
+function itemTile(item, i, media) {
   const done = item.status === 'completed';
   const s = STATUS_MAP[item.status];
   return `
@@ -80,13 +90,13 @@ function itemTile(item, i) {
       ${doneButton(item, 'tile__check')}
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
-        <div class="tile__meta">${priorityBadge(item.priority)}</div>
+        <div class="tile__meta">${priorityBadge(item.priority)}${timeBadge(item, media)}</div>
         ${progressLine(item, { compact: true })}
       </div>
     </article>`;
 }
 
-function itemRow(item, i) {
+function itemRow(item, i, media) {
   const done = item.status === 'completed';
   return `
     <article class="item ${done ? 'item--done' : ''}" style="--i:${Math.min(i, 12)}" data-id="${esc(item.id)}">
@@ -98,6 +108,7 @@ function itemRow(item, i) {
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
           ${ratingBadge(item.rating)}
+          ${timeBadge(item, media)}
         </div>
         ${progressLine(item)}
         ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
@@ -115,6 +126,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
   root.innerHTML = shell(cat, ui);
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let firstRender = true;
+  let stopEmpty = () => {};
 
   function render(state) {
     const s = categoryStats(state, cat.id);
@@ -130,26 +142,18 @@ export function mountCategory(root, { store, params, pick, progress }) {
 
     let html;
     if (!all.length) {
-      html = emptyState({
-        iconName: cat.icon,
-        title: `עוד אין ${cat.label} ברשימה`,
-        text: 'הוסיפו את הראשון — אפשר לסמן סטטוס, עדיפות והערות.',
-        action: `<button type="button" class="btn btn--primary" data-action="add">${icon('plus', { size: 16 })}<span>הוספת ${cat.singular}</span></button>`,
-      });
+      html = emptyScene(cat.id, `<button type="button" class="btn btn--primary" data-action="add">${icon('plus', { size: 16 })}<span>הוספת ${cat.singular}</span></button>`);
     } else if (!list.length) {
-      html = emptyState({
-        iconName: 'search',
-        title: 'לא נמצאו פריטים תואמים',
-        text: 'נסו מילת חיפוש אחרת או נקו את הסינון.',
-        action: '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>',
-      });
+      html = emptyScene('search', '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>');
     } else {
-      html = list.map(ui.view === 'grid' ? itemTile : itemRow).join('');
+      html = list.map((item, i) => (ui.view === 'grid' ? itemTile : itemRow)(item, i, state.media)).join('');
     }
     const listEl = ref('list');
     const asGrid = ui.view === 'grid' && list.length > 0;
     listEl.className = `${asGrid ? 'tile-grid' : 'item-list'} ${asGrid ? `tile-grid--${posterShape(cat.id)}` : ''} ${firstRender ? 'is-animating' : ''}`;
+    stopEmpty();
     renderInto(listEl, html);
+    stopEmpty = mountEmpty(listEl);
     hydratePosters(listEl);
     if (firstRender) animateIn(root);
     firstRender = false;
@@ -158,7 +162,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
   async function openEditor(id) {
     const item = store.getState().items.find((i) => i.id === id);
     if (!item) return;
-    const res = await itemDialog({ item });
+    const res = await itemDialog({ item, media: store.getState().media });
     if (res?.action === 'save') {
       const updated = store.updateItem(id, res.data);
       if (updated && updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
@@ -178,7 +182,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
     if (!el || el.tagName === 'SELECT') return;
     const { action, id } = el.dataset;
     if (action === 'add') {
-      const res = await itemDialog({ category: cat.id });
+      const res = await itemDialog({ category: cat.id, media: store.getState().media });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         if (item.category !== cat.id) toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
@@ -249,6 +253,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);
       stopBanner();
+      stopEmpty();
     },
   };
 }

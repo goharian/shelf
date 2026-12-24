@@ -30,6 +30,9 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
+- **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
+  book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.
+  Any item can be given its own number of hours.
 - **Looked up once:** poster links and episode counts are saved with the data (synced and backed up), so they are
   not fetched again on load. The image files themselves are kept on each device by the service worker.
 - **Install as an app:** a web app manifest and a service worker let the site be installed on a phone or computer
@@ -67,6 +70,8 @@ js/data/              Data layer (no DOM)
   selectors.js          Derived stats, filtering, sorting
   posters.js            Poster lookup
   media.js              Posters and episode counts found online, saved with the data
+  time.js               Time estimates per item and for the backlog
+  lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
@@ -81,7 +86,7 @@ js/views/             dashboard.js, category.js, starwars.js, trophies.js (troph
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
                         sprites.js, art.js, world.js (save-point panorama), dioramas.js
                         (world cards), scenes.js + banner.js (per-page banners and easter eggs),
-                        theme.js (world tints and icons), hall.js (trophy-room hall)
+                        empties.js (empty-page scenes), theme.js (world tints and icons), hall.js (trophy-room hall)
 ```
 
 ### Adding cloud sync later

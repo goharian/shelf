@@ -2,9 +2,10 @@ import { SW_STATUSES } from '../data/constants.js';
 import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data/selectors.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { progressBar, setBar, emptyState, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { swDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
 const ui = { tab: 'all', query: '', filter: 'all' };
@@ -111,6 +112,7 @@ export function mountStarWars(root, { store }) {
   root.innerHTML = shell();
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let firstRender = true;
+  let stopEmpty = () => {};
 
   function render(state) {
     const st = starWarsStats(state);
@@ -133,9 +135,11 @@ export function mountStarWars(root, { store }) {
 
     const listEl = ref('list');
     listEl.classList.toggle('is-animating', firstRender);
+    stopEmpty();
     renderInto(listEl, visible.length
       ? visible.map(({ t, n }) => row(t, n)).join('')
-      : emptyState({ iconName: 'search', title: 'לא נמצאו כותרים', text: 'נסו חיפוש אחר או שנו את הסינון.' }));
+      : emptyScene(state.starWars.length ? 'search' : 'starwars'));
+    stopEmpty = mountEmpty(listEl);
     hydratePosters(listEl);
     if (firstRender) animateIn(root);
     firstRender = false;
@@ -193,6 +197,7 @@ export function mountStarWars(root, { store }) {
     update: render,
     openEditor,
     destroy() {
+      stopEmpty();
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);

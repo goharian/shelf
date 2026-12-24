@@ -1,7 +1,8 @@
 // What was found online for the items: automatic poster links and series episode counts.
 // Part of the saved data (`state.media`), so it is synced and backed up instead of being fetched again.
 //   posters: { [posterKey]: { u: url | null, t: time } }          u = null: looked up, nothing found
-//   shows:   { [showKey]: { name, year, season, total, seasons, t } | { miss: true, t } }
+//   lengths: { [posterKey]: { n: film minutes / book pages | null, t } }
+//   shows:   { [showKey]: { name, year, season, total, seasons, runtime, t } | { miss: true, t } }
 // Pure functions, no I/O.
 
 const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // look again for things that weren't found after 3 days
@@ -16,14 +17,16 @@ const NORMALIZE = {
     const u = typeof raw.u === 'string' && raw.u.length <= 2000 && /^https?:\/\/\S+$/i.test(raw.u) ? raw.u : null;
     return { u, t: raw.t };
   },
+  lengths: (raw) => ({ n: count(raw.n) || null, t: raw.t }),
   shows(raw) {
     const total = count(raw.total);
     if (raw.miss || !total) return { miss: true, t: raw.t };
     const seasons = Array.isArray(raw.seasons) ? raw.seasons.slice(0, 100).map((n) => count(n) ?? 0) : null;
-    return { name: String(raw.name ?? '').slice(0, 300), year: String(raw.year ?? '').slice(0, 4), season: count(raw.season), total, seasons, t: raw.t };
+    return { name: String(raw.name ?? '').slice(0, 300), year: String(raw.year ?? '').slice(0, 4), season: count(raw.season), total, seasons, runtime: count(raw.runtime), t: raw.t };
   },
 };
-const isMiss = (kind, e) => (kind === 'posters' ? !e.u : Boolean(e.miss));
+const KINDS = Object.keys(NORMALIZE);
+const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : Boolean(e.miss));
 
 export function normalizeEntry(kind, raw) {
   return raw && typeof raw === 'object' && Number.isFinite(raw.t) ? NORMALIZE[kind](raw) : null;
@@ -31,12 +34,16 @@ export function normalizeEntry(kind, raw) {
 
 /** Clean copy that keeps only entries belonging to an existing item (keys sorted, so it compares stably). */
 export function normalizeMedia(raw, { items, starWars }) {
+  const all = [...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))];
+  const isSeries = (i) => i.category === 'tv' || i.format === 'series';
   const wanted = {
-    posters: new Set([...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))].map(posterKey)),
-    shows: new Set(items.filter((i) => i.category === 'tv').map((i) => showKey(i.title))),
+    posters: new Set(all.map(posterKey)),
+    lengths: new Set(all.filter((i) => ['books', 'movies', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
+    shows: new Set(all.filter(isSeries).map((i) => showKey(i.title))),
   };
-  const out = { posters: {}, shows: {} };
-  for (const kind of ['posters', 'shows']) {
+  const out = {};
+  for (const kind of KINDS) {
+    out[kind] = {};
     for (const key of [...wanted[kind]].sort()) {
       const entry = Object.hasOwn(raw?.[kind] ?? {}, key) ? normalizeEntry(kind, raw[kind][key]) : null;
       if (entry) out[kind][key] = entry;
@@ -49,13 +56,14 @@ export function normalizeMedia(raw, { items, starWars }) {
 function better(kind, a, b) {
   if (!a || !b) return a ?? b;
   if (isMiss(kind, a) !== isMiss(kind, b)) return isMiss(kind, a) ? b : a;
+  if (kind === 'shows' && (a.runtime == null) !== (b.runtime == null)) return a.runtime == null ? b : a; // saved by an older version
   if (a.t !== b.t) return a.t > b.t ? a : b;
   return JSON.stringify(a) >= JSON.stringify(b) ? a : b;
 }
 
 export function mergeMedia(a, b) {
   const out = {};
-  for (const kind of ['posters', 'shows']) {
+  for (const kind of KINDS) {
     out[kind] = { ...a?.[kind] };
     for (const [key, entry] of Object.entries(b?.[kind] ?? {})) out[kind][key] = better(kind, out[kind][key], entry);
   }

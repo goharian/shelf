@@ -14,6 +14,7 @@ import * as S from '../pixel/sprites.js';
 import { DIORAMAS } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
 import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
+import { backlogTime, formatTime } from '../data/time.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -76,6 +77,25 @@ function questHTML(state) {
       <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
       ${list.length ? `<ul class="quest__list">${rows}</ul>` : '<p class="quest__empty">אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.</p>'}
+    </div>`;
+}
+
+const HOURGLASS = { rows: ['ooooooooo', '.wsssssw.', '.wsssssw.', '..wsssw..', '...wsw...', '...w.w...', '..w.s.w..', '.w..s..w.', '.wsssssw.', 'ooooooooo'], pal: { o: '#a8764a', w: '#8a93a3', s: '#f2c14e' } };
+
+/** "About 380 hours left", split by world. */
+function timeHTML(state) {
+  const t = backlogTime(state);
+  const hours = Math.round(t.left / 60);
+  if (!hours) return '';
+  const max = t.worlds[0].left;
+  return `<div class="timebox px-frame">
+      <div class="timebox__sum">
+        <img src="${spriteURL(HOURGLASS.rows, HOURGLASS.pal, 4)}" alt="" width="36" height="40">
+        <p><span>נשארו בבקלוג בערך</span><b><span class="num">${hours.toLocaleString('en-US')}</span> שעות</b><small>שעה ביום זה ${hours >= 365 ? `בערך <span class="num">${(hours / 365).toFixed(1)}</span> שנים` : `<span class="num">${hours}</span> ימים`}</small></p>
+      </div>
+      <ul class="timebox__worlds">${t.worlds.map((w) => `<li><a href="${href(w.id)}" style="--tint:${TINT[w.id]}">
+        <img src="${pixelIcon(w.id)}" alt="" width="18" height="18"><span>${CATEGORY_MAP[w.id].label}</span>${segBar(Math.max(4, (w.left / max) * 100), 24)}<span class="timebox__h">${formatTime(w.left)}</span></a></li>`).join('')}</ul>
+      <p class="timebox__note">הערכה בלבד. חוויות לא נספרות, ופודקאסט נספר רק כשידוע כמה פרקים יש בו. אפשר לדייק כל פריט בעריכה שלו.</p>
     </div>`;
 }
 
@@ -212,6 +232,7 @@ function template(state) {
       <button type="button" class="px-btn px-btn--primary hud__add" data-action="add">+ פריט חדש</button>
     </section>
     <section class="block" data-ref="quest">${questHTML(state)}</section>
+    <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
     <section class="block">
       <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + 1}</span></div>
       <div class="worlds" data-ref="worlds">${worldCards(state)}</div>
@@ -239,7 +260,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
     if (!el) return;
     const { action } = el.dataset;
     if (action === 'add') {
-      const res = await itemDialog({ category: 'games' });
+      const res = await itemDialog({ category: 'games', media: store.getState().media });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
@@ -263,6 +284,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
       renderInto(ref('quest'), questHTML(state));
+      ref('time').innerHTML = timeHTML(state);
       CATEGORIES.forEach((c) => {
         const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
         const s = categoryStats(state, c.id);
@@ -273,6 +295,8 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       ref('activity-wrap').innerHTML = activitySection(state).replace('section reveal', 'section');
       hydratePosters(root);
     },
+    /** Lengths found online arrived. */
+    updateMedia(state) { ref('time').innerHTML = timeHTML(state); },
     summonDragon() { world.summonDragon(); },
     destroy() {
       root.removeEventListener('click', onClick);

@@ -6,6 +6,7 @@ import { searchPosters, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
+import { itemTime, formatTime, hasDuration } from '../data/time.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
 
 export function openDialog(html, { onReady, onSubmit } = {}) {
@@ -172,7 +173,7 @@ function wirePosterField(dialog, getEntity) {
 // ---------------------------------------------------------------------------
 // Generic item
 // ---------------------------------------------------------------------------
-export function itemDialog({ item = null, category = 'games' } = {}) {
+export function itemDialog({ item = null, category = 'games', media = null } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status: DEFAULT_STATUS, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
@@ -216,6 +217,10 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
           <div class="choices">${statusChips}</div>
         </fieldset>
         <div data-progress-slot>${progressFields(v.category, v.progress)}</div>
+        <label class="field" data-hours-field>
+          <span class="field__label">כמה שעות זה לוקח? <span class="muted" data-hours-auto></span></span>
+          <input class="input input--num" name="hours" type="number" inputmode="decimal" min="0" step="any" value="${v.hours ?? ''}">
+        </label>
         <fieldset class="field">
           <legend class="field__label">עדיפות</legend>
           <div class="segmented">${priorityChips}</div>
@@ -247,7 +252,17 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
         slot.innerHTML = progressFields(category.value, category.value === v.category ? v.progress : null);
         progress.paint();
         progress.lookup();
+        paintHours();
       });
+      const hoursField = d.querySelector('[data-hours-field]');
+      const paintHours = () => {
+        hoursField.hidden = !hasDuration(category.value);
+        const t = itemTime({ category: category.value, title: d.querySelector('[name=title]').value, progress: progress.read() }, media);
+        hoursField.querySelector('[data-hours-auto]').textContent = t ? `· ריק = הערכה אוטומטית (${t.rough ? '~' : ''}${formatTime(t.total)})` : '· אופציונלי';
+      };
+      d.querySelector('[name=title]').addEventListener('input', paintHours);
+      slot.addEventListener('input', paintHours);
+      paintHours();
       wirePosterField(d, () => ({ category: d.querySelector('[name=category]').value, title: d.querySelector('[name=title]').value }));
       if (!isEdit) d.querySelector('[name=title]').focus();
     },
@@ -264,6 +279,7 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
           priority: fd.get('priority'),
           rating: fd.get('rating') || null,
           progress: progress.read(),
+          hours: fd.get('hours') || null,
           notes: String(fd.get('notes') ?? ''),
           poster: fd.get('poster') || null,
         },

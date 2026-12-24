@@ -478,6 +478,29 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .install-steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.6; }
 @media (hover: none) { .prog__open { min-height: 32px; } .prog__plus { min-width: 38px; height: 34px; } }
 
+/* ---------- Time left ---------- */
+[data-ref="time"]:empty { display: none; }
+.timebox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 36px; align-items: center; padding: 20px 24px; }
+.timebox__sum { display: flex; align-items: center; gap: 18px; }
+.timebox__sum p { margin: 0; display: flex; flex-direction: column; gap: 4px; color: var(--text-2); font-size: 14px; }
+.timebox__sum b { font: 900 24px/1.1 var(--f-display); color: var(--text); text-shadow: 2px 2px 0 var(--hard); }
+.timebox__sum b .num { font-size: 36px; font-weight: 400; color: var(--active); }
+.timebox__sum small { font-size: 12.5px; color: var(--text-3); }
+.timebox__worlds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.timebox__worlds a { display: grid; grid-template-columns: 18px 110px minmax(0, 1fr) 62px; align-items: center; gap: 10px; min-height: 28px; font-size: 13.5px; color: var(--text-2); }
+.timebox__worlds a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.timebox__h { font: 400 12px var(--f-num); color: var(--tint); white-space: nowrap; }
+.timebox__note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--text-3); }
+.time-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.tile__meta { flex-wrap: wrap; }
+[data-hours-field][hidden] { display: none; }
+
+/* ---------- Empty pages ---------- */
+.empty--scene { padding: 28px 20px 32px; }
+.empty__scene { display: block; width: min(384px, 100%); margin-bottom: 14px; box-shadow: var(--frame3), 6px 6px 0 var(--hard); }
+.empty--scene h3 { font: 900 26px/1.1 var(--f-display); text-shadow: 2px 2px 0 var(--hard); }
+@media (max-width: 860px) { .timebox { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } }
+
 /* ---------- Picker entry points ---------- */
 .quest__pick { margin-inline-start: auto; background: #1d2850; color: var(--text); box-shadow: 0 -2px 0 #3a4a7a, 0 2px 0 #3a4a7a, -2px 0 0 #3a4a7a, 2px 0 0 #3a4a7a, 3px 3px 0 var(--hard); }
 .quest__pick:hover { background: #2a3870; }

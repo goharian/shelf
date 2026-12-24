@@ -23,6 +23,7 @@ import { progressView } from './data/progress.js';
 import { connectPosters } from './data/posters.js';
 import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
+import { createLengthFinder } from './data/lengths.js';
 import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
 
@@ -119,7 +120,7 @@ function pick(scope = 'all') {
 }
 
 store.subscribe((state, meta) => {
-  if (meta?.media) return; // posters and episode counts found online: already on screen
+  if (meta?.media) { current?.view.updateMedia?.(state); return; } // found online: only the time estimate changes
   celebrate(state, meta);
   if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
@@ -246,6 +247,9 @@ navigate();
 
 // ---- Installable app + offline ----
 setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()) });
+
+// ---- Film lengths, book pages and episodes, for the time estimate ----
+createLengthFinder(store);
 
 // ---- Cross-device sync ----
 sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()));

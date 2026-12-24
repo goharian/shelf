@@ -2,6 +2,7 @@
 // passes through here, so the rest of the app can trust the shape of the data.
 
 import { normalizeMedia } from './media.js';
+import { normalizeHours, hasDuration } from './time.js';
 import { normalizeProgress } from './progress.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
 
@@ -46,6 +47,7 @@ export function normalizeItem(raw) {
     notes: str(raw.notes),
     rating: normalizeRating(raw.rating),
     progress: normalizeProgress(raw.progress, category),
+    hours: hasDuration(category) ? normalizeHours(raw.hours) : null, // how long it takes, if the user says so
     poster: normalizePoster(raw.poster),
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,

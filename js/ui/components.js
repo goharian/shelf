@@ -141,12 +141,3 @@ export function installPosterListeners() {
     if (e.target.classList?.contains('poster__img')) e.target.remove();
   }, true);
 }
-
-export function emptyState({ iconName = 'inbox', title, text = '', action = '' }) {
-  return `<div class="empty">
-      <span class="empty__icon">${icon(iconName, { size: 26 })}</span>
-      <h3>${esc(title)}</h3>
-      ${text ? `<p>${esc(text)}</p>` : ''}
-      ${action}
-    </div>`;
-}
