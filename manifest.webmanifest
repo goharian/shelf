@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "מדף · הבקלוג שלי",
+  "short_name": "מדף",
+  "description": "הבקלוג האישי שלי: משחקים, ספרים, סרטים, סדרות, פודקאסטים, אלבומים וחוויות.",
+  "lang": "he",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14111d",
+  "theme_color": "#14111d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

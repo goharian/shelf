@@ -1,6 +1,7 @@
 // Validation & normalization. Everything entering the store (localStorage, JSON import)
 // passes through here, so the rest of the app can trust the shape of the data.
 
+import { normalizeProgress } from './progress.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
 
 export const SCHEMA_VERSION = 1;
@@ -43,6 +44,7 @@ export function normalizeItem(raw) {
     priority: PRIORITY_MAP[raw.priority] ? raw.priority : DEFAULT_PRIORITY,
     notes: str(raw.notes),
     rating: normalizeRating(raw.rating),
+    progress: normalizeProgress(raw.progress, category),
     poster: normalizePoster(raw.poster),
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,

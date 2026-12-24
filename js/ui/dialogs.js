@@ -6,6 +6,7 @@ import { searchPosters, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
+import { progressFields, wireProgressFields } from './progressDialog.js';
 
 export function openDialog(html, { onReady, onSubmit } = {}) {
   return new Promise((resolve) => {
@@ -214,6 +215,7 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
           <legend class="field__label">סטטוס</legend>
           <div class="choices">${statusChips}</div>
         </fieldset>
+        <div data-progress-slot>${progressFields(v.category, v.progress)}</div>
         <fieldset class="field">
           <legend class="field__label">עדיפות</legend>
           <div class="segmented">${priorityChips}</div>
@@ -230,8 +232,22 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
       ${foot({ isEdit, saveLabel: isEdit ? 'שמירה' : 'הוספה' })}
     </form>`;
 
+  let progress;
   return openDialog(html, {
     onReady: (d) => {
+      const slot = d.querySelector('[data-progress-slot]');
+      const category = d.querySelector('[name=category]');
+      // Entering progress on something not started yet means it has started.
+      progress = wireProgressFields(slot, { getCategory: () => category.value, getTitle: () => d.querySelector('[name=title]').value, seasons: v.progress?.seasons, onChange: (p) => {
+        const status = d.querySelector('[name=status]:checked')?.value;
+        if (p?.cur > 0 && ['to_watch', 'planned', 'considering', 'future'].includes(status)) d.querySelector('[name=status][value=in_progress]').checked = true;
+      } });
+      d.querySelector('[name=title]').addEventListener('change', () => progress.lookup());
+      category.addEventListener('change', () => {
+        slot.innerHTML = progressFields(category.value, category.value === v.category ? v.progress : null);
+        progress.paint();
+        progress.lookup();
+      });
       wirePosterField(d, () => ({ category: d.querySelector('[name=category]').value, title: d.querySelector('[name=title]').value }));
       if (!isEdit) d.querySelector('[name=title]').focus();
     },
@@ -247,6 +263,7 @@ export function itemDialog({ item = null, category = 'games' } = {}) {
           status: fd.get('status'),
           priority: fd.get('priority'),
           rating: fd.get('rating') || null,
+          progress: progress.read(),
           notes: String(fd.get('notes') ?? ''),
           poster: fd.get('poster') || null,
         },

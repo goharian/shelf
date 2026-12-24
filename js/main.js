@@ -18,6 +18,10 @@ import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
 import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
+import { progressDialog } from './ui/progressDialog.js';
+import { progressView } from './data/progress.js';
+import { lookupEpisodes } from './data/episodes.js';
+import { setupInstall, installApp } from './ui/install.js';
 import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
 
@@ -56,7 +60,7 @@ function navigate() {
   el.view.classList.remove('view--enter');
   void el.view.offsetWidth; // restart the enter animation
   el.view.classList.add('view--enter');
-  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick });
+  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress });
   current = { key: route.key, view };
   if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
   document.title = `${route.title} · מדף`;
@@ -71,15 +75,41 @@ const progressOf = (state) => ({
   done: overallStats(state).completed,
   ach: new Map(evaluate(state).map((a) => [a.id, a])),
 });
-let progress = progressOf(store.getState());
+let lastProgress = progressOf(store.getState());
 function celebrate(state, meta) {
   const next = progressOf(state);
   if (!meta?.replaced && !meta?.external) {
-    if (next.level > progress.level) levelUp(next.level, next.done);
-    for (const [id, a] of next.ach) if (a.unlocked && !progress.ach.get(id)?.unlocked) achievementUnlocked(a);
+    if (next.level > lastProgress.level) levelUp(next.level, next.done);
+    for (const [id, a] of next.ach) if (a.unlocked && !lastProgress.ach.get(id)?.unlocked) achievementUnlocked(a);
   }
-  progress = next;
+  lastProgress = next;
 }
+
+// ---- Progress inside an item (page / episode / percent) ----
+const itemProgress = {
+  save(id, progress) {
+    const item = store.updateItem(id, { progress });
+    if (item && item.status !== 'completed' && progressView(item)?.atEnd) {
+      toast(`הגעת לסוף של "${item.title}"`, { tone: 'success', duration: 8000, actionLabel: 'סמן כהושלם', onAction: () => store.updateItem(id, { status: 'completed' }) });
+    }
+  },
+  async bump(id) {
+    const item = store.getState().items.find((i) => i.id === id);
+    if (item) this.save(id, { total: null, ...item.progress, cur: (item.progress?.cur ?? 0) + 1 });
+    if (item?.category !== 'tv' || item.progress?.total) return;
+    // First "+1" on a series: fill in how many episodes there are.
+    const show = await lookupEpisodes(item.title);
+    const now = store.getState().items.find((i) => i.id === id);
+    if (show && now?.progress && !now.progress.total) store.updateItem(id, { progress: { ...now.progress, total: show.total, seasons: show.seasons } });
+  },
+  async edit(id) {
+    const item = store.getState().items.find((i) => i.id === id);
+    if (!item) return;
+    const res = await progressDialog(item);
+    if (res === true) toggleDone('item', id);
+    else if (res?.action === 'save') this.save(id, res.progress);
+  },
+};
 
 function pick(scope = 'all') {
   openPicker({ store, scope, onOpen: openEntity });
@@ -110,6 +140,7 @@ document.addEventListener('click', (e) => {
     case 'reset': setNavOpen(false); resetData(store); break;
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
+    case 'install': setNavOpen(false); installApp(); break;
     case 'sync': setNavOpen(false); syncDialog(sync); break;
     default: break;
   }
@@ -208,6 +239,9 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('hashchange', navigate);
 navigate();
+
+// ---- Installable app + offline ----
+setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()) });
 
 // ---- Cross-device sync ----
 sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()));

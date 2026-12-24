@@ -27,6 +27,11 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
   iTunes; experiences get photos from Wikimedia Commons or Hebrew Wikipedia; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
+- **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
+  as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
+  seasons and episodes is filled in from TVmaze.
+- **Install as an app:** a web app manifest and a service worker let the site be installed on a phone or computer
+  and opened offline. Files are fetched from the network first, so a new deploy shows up on the next load.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
 - **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`8` categories,
@@ -49,6 +54,7 @@ index.html            App shell
 server.js             Zero-dependency static server
 css/styles.css        Base layout and component styles
 css/theme-pixel.css   The pixel-art "save point" look (overrides styles.css)
+manifest.webmanifest, sw.js, icons/   Installable app + offline support
 js/main.js            Bootstrap + hash router
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
@@ -58,12 +64,15 @@ js/data/              Data layer (no DOM)
   store.js              State + actions + subscriptions
   selectors.js          Derived stats, filtering, sorting
   posters.js            Poster lookup + cache
+  progress.js           Progress inside an item (page / episode / percent)
+  episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)
   sync.js               Sync with a secret GitHub Gist
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
-                        picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks)
+                        picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks,
+                        progressDialog.js = "where did I stop?", install.js = install as an app)
 js/views/             dashboard.js, category.js, starwars.js, trophies.js (trophy room),
                         pagetop.js (banner + page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),

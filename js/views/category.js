@@ -7,6 +7,7 @@ import { statusSelect, priorityBadge, ratingBadge, emptyState, animateIn, poster
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
+import { progressLine } from '../ui/progressDialog.js';
 import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
@@ -80,6 +81,7 @@ function itemTile(item, i) {
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
         <div class="tile__meta">${priorityBadge(item.priority)}</div>
+        ${progressLine(item, { compact: true })}
       </div>
     </article>`;
 }
@@ -97,6 +99,7 @@ function itemRow(item, i) {
           ${priorityBadge(item.priority)}
           ${ratingBadge(item.rating)}
         </div>
+        ${progressLine(item)}
         ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
       </div>
       <div class="item__actions">
@@ -106,7 +109,7 @@ function itemRow(item, i) {
     </article>`;
 }
 
-export function mountCategory(root, { store, params, pick }) {
+export function mountCategory(root, { store, params, pick, progress }) {
   const cat = CATEGORY_MAP[params.id];
   const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
   root.innerHTML = shell(cat, ui);
@@ -182,6 +185,10 @@ export function mountCategory(root, { store, params, pick }) {
       }
     } else if (action === 'pick') {
       pick?.(cat.id);
+    } else if (action === 'progress') {
+      progress?.edit(id);
+    } else if (action === 'progress-bump') {
+      progress?.bump(id);
     } else if (action === 'edit') {
       openEditor(id);
     } else if (action === 'delete') {

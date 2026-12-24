@@ -1,6 +1,7 @@
 import { CATEGORIES, MARVEL_URL } from '../data/constants.js';
 import { categoryStats, overallStats } from '../data/selectors.js';
 import { icon } from './icons.js';
+import { canInstall } from './install.js';
 import { MOD_LABEL } from './palette.js';
 import { relTime } from './syncDialog.js';
 import { pixelIcon, TINT } from '../pixel/theme.js';
@@ -58,6 +59,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
     <div class="sidebar__foot">
       <p class="nav__section">סנכרון</p>
       ${syncButton(sync)}
+      ${canInstall() ? `<button type="button" class="nav__link nav__btn" data-action="install"><span class="nav__icon">${icon('download', { size: 17 })}</span><span class="nav__label">התקנה כאפליקציה</span></button>` : ''}
       <p class="nav__section">גיבוי ונתונים</p>
       <button type="button" class="nav__link nav__btn" data-action="export">${`<span class="nav__icon">${icon('download', { size: 17 })}</span>`}<span class="nav__label">ייצוא ל-JSON</span></button>
       <button type="button" class="nav__link nav__btn" data-action="import">${`<span class="nav__icon">${icon('upload', { size: 17 })}</span>`}<span class="nav__label">ייבוא מגיבוי</span></button>

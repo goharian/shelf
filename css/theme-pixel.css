@@ -446,6 +446,38 @@ select option { background: var(--ink-2); }
 .dialogue__next { position: absolute; inset-block-end: 8px; inset-inline-end: 14px; font-size: 10px; animation: blink 0.8s steps(2) infinite; }
 @keyframes type { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 
+/* ---------- Progress inside an item ---------- */
+.prog { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.quest__main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.prog__open { flex: 0 1 260px; min-width: 0; min-height: 24px; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+button.prog__open { cursor: pointer; }
+.prog .seg { flex: 1; min-width: 40px; height: 7px; --tint: var(--active); }
+.quest__row .prog .seg { --tint: inherit; }
+.quest__row .prog .seg i:not(.on) { background: #232d55; }
+.prog__text { font: 400 11px var(--f-num); color: var(--text-2); white-space: nowrap; }
+.prog__none { font-size: 12px; color: var(--text-3); }
+.quest__row .prog__none { color: #9aa6d6; }
+button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.prog__plus { direction: ltr; min-width: 32px; height: 24px; padding: 0 6px; border: 0; cursor: pointer; background: var(--ink-3); color: var(--active); font-size: 11px; box-shadow: var(--frame2); }
+.prog__plus:hover { background: #2d2840; color: var(--text); }
+.progd { max-width: 440px; margin: 0 auto; }
+.progf { display: flex; flex-wrap: wrap; gap: 14px 24px; }
+.progf__step { display: flex; align-items: center; gap: 8px; }
+.progf__step .input { width: 88px; text-align: center; }
+.progf__step .px-btn { min-width: 48px; font-family: var(--f-num); direction: ltr; }
+.progf__bar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.progf__bar[hidden] { display: none; }
+.progf__bar .seg { flex: 1; height: 11px; --tint: var(--active); }
+.progf__bar .num { font-size: 12px; color: var(--active); min-width: 40px; }
+.progf__info { margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
+.progf__info:empty { display: none; }
+.progf__info p { margin: 0; }
+.progf__seasons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.progf__seasons .chip { min-width: 32px; justify-content: center; color: var(--text); }
+[data-progress-slot]:empty { display: none; }
+.install-steps { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.6; }
+@media (hover: none) { .prog__open { min-height: 32px; } .prog__plus { min-width: 38px; height: 34px; } }
+
 /* ---------- Picker entry points ---------- */
 .quest__pick { margin-inline-start: auto; background: #1d2850; color: var(--text); box-shadow: 0 -2px 0 #3a4a7a, 0 2px 0 #3a4a7a, -2px 0 0 #3a4a7a, 2px 0 0 #3a4a7a, 3px 3px 0 var(--hard); }
 .quest__pick:hover { background: #2a3870; }

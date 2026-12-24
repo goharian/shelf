@@ -3,10 +3,11 @@
 
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
 import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } from '../data/selectors.js';
-import { esc } from '../ui/dom.js';
+import { esc, renderInto } from '../ui/dom.js';
 import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { progressLine } from '../ui/progressDialog.js';
 import { say } from '../ui/dialogue.js';
 import { setup, spriteURL, animate } from '../pixel/pixel.js';
 import * as S from '../pixel/sprites.js';
@@ -48,6 +49,13 @@ function hudHTML(state) {
     </div>`;
 }
 
+/** Star Wars series show their seasons (read-only here; they are ticked on the Star Wars page). */
+function seasonLine(t) {
+  if (t.format !== 'series' || t.seasons.length < 2) return '';
+  const done = t.seasons.filter(Boolean).length;
+  return `<span class="prog"><span class="prog__open">${segBar((done / t.seasons.length) * 100, t.seasons.length)}<span class="prog__text">עונות ${done}/${t.seasons.length}</span></span></span>`;
+}
+
 function questHTML(state) {
   const list = nowPlaying(state);
   const rows = list.slice(0, 8).map((e) => {
@@ -57,10 +65,10 @@ function questHTML(state) {
     return `<li class="quest__row" style="--tint:${TINT[e.category]}">
       <span class="quest__cursor" aria-hidden="true">▶</span>
       ${poster(e)}
-      <a class="quest__text" href="${href(e.category)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
+      <div class="quest__main"><a class="quest__text" href="${href(e.category)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
         <span class="quest__title"><bdi>${esc(e.title)}</bdi></span>
         <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
-      </a>
+      </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e)}</div>
       <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(e.title)}">✓ ${doneLabel}</button></span>
     </li>`;
   }).join('');
@@ -211,7 +219,7 @@ function template(state) {
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
 }
 
-export function mountDashboard(root, { store, toggleDone, openEntity, pick }) {
+export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress }) {
   root.innerHTML = template(store.getState());
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
@@ -238,6 +246,10 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick }) {
       }
     } else if (action === 'pick') {
       pick?.();
+    } else if (action === 'progress') {
+      progress?.edit(el.dataset.id);
+    } else if (action === 'progress-bump') {
+      progress?.bump(el.dataset.id);
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
     } else if (action === 'open' && openEntity) {
@@ -250,7 +262,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick }) {
   return {
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
-      ref('quest').innerHTML = questHTML(state);
+      renderInto(ref('quest'), questHTML(state));
       CATEGORIES.forEach((c) => {
         const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
         const s = categoryStats(state, c.id);
