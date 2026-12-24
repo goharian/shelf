@@ -61,6 +61,9 @@ css/styles.css        Base layout and component styles
 css/theme-pixel.css   The pixel-art "save point" look (overrides styles.css)
 manifest.webmanifest, sw.js, icons/   Installable app + offline support
 js/main.js            Bootstrap + hash router
+tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, RAWG). Run daily by
+                        .github/workflows/releases.yml, which saves releases.json on the `data` branch.
+                        Needs the repository secrets TMDB_KEY and RAWG_KEY
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
   seed.js               Initial data

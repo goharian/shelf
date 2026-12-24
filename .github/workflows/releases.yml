@@ -1,0 +1,46 @@
+name: Upcoming releases
+
+# Once a day: collect upcoming films, series and games into releases.json on the `data` branch.
+# Needs two repository secrets: TMDB_KEY and RAWG_KEY.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: releases
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the previous file
+        run: |
+          if git fetch --depth=1 origin data; then
+            git worktree add -B data out FETCH_HEAD
+          else
+            git worktree add --detach out
+            git -C out checkout --orphan data
+            git -C out rm -rfq .
+          fi
+
+      - name: Collect
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          RAWG_KEY: ${{ secrets.RAWG_KEY }}
+        run: node tools/fetch-releases.mjs out/releases.json
+
+      - name: Save
+        working-directory: out
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add releases.json
+          git commit -m "Upcoming releases $(date -u +%F)"
+          git push origin data
