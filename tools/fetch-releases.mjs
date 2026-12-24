@@ -4,7 +4,7 @@
 //   TMDB_KEY=… RAWG_KEY=… node tools/fetch-releases.mjs out.json
 //
 // Films: TMDB (Israeli date when there is one). Series: TMDB + TVmaze (new shows and new seasons).
-// Games: RAWG. If a source fails or has no key, that type keeps what the previous file had.
+// Games: RAWG + Wikidata (no key). If a source fails or has no key, that type keeps what the previous file had.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -19,9 +19,16 @@ const day = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().
 const FROM = day();
 const TO = day(DAYS);
 const inWindow = (d) => typeof d === 'string' && d >= FROM && d <= TO;
-/** Databases use 31 December when only the year is known. */
-const precision = (d) => (d.endsWith('-12-31') ? 'year' : 'day');
+/** Databases use 31 December when only the year is known. Close to it, it is a real date. */
+const SOON = day(60);
+const precision = (d) => (d.endsWith('-12-31') && d > SOON ? 'year' : 'day');
 const plain = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** A title nobody here could read (no Latin or Hebrew letters) is no use on the page. */
+const readable = (s) => /[A-Za-z\u05D0-\u05EA]/.test(s ?? '');
+const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
+/** "Lords of the Fallen II" = "Lords of the Fallen 2"; "Exodus (Archetype Entertainment)" = "Exodus". */
+const gameKey = (s) => plain(String(s).replace(/\([^)]*\)/g, '')).split(' ').map((w) => ROMAN[w] ?? w).join(' ');
+const USER_AGENT = { 'User-Agent': 'shelf-releases/1.0 (GitHub Actions)' };
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** Errors name only the host and path: RAWG and TMDB v3 keys travel in the query string. */
@@ -51,6 +58,7 @@ async function mapLimit(list, limit, fn) {
     }
   }));
   const found = out.filter((x) => x !== undefined);
+  if (error && found.length) console.log(`  ${list.length - found.length} of ${list.length} skipped: ${error.message}`);
   if (list.length && !found.length && error) throw error;
   return found.filter(Boolean);
 }
@@ -83,7 +91,7 @@ export async function films() {
     const m = await tmdb(`/movie/${id}`, { append_to_response: 'release_dates' });
     const il = cinemaDate(m, 'IL');
     const date = il ?? cinemaDate(m, 'US') ?? m.release_date;
-    if (!inWindow(date) || m.adult) return null;
+    if (!inWindow(date) || m.adult || !readable(m.title)) return null;
     return {
       id: `tmdb-movie-${id}`, type: 'movies', title: m.title, original: m.original_title, date, precision: precision(date),
       region: il ? 'IL' : null, poster: m.poster_path ? IMG + m.poster_path : null, minutes: m.runtime || null,
@@ -101,7 +109,7 @@ async function tmdbSeries() {
   return mapLimit([...new Set(ids)], 8, async (id) => {
     const s = await tmdb(`/tv/${id}`);
     const season = (s.seasons ?? []).filter((x) => x.season_number > 0 && inWindow(x.air_date)).sort((a, b) => a.air_date.localeCompare(b.air_date))[0];
-    if (!season || s.adult) return null;
+    if (!season || s.adult || !readable(s.name) || ['Reality', 'Talk Show', 'News'].includes(s.type)) return null;
     const poster = season.poster_path ?? s.poster_path;
     return {
       id: `tmdb-tv-${id}-s${season.season_number}`, type: 'tv', title: s.name, original: s.original_name, season: season.season_number,
@@ -115,9 +123,11 @@ async function tmdbSeries() {
 export async function tvmazeSeries() {
   const episodes = await getJSON('https://api.tvmaze.com/schedule/full');
   const out = new Map();
+  const skipped = new Set(); // names of sports, talk and reality shows, to clean the TMDB list too
   for (const e of episodes) {
     const s = e._embedded?.show;
-    if (!s || e.number !== 1 || !inWindow(e.airdate) || !TVMAZE_TYPES.has(s.type) || s.weight < TVMAZE_MIN_WEIGHT) continue;
+    if (s && !TVMAZE_TYPES.has(s.type)) skipped.add(plain(s.name));
+    if (!s || e.number !== 1 || !inWindow(e.airdate) || !TVMAZE_TYPES.has(s.type) || s.weight < TVMAZE_MIN_WEIGHT || !readable(s.name)) continue;
     if (e.season > 100) continue; // seasons numbered by year: daily and sports programmes
     const id = `tvmaze-${s.id}-s${e.season}`;
     const seen = out.get(id);
@@ -127,7 +137,7 @@ export async function tvmazeSeries() {
       poster: s.image?.medium ?? null, score: s.weight / 10, url: s.url,
     });
   }
-  return [...out.values()];
+  return { items: [...out.values()], skipped };
 }
 
 /** Both sources; the same season of the same show appears once. TMDB wins (Hebrew names), TVmaze fills gaps. */
@@ -137,16 +147,20 @@ export async function series(previous = []) {
   if (results.every((r) => r.status === 'rejected')) throw new Error('no source answered');
   // Half an answer would make titles vanish for a day, so yesterday's full list is better.
   if (process.env.TMDB_KEY && previous.length && results.some((r) => r.status === 'rejected')) throw new Error('one source failed');
+  const [fromTmdb, fromTvmaze] = [results[0].value ?? [], results[1].value ?? { items: [], skipped: new Set() }];
   const byKey = new Map();
-  for (const item of results.flatMap((r) => r.value ?? [])) {
+  for (const item of fromTmdb) if (!fromTvmaze.skipped.has(plain(item.original))) byKey.set(`${plain(item.original)}|${item.season}`, item);
+  for (const item of fromTvmaze.items) {
     const key = `${plain(item.original)}|${item.season}`;
-    if (!byKey.has(key)) byKey.set(key, item);
+    const same = byKey.get(key);
+    if (same) same.score += 20; // both know it: more likely to matter
+    else byKey.set(key, item);
   }
   return [...byKey.values()];
 }
 
 // ---------- RAWG ----------
-export async function games() {
+async function rawgGames() {
   const key = process.env.RAWG_KEY.trim();
   const pages = await mapLimit([1, 2, 3, 4, 5, 6], 2, (page) => getJSON(
     `https://api.rawg.io/api/games?${new URLSearchParams({ key, dates: `${FROM},${TO}`, ordering: '-added', page_size: 40, page })}`,
@@ -158,9 +172,68 @@ export async function games() {
   }));
 }
 
+// ---------- Wikidata ----------
+const WIKIDATA_GAMES = () => `SELECT ?i ?iLabel (MIN(?d) AS ?date) (MAX(?p) AS ?prec) (SAMPLE(?s) AS ?links) (SAMPLE(?a) AS ?article) WHERE {
+  ?i wdt:P31 wd:Q7889; p:P577/psv:P577 ?v; wikibase:sitelinks ?s.
+  ?v wikibase:timeValue ?d; wikibase:timePrecision ?p.
+  FILTER(?d >= "${FROM.slice(0, 4)}-01-01"^^xsd:dateTime && ?d <= "${TO}"^^xsd:dateTime) FILTER(?s >= 2)
+  FILTER NOT EXISTS { ?i wdt:P577 ?e. FILTER(?e < "${FROM.slice(0, 4)}-01-01"^^xsd:dateTime) }
+  OPTIONAL { ?a schema:about ?i; schema:isPartOf <https://en.wikipedia.org/> }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
+} GROUP BY ?i ?iLabel ORDER BY DESC(?links) LIMIT 400`;
+
+/** Cover art of Wikipedia articles, 50 at a time. */
+async function wikiPosters(urls) {
+  const titles = urls.map((u) => decodeURIComponent(u.split('/wiki/')[1]).replaceAll('_', ' '));
+  const out = {};
+  for (let i = 0; i < titles.length; i += 50) {
+    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, prop: 'pageimages', piprop: 'thumbnail', pithumbsize: 342, pilicense: 'any', pilimit: 50, titles: titles.slice(i, i + 50).join('|') });
+    const j = await getJSON(`https://en.wikipedia.org/w/api.php?${q}`, USER_AGENT);
+    for (const p of j.query.pages) out[p.title] = p.thumbnail?.source;
+  }
+  return urls.map((_, i) => out[titles[i]] ?? null);
+}
+
+async function wikidataGames() {
+  const j = await getJSON(`https://query.wikidata.org/sparql?${new URLSearchParams({ format: 'json', query: WIKIDATA_GAMES() })}`, USER_AGENT);
+  const found = j.results.bindings.map((b) => {
+    const exact = b.date.value.slice(0, 10);
+    // 11 = day, 10 = month, 9 = year. 1 January marked as a day is a year typed carelessly.
+    const p = Number(b.prec.value) >= 11 && !exact.endsWith('-01-01') ? 'day' : Number(b.prec.value) === 10 ? 'month' : 'year';
+    // Loose dates sort after the exact ones of their month or year.
+    const date = p === 'day' ? exact : p === 'year' ? `${exact.slice(0, 4)}-12-31` : new Date(Date.UTC(+exact.slice(0, 4), +exact.slice(5, 7), 0)).toISOString().slice(0, 10);
+    const id = b.i.value.split('/').pop();
+    return { id: `wikidata-${id}`, type: 'games', title: b.iLabel.value, original: b.iLabel.value, date, precision: p, poster: null, platforms: [], score: Number(b.links.value), url: b.article?.value ?? b.i.value };
+  }).filter((g) => readable(g.title) && !/^Q\d+$/.test(g.title) && g.date >= FROM && g.date <= `${TO.slice(0, 4)}-12-31`
+    && (g.precision !== 'year' || g.date > SOON)); // "some time this year" in December is out of date
+  const articles = found.filter((g) => g.url.includes('/wiki/') && g.url.includes('wikipedia'));
+  try {
+    const posters = await wikiPosters(articles.map((g) => g.url));
+    articles.forEach((g, i) => { g.poster = posters[i]; });
+  } catch (err) { console.log(`  covers: ${err.message}`); }
+  return found;
+}
+
+/** RAWG has exact dates and platforms, Wikidata has the well-known titles RAWG misses. */
+export async function games(previous = []) {
+  const results = await Promise.allSettled([process.env.RAWG_KEY ? rawgGames() : Promise.reject(new Error('RAWG_KEY is not set')), wikidataGames()]);
+  results.filter((r) => r.status === 'rejected').forEach((r) => console.log(`  games: ${r.reason.message}`));
+  if (results.every((r) => r.status === 'rejected')) throw new Error('no source answered');
+  if (process.env.RAWG_KEY && previous.length && results.some((r) => r.status === 'rejected')) throw new Error('one source failed');
+  const [rawg, wikidata] = results.map((r) => r.value ?? []);
+  const top = Math.max(1, ...rawg.map((g) => g.score));
+  const byKey = new Map(rawg.map((g) => [gameKey(g.title), { ...g, score: (g.score / top) * 10 }]));
+  for (const g of wikidata) {
+    const same = byKey.get(gameKey(g.title));
+    if (same) Object.assign(same, { title: g.title, original: g.original, score: same.score + g.score, poster: same.poster ?? g.poster });
+    else byKey.set(gameKey(g.title), g);
+  }
+  return [...byKey.values()];
+}
+
 // ---------- Put together ----------
 export async function collect(previous) {
-  const sources = { movies: [films, 'TMDB_KEY'], tv: [series, null], games: [games, 'RAWG_KEY'] };
+  const sources = { movies: [films, 'TMDB_KEY'], tv: [series, null], games: [games, null] };
   const failed = [];
   const parts = await Promise.all(Object.entries(sources).map(async ([type, [run, needs]]) => {
     const kept = (previous?.items ?? []).filter((x) => x.type === type && x.date >= FROM);
