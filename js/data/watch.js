@@ -36,7 +36,7 @@ export function pickTitle(entries, { type, year }) {
   return (year ? same.filter((x) => Math.abs(x[2] - year) <= 1).sort((a, b) => Math.abs(a[2] - year) - Math.abs(b[2] - year))[0] : same[0]) ?? null;
 }
 
-const LOGOS = 'https://image.tmdb.org/t/p/w92';
+const LOGOS = 'https://image.tmdb.org/t/p/w154';
 const logoUrl = (path) => (/^\/[\w-]+\.(jpg|png|webp)$/.test(path ?? '') ? LOGOS + path : null);
 
 const files = new Map();

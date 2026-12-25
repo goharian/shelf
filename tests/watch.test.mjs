@@ -33,7 +33,7 @@ const at = (title, o = {}) => whereToWatch({ category: 'movies', title, ...o });
 const names = (list) => list.map((x) => x.name).join();
 const dune = await at('Dune');
 ok('without a year: the best known, with both kinds', dune.year === 2021 && names(dune.stream) === 'Streamy' && names(dune.store) === 'Shop' && dune.url.includes('/movie/1/'), JSON.stringify(dune));
-ok('icon address, and none when the path looks odd', dune.stream[0].logo === 'https://image.tmdb.org/t/p/w92/a1.jpg' && dune.store[0].logo === null, JSON.stringify(dune));
+ok('icon address, and none when the path looks odd', dune.stream[0].logo === 'https://image.tmdb.org/t/p/w154/a1.jpg' && dune.store[0].logo === null, JSON.stringify(dune));
 const old = await at('Dune (1984)');
 ok('with a year: that film only', old.year === 1984 && !old.stream.length && old.store.length === 1, JSON.stringify(old));
 ok('a year nobody has: nothing', await at('Dune (1950)') === null);

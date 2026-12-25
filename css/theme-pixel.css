@@ -60,7 +60,7 @@ body {
   background-attachment: scroll;
 }
 ::selection { background: rgba(242, 165, 65, 0.35); }
-img:not(.poster__img):not(.pf-cand img) { image-rendering: pixelated; }
+img:not(.poster__img, .pf-cand img, .watch__list img, .more__cover img) { image-rendering: pixelated; }
 canvas { image-rendering: pixelated; display: block; }
 :focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; border-radius: 0; }
 .num, .kbd, kbd { font-family: var(--f-num); letter-spacing: 0.02em; font-feature-settings: normal; }
@@ -873,8 +873,9 @@ a.tile__cover, span.tile__cover { display: block; }
 .watch__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .watch__kind { min-width: 104px; font-size: 13.5px; color: var(--text-2); }
 .watch__list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.watch__list img { width: 26px; height: 26px; }
-.watch__list li { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 12px; font-weight: 700; border: 2px solid var(--tint); }
+.watch__list li { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; padding-inline: 4px 14px; font-size: 14.5px; font-weight: 600; background: color-mix(in srgb, var(--edge) 55%, transparent); box-shadow: 0 2px 0 var(--hard); }
+.watch__list li > bdi:first-child { padding-inline-start: 10px; }
+.watch__list img { width: 36px; height: 36px; border-radius: 5px; }
 .ipage__box .watch__src { margin: 0; font-size: 13.5px; color: var(--text-2); }
 
 /* ---------- More by the same artist ---------- */
