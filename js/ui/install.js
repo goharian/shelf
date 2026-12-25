@@ -2,6 +2,7 @@
 
 import { openDialog } from './dialogs.js';
 import { icon } from './icons.js';
+import { toast } from './toast.js';
 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -17,6 +18,9 @@ export function setupInstall({ onChange }) {
   // Ask the browser not to clear the installed app's data when space runs low.
   if (standalone()) navigator.storage?.persist?.().catch(() => {});
   if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'updated') toast('יש גרסה חדשה של האתר', { duration: 15000, actionLabel: 'רענון', onAction: () => location.reload() });
+  });
   const register = async () => {
     try {
       await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });

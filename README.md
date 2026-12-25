@@ -44,7 +44,7 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Looked up once:** poster links and episode counts are saved with the data (synced and backed up), so they are
   not fetched again on load. The image files themselves are kept on each device by the service worker.
 - **Install as an app:** a web app manifest and a service worker let the site be installed on a phone or computer
-  and opened offline. Files are fetched from the network first, so a new deploy shows up on the next load.
+  and opened offline. It opens from the saved copy; a new deploy is fetched in the background and the page offers to refresh.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
 - **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`8` categories,

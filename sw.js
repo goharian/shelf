@@ -1,18 +1,26 @@
-// Service worker: lets the site open without a connection.
-//  - The site's own files and fonts: network first (always revalidated, so a new deploy shows up on the
-//    next load), falling back to the saved copy when offline or when the network is very slow.
+// Service worker: opens the site at once from a saved copy, also without a connection.
+//  - The site's own files and fonts: saved copy first. After the page is up, one request checks for a new
+//    deploy; its files are fetched together and replace the saved ones only when all of them arrived.
+//    The page then offers to refresh. On localhost: network first, so edits show up.
 //  - Poster images: saved copy first.
 //  - Everything else (GitHub sync, poster searches) is never touched or stored.
 
-const SHELL = 'shelf-shell-v1';
+const SHELL = 'shelf-shell-v2';
 const POSTERS = 'shelf-posters-v1';
 const MAX_POSTERS = 600;
-const SLOW_MS = 5000;
+const CHECK_MS = 3000; // the check for a new version waits until the page is up
+const DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 const noCors = new Set(); // image hosts that refuse CORS: loaded normally, not stored
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(['./', 'manifest.webmanifest', 'icons/icon-192.png'])).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const urls = ['./', 'manifest.webmanifest', 'icons/icon-192.png'];
+    // Coming from an earlier version of this worker: the same files are needed here.
+    for (const key of await caches.keys()) if (key.startsWith('shelf-shell-') && key !== SHELL) urls.push(...(await (await caches.open(key)).keys()).map((r) => r.url));
+    await save(urls);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,32 +32,55 @@ self.addEventListener('activate', (e) => {
 
 const isShell = (url) => (url.origin === self.location.origin && url.href.startsWith(self.registration.scope)) || FONT_HOSTS.has(url.hostname);
 
+/** Straight from the server, not from the browser's own ten-minute copy. */
+const fresh = (url) => fetch(new Request(url, { mode: 'cors', credentials: 'omit', cache: 'no-cache' }));
+
+async function save(urls) {
+  const cache = await caches.open(SHELL);
+  await Promise.all([...new Set(urls)].map(async (u) => {
+    if (await cache.match(u)) return;
+    try { const res = await fresh(u); if (res.ok) await cache.put(u, res); } catch { /* next load will retry */ }
+  }));
+}
+
 // The first visit loads its files before this worker is in control, so the page sends their list.
 self.addEventListener('message', (e) => {
-  if (e.data?.type !== 'precache') return;
-  e.waitUntil((async () => {
-    const cache = await caches.open(SHELL);
-    await Promise.all(e.data.urls.filter((u) => isShell(new URL(u))).map(async (u) => {
-      if (await cache.match(u)) return;
-      try { await cache.add(new Request(u, { mode: 'cors', credentials: 'omit' })); } catch { /* next load will retry */ }
-    }));
-  })());
+  if (e.data?.type === 'precache') e.waitUntil(save(e.data.urls.filter((u) => isShell(new URL(u)))));
 });
 
-async function shell(event, key) {
+async function shell(request, key) {
   const cache = await caches.open(SHELL);
-  const network = fetch(event.request, { cache: 'no-cache' }).then(async (res) => {
+  const saved = await cache.match(key);
+  if (saved && !DEV) return saved;
+  try {
+    const res = await fresh(request.url);
     if (res.ok) await cache.put(key, res.clone());
     return res;
-  });
-  event.waitUntil(network.catch(() => {}));
-  const saved = () => cache.match(key);
-  const slow = new Promise((resolve) => { setTimeout(async () => { const hit = await saved(); if (hit) resolve(hit); }, SLOW_MS); });
-  try {
-    return await Promise.race([network, slow]);
   } catch {
-    return (await saved()) ?? Response.error();
+    return saved ?? Response.error();
   }
+}
+
+const stamp = (res) => res?.headers.get('last-modified'); // GitHub Pages: the time of the deploy, the same for every file
+let checking = false;
+async function checkForUpdate() {
+  if (checking) return;
+  checking = true;
+  try {
+    const cache = await caches.open(SHELL);
+    const now = stamp(await fresh('./'));
+    if (!now) return;
+    const own = (await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(self.registration.scope));
+    const old = await Promise.all(own.map((u) => cache.match(u)));
+    if (old.every((r) => stamp(r) === now)) return;
+    const files = await Promise.all(own.map((u) => fresh(u)));
+    // Halfway through a deploy: keep the old set whole and try again next time.
+    if (files.some((r) => r.status !== 404 && (!r.ok || stamp(r) !== now))) return;
+    const same = await Promise.all(files.map(async (r, i) => r.ok && old[i] && (await r.clone().text()) === (await old[i].text())));
+    await Promise.all(files.map((r, i) => (r.ok ? cache.put(own[i], r) : cache.delete(own[i]))));
+    if (same.every(Boolean)) return;
+    for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'updated' });
+  } catch { /* no connection: next time */ } finally { checking = false; }
 }
 
 async function posterImage(event) {
@@ -81,7 +112,9 @@ self.addEventListener('fetch', (e) => {
   if (request.mode === 'navigate') {
     // The app is a single page; other pages in scope are left to the browser.
     const path = url.href.slice(self.registration.scope.length).split(/[?#]/)[0];
-    if (path === '' || path === 'index.html') e.respondWith(shell(e, './'));
-  } else if (isShell(url)) e.respondWith(shell(e, request.url));
+    if (path !== '' && path !== 'index.html') return;
+    e.respondWith(shell(request, './'));
+    if (!DEV) e.waitUntil(new Promise((r) => { setTimeout(r, CHECK_MS); }).then(checkForUpdate));
+  } else if (isShell(url)) e.respondWith(shell(request, request.url));
   else if (request.destination === 'image' && url.protocol === 'https:') e.respondWith(posterImage(e));
 });
