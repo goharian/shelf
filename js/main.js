@@ -18,6 +18,7 @@ import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
 import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
+import { mountCredits } from './views/credits.js';
 import { mountSoon } from './views/soon.js';
 import { mountItem, findEntity, categoryHref } from './views/item.js';
 import { calendarDialog } from './ui/calendar.js';
@@ -61,6 +62,7 @@ function parseRoute() {
   }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
+  if (parts[0] === 'credits') return { key: 'credits', mount: mountCredits, title: 'קרדיטים' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
   if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }
   if (parts[0] === 'c' && CATEGORY_MAP[parts[1]]) {

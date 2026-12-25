@@ -891,3 +891,22 @@ a.tile__cover, span.tile__cover { display: block; }
   .sw-item__year { font-size: 15px; }
   .sw-item__actions { padding-inline-start: 0; }
 }
+
+/* ---------- Credits ---------- */
+.footer p { margin: 0; line-height: 1.9; }
+.footer a { color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; }
+.credits { display: grid; gap: 22px; max-width: 860px; }
+.credits__box { padding: 20px 22px; background: var(--ink-2); line-height: 1.7; }
+.credits__box h2 { font-size: 18px; margin: 0 0 10px; }
+.credits__box p { margin: 0; color: var(--text-2); }
+.credits__box p + p { margin-top: 8px; }
+.credits__box a { color: var(--ember); text-decoration: underline; text-underline-offset: 3px; }
+.credits__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.credits__list li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; }
+.credits__list b { text-align: right; }
+.credits__list span { color: var(--text-2); } .credits__list span a { white-space: nowrap; }
+.credits__tmdb { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 2px solid var(--edge); }
+.credits__tmdb a { justify-self: start; }
+.credits__tmdb img { display: block; height: 16px; width: auto; image-rendering: auto; }
+.credits__tmdb p { font-size: 13px; text-align: left; }
+@media (max-width: 600px) { .credits__list li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
