@@ -14,7 +14,7 @@ const SOURCES = [
   ['Wikipedia', 'https://www.wikipedia.org', `תקצירים ותמונות. הטקסטים ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
   ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה ומזהים.'],
   ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
-  ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
+  ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים, רשימות שירים ואורכם. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
   ['gpodder.net', 'https://gpodder.net', 'חיפוש פודקאסטים ועטיפות, כפי שהיוצרים מפרסמים אותן.'],
 ];
 

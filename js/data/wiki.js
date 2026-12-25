@@ -33,3 +33,6 @@ export function titleSearch(lang, category, text, { partial = false } = {}) {
   if (!words.length) return null;
   return `hastemplate:"${WIKI[category][lang]}" ${words.map((w, i) => `intitle:${w}${partial && i === words.length - 1 ? '*' : ''}`).join(' ')}`;
 }
+
+/** Does every typed word begin some word of the text? */
+export const startsWords = (text, q) => { const have = plain(text).split(' '); return plain(q).split(' ').every((w) => have.some((x) => x.startsWith(w))); };

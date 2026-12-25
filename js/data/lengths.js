@@ -1,8 +1,9 @@
-// Finds, once per item, how long things are: film minutes (Wikipedia → Wikidata), book pages (Open Library) and
-// episodes (TVmaze). Runs quietly in the background, one request at a time; answers are saved in state.media.
+// Finds, once per item, how long things are: film minutes (Wikipedia → Wikidata), book pages (Open Library),
+// episodes (TVmaze) and the songs of an album (MusicBrainz). Runs quietly in the background, one request at a time; answers are saved in state.media.
 
 import { posterKey, readMedia, showKey } from './media.js';
 import { lookupEpisodes } from './episodes.js';
+import { lookupTracks } from './tracks.js';
 
 const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
 const GAP = 1200; // TVmaze allows 20 requests per 10 seconds
@@ -61,6 +62,8 @@ export function createLengthFinder(store) {
         const s = readMedia(media, 'shows', showKey(i.title));
         // Finished series too: that is where a new season is news.
         if (!s || (!s.miss && (s.runtime === null || s.next === undefined || Date.now() - s.t > NEWS_MS))) return { id: i.id, run: () => lookupEpisodes(i.title, { refresh: true, strict: true }) };
+      } else if (i.category === 'albums') { // finished ones too: their page lists the songs
+        if (!readMedia(media, 'tracks', posterKey(i))) return { id: i.id, run: () => lookupTracks(store, i) };
       } else if (['completed', 'watched'].includes(i.status)) continue;
       else if (['books', 'movies', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
         const find = i.category === 'books' ? bookPages : filmMinutes;

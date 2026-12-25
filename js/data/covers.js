@@ -23,32 +23,49 @@ export function loads(url) {
 
 // ---------- MusicBrainz: about one request a second is allowed, and it answers 503 when busy ----------
 const GAP = 1100;
-let last = Promise.resolve();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function musicbrainz(params, signal) {
-  const run = async () => {
-    for (let left = 4; ; left -= 1) {
-      signal?.throwIfAborted();
-      try {
-        return await getJSON(`https://musicbrainz.org/ws/2/release-group?${new URLSearchParams({ fmt: 'json', ...params })}`, signal);
-      } catch (err) {
-        if (left <= 1 || signal?.aborted) throw err;
-      }
-      await sleep(GAP);
+const queue = [];
+let busy = false;
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    // Requests with a signal have someone waiting in front of a form; the background ones let them pass.
+    const [job] = queue.splice(Math.max(0, queue.findIndex((j) => j.signal)), 1);
+    if (job.signal?.aborted) { job.reject(job.signal.reason); continue; }
+    try { job.resolve(await getJSON(job.url, job.signal)); } catch (err) {
+      job.left -= 1;
+      if (job.left <= 0 || job.signal?.aborted || globalThis.navigator?.onLine === false) job.reject(err);
+      else queue.push(job);
     }
-  };
-  const job = last.then(run);
-  last = job.catch(() => {}).then(() => sleep(signal?.aborted ? 0 : GAP));
-  return job;
+    await sleep(GAP);
+  }
+  busy = false;
+}
+export function musicbrainz(path, params, signal) {
+  return new Promise((resolve, reject) => {
+    queue.push({ url: `https://musicbrainz.org/ws/2/${path}?${new URLSearchParams({ fmt: 'json', ...params })}`, signal, left: signal ? 5 : 8, resolve, reject });
+    pump();
+  });
 }
 const quoted = (s) => `"${s.replace(/["\\]/g, ' ').trim()}"`;
 const TYPES = 'primarytype:(album OR ep)';
 const group = (g) => ({ id: g.id, name: g.title, artist: (g['artist-credit'] ?? []).map((a) => a.name + (a.joinphrase ?? '')).join(''), year: (g['first-release-date'] ?? '').slice(0, 4), score: g.score, extra: (g['secondary-types'] ?? []).filter((t) => t !== 'Soundtrack').length });
 
+/** Matching albums for "Album – Artist", the plain album before live versions and tributes. */
+async function albumsNamed(title, artist) {
+  const j = await musicbrainz('release-group', { limit: '10', query: `releasegroup:${quoted(title)}${artist ? ` AND artist:${quoted(artist)}` : ''} AND ${TYPES}` });
+  const rank = (g) => (plain(g.name) === plain(title) ? 0 : 1) + (g.extra ? 2 : 0);
+  return (j['release-groups'] ?? []).map(group).filter((g) => g.score >= 80 && hasAll(g.name, title)).sort((a, b) => rank(a) - rank(b));
+}
+export function findAlbums(fullTitle) {
+  const [name, artist = ''] = String(fullTitle).split(/\s+[–—-]\s+/);
+  return albumsNamed(withoutOst(name.trim()), artist.trim());
+}
+
 async function fromMusicBrainz(title, artist, limit) {
-  const j = await musicbrainz({ limit: '8', query: `releasegroup:${quoted(title)}${artist ? ` AND artist:${quoted(artist)}` : ''} AND ${TYPES}` });
   const out = [];
-  for (const g of (j['release-groups'] ?? []).map(group).filter((x) => x.score >= 80 && hasAll(x.name, title)).slice(0, limit === 1 ? 3 : 6)) {
+  for (const g of (await albumsNamed(title, artist)).slice(0, limit === 1 ? 3 : 6)) {
     const url = `https://coverartarchive.org/release-group/${g.id}/front-500`;
     if (await loads(url)) out.push({ url, label: `${g.name} · ${g.artist}`, source: 'Cover Art Archive' });
     if (out.length >= limit) break;
@@ -119,7 +136,7 @@ export async function suggestPodcasts(q, signal) {
 export async function suggestAlbums(q, signal) {
   const w = words(q);
   const any = w.map((x, i) => (i === w.length - 1 ? `(${x}* OR ${x})` : x)).join(' AND ');
-  const j = await musicbrainz({ limit: '40', query: `(releasegroup:(${any}) OR artist:${quoted(q)}^2 OR (${w.map((x) => `(releasegroup:${x} OR artist:${x})`).join(' AND ')})) AND ${TYPES} AND status:official` }, signal);
+  const j = await musicbrainz('release-group', { limit: '40', query: `(releasegroup:(${any}) OR artist:${quoted(q)}^2 OR (${w.map((x) => `(releasegroup:${x} OR artist:${x})`).join(' AND ')})) AND ${TYPES} AND status:official` }, signal);
   // No picture yet: it is looked up once the album is chosen.
   return (j['release-groups'] ?? []).map(group).filter((g) => !g.extra) // no live recordings, remixes or compilations
     .map((g) => ({ name: g.name, title: g.artist ? `${g.name} – ${g.artist}` : g.name, sub: g.artist, year: g.year, poster: null }));

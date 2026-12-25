@@ -1,22 +1,28 @@
-// The list that opens under the title field while typing (an ARIA combobox).
+// The list that opens under a text field while typing (an ARIA combobox).
 
 import { canSuggest, suggest } from '../data/suggest.js';
+import { startsWords } from '../data/wiki.js';
 import { esc, debounce } from './dom.js';
 import { icon } from './icons.js';
 import { CATEGORY_MAP } from '../data/constants.js';
 import { posterShape } from '../data/posters.js';
 
-/** `onPick(suggestion)` runs after the title was filled in; `onEdit()` when the text is changed by hand. */
-export function wireSuggestions(dialog, { getCategory, releases = [], onPick, onEdit }) {
-  const input = dialog.querySelector('[name=title]');
+/**
+ * `onPick(suggestion)` runs after the text was filled in (return false when the focus moved elsewhere);
+ * `onEdit()` when the text is changed by hand. `find(text, { signal, onList })` is where suggestions come from,
+ * `least()` how many letters it takes: with 0 the list also opens in an empty field.
+ */
+export function wireSuggestions(dialog, { name = 'title', getCategory, releases = [], onPick, onEdit, least = () => 2, find = (q, opts) => suggest(getCategory(), q, { releases, ...opts }) }) {
+  const input = dialog.querySelector(`[name=${name}]`);
+  const id = `sugg-${name}`;
   const box = document.createElement('div');
   box.className = 'sugg';
   box.hidden = true;
-  box.innerHTML = '<ul class="sugg__list" role="listbox" id="sugg-list" aria-label="הצעות"></ul><p class="sugg__note" role="status"></p>';
-  input.closest('.field-row').after(box);
+  box.innerHTML = `<ul class="sugg__list" role="listbox" id="${id}" aria-label="הצעות"></ul><p class="sugg__note" role="status"></p>`;
+  (input.closest('.field-row') ?? input.closest('.field')).after(box);
   const list = box.querySelector('ul');
   const note = box.querySelector('p');
-  Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'sugg-list', 'aria-expanded': 'false' }).forEach(([k, v]) => input.setAttribute(k, v));
+  Object.entries({ role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': id, 'aria-expanded': 'false' }).forEach(([k, v]) => input.setAttribute(k, v));
 
   let items = [];
   let active = -1;
@@ -27,15 +33,15 @@ export function wireSuggestions(dialog, { getCategory, releases = [], onPick, on
   const mark = (i) => {
     active = i;
     list.querySelectorAll('[role=option]').forEach((el, n) => { el.setAttribute('aria-selected', String(n === i)); if (n === i) el.scrollIntoView({ block: 'nearest' }); });
-    if (i >= 0) input.setAttribute('aria-activedescendant', `sugg-${i}`); else input.removeAttribute('aria-activedescendant');
+    if (i >= 0) input.setAttribute('aria-activedescendant', `${id}-${i}`); else input.removeAttribute('aria-activedescendant');
   };
 
   function paint(found, done, failed) {
     const keep = items[active]?.title;
     items = found;
     const shape = posterShape(getCategory());
-    list.innerHTML = items.map((s, i) => `<li role="option" id="sugg-${i}" data-i="${i}" aria-selected="false">
-      <span class="sugg__img sugg__img--${shape}">${s.poster ? `<img src="${esc(s.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : icon(CATEGORY_MAP[getCategory()].icon, { size: 16 })}</span>
+    list.innerHTML = items.map((s, i) => `<li role="option" id="${id}-${i}" data-i="${i}" aria-selected="false">
+      <span class="sugg__img sugg__img--${shape}">${icon(CATEGORY_MAP[getCategory()].icon, { size: 16 })}${s.poster || s.thumb ? `<img src="${esc(s.poster || s.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>
       <span class="sugg__text"><b><bdi>${esc(s.name)}</bdi></b><small>${[s.release ? '' : s.year, s.sub, s.alt && s.alt !== s.name ? s.alt : ''].filter(Boolean).map((t) => `<bdi>${esc(t)}</bdi>`).join(' · ')}</small></span></li>`).join('');
     note.textContent = !done ? 'מחפש עוד…' : failed && !items.length ? 'החיפוש לא זמין כרגע. אפשר להוסיף גם בלי הצעה.' : items.length ? '' : 'אין הצעות. אפשר להוסיף גם ככה.';
     note.hidden = !note.textContent;
@@ -45,11 +51,11 @@ export function wireSuggestions(dialog, { getCategory, releases = [], onPick, on
   }
 
   const search = debounce(() => {
-    if (!input.isConnected || document.activeElement !== input || input.value.trim().length < 2) return;
+    if (!input.isConnected || document.activeElement !== input || input.value.trim().length < least()) return;
     request?.abort();
     const mine = new AbortController();
     request = mine;
-    suggest(getCategory(), input.value, { releases, signal: mine.signal, onList: (l, done, failed) => { if (request === mine) paint(l, done, failed); } });
+    find(input.value, { signal: mine.signal, onList: (l, done, failed) => { if (request === mine) paint(l, done, failed); } });
   }, 280);
 
   function pick(i) {
@@ -57,15 +63,17 @@ export function wireSuggestions(dialog, { getCategory, releases = [], onPick, on
     if (!s) return;
     close();
     input.value = s.title;
-    onPick(s);
-    input.focus();
+    if (onPick(s) !== false) input.focus();
   }
 
   input.addEventListener('input', () => {
     onEdit?.();
-    if (!canSuggest(getCategory()) || input.value.trim().length < 2) { close(); return; }
+    if (!canSuggest(getCategory()) || input.value.trim().length < least()) { close(); return; }
+    // Until the new answer comes, keep only what still fits.
+    if (!box.hidden) { request?.abort(); request = null; paint(items.filter((s) => startsWords(`${s.name} ${s.alt ?? ''} ${s.sub ?? ''}`, input.value)), false); }
     search();
   });
+  input.addEventListener('focus', () => { if (least() === 0 && !input.value.trim() && canSuggest(getCategory())) search(); });
   input.addEventListener('keydown', (e) => {
     if (box.hidden) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -79,4 +87,5 @@ export function wireSuggestions(dialog, { getCategory, releases = [], onPick, on
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 120));
   dialog.querySelector('[name=category]')?.addEventListener('change', close);
   dialog.addEventListener('close', close);
+  return { open: search };
 }

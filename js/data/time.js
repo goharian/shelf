@@ -46,6 +46,13 @@ function itemTotal(item, media) {
     return pages ? [pages * MIN_PER_PAGE, false] : [TYPICAL.books, true];
   }
   if (category === 'movies' && found) return [found, false];
+  if (category === 'albums') {
+    const list = get(media?.tracks, posterKey(item))?.list ?? [];
+    const known = list.filter(([, s]) => s > 0);
+    const minutes = known.reduce((a, [, s]) => a + s, 0) / 60;
+    // A few songs without a length: assume they are average ones.
+    if (known.length * 2 > list.length) return [(minutes / known.length) * list.length, known.length < list.length];
+  }
   return TYPICAL[category] ? [TYPICAL[category], true] : null;
 }
 
@@ -84,6 +91,17 @@ export function backlogTime(state) {
   const worlds = Object.entries(by).map(([id, left]) => ({ id, left })).filter((w) => w.left > 0).sort((a, b) => b.left - a.left);
   return { left: worlds.reduce((a, w) => a + w.left, 0), worlds };
 }
+
+/** To the minute, for things whose length is known: "53 דק׳", "שעה ו-14 דק׳" */
+export function formatExact(minutes) {
+  const all = Math.max(1, Math.round(minutes));
+  const h = Math.floor(all / 60);
+  const m = all % 60;
+  return h ? `${h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`}${m ? ` ו-${m} דק׳` : ''}` : `${m} דק׳`;
+}
+
+/** Time left as text: to the minute for an album whose songs are known, rounded for everything else. */
+export const timeText = (category, t) => (category === 'albums' && !t.rough ? formatExact : formatTime)(t.left);
 
 /** "45 דק׳", "2.5 ש׳", "110 ש׳" */
 export function formatTime(minutes) {

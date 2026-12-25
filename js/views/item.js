@@ -8,11 +8,12 @@ import { itemDialog, swDialog } from '../ui/dialogs.js';
 import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
 import { progressLine } from '../ui/progressDialog.js';
-import { itemTime, formatTime } from '../data/time.js';
+import { itemTime, timeText, formatExact } from '../data/time.js';
 import { posterShape } from '../data/posters.js';
 import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { hasAbout, lookupAbout, savedAbout } from '../data/about.js';
 import { parseSeriesTitle } from '../data/episodes.js';
+import { savedTracks, lookupTracks } from '../data/tracks.js';
 import { TINT, pixelIcon } from '../pixel/theme.js';
 
 export const categoryHref = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -32,6 +33,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   const { id } = params;
   const entity = () => findEntity(store.getState(), id);
   let aboutState = ''; // '' | loading | failed
+  let tracksState = ''; // the same
   let gone = false;
 
   const first = entity();
@@ -42,6 +44,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <a class="ipage__back" href="${categoryHref(cat.id)}">${icon('chevronRight', { size: 16 })}<img src="${pixelIcon(cat.id)}" alt="" width="18" height="18"><span>${cat.label}</span></a>
       <section class="ipage__hero px-frame" data-ref="hero"></section>
       <div data-ref="season"></div>
+      <section class="ipage__box px-frame" data-ref="tracks" ${first.category === 'albums' ? '' : 'hidden'}></section>
       <div class="ipage__cols">
         <section class="ipage__box px-frame" data-ref="about" ${hasAbout(first) ? '' : 'hidden'}></section>
         <section class="ipage__box px-frame">
@@ -62,7 +65,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const facts = [
       isSw ? ['יצא לראשונה', e.released.slice(0, 4)] : null,
       e.release && e.status === 'future' ? ['יציאה', `${dateLabel(e.release)}${isOut(e.release) ? ' · כבר יצא!' : countdown(e.release) ? ` · ${countdown(e.release)}` : ''}`] : null,
-      time && time.left > 0 ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${formatTime(time.left)}`] : null,
+      time && time.left > 0 ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${timeText(e.category, time)}`] : null,
+      savedTracks(state, e)?.list.length ? ['שירים', String(savedTracks(state, e).list.length)] : null,
       e.completedAt ? ['הושלם', day(e.completedAt)] : null,
     ].filter(Boolean);
     const controls = isSw
@@ -128,6 +132,28 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (e) renderInto(ref('about'), aboutHTML(e, store.getState()));
   }
 
+  const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  function tracksHTML(e, state) {
+    const list = savedTracks(state, e)?.list;
+    if (list?.length) {
+      const known = list.filter(([, s]) => s > 0);
+      const total = known.length === list.length ? ` · ${formatExact(known.reduce((a, [, s]) => a + s, 0) / 60)}` : '';
+      return `<h2>השירים באלבום <span class="tracks__sum">${list.length === 1 ? 'שיר אחד' : `${list.length} שירים`}${total}</span></h2>
+        <ol class="tracks" dir="ltr">${list.map(([name, s], i) => `<li><span class="tracks__n num">${i + 1}</span><bdi>${esc(name)}</bdi>${s ? `<span class="tracks__t num">${clock(s)}</span>` : ''}</li>`).join('')}</ol>`;
+    }
+    const note = list ? 'לא נמצאה רשימת שירים לאלבום הזה. כדאי לבדוק שהשם כתוב כמו "אלבום – אמן".'
+      : tracksState === 'failed' ? 'לא הצלחנו להביא את השירים כרגע. <button type="button" class="link-btn" data-action="tracks">לנסות שוב</button>'
+        : '<span class="spinner"></span> מחפש את רשימת השירים…';
+    return `<h2>השירים באלבום</h2><p class="muted">${note}</p>`;
+  }
+  async function loadTracks() {
+    const e = entity();
+    if (e?.category !== 'albums' || savedTracks(store.getState(), e) || tracksState) return;
+    tracksState = 'loading';
+    try { await lookupTracks(store, e); tracksState = ''; } catch { tracksState = 'failed'; }
+    if (!gone) render();
+  }
+
   let last = '';
   function render() {
     const state = store.getState();
@@ -136,9 +162,11 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const html = heroHTML(e, state);
     if (html !== last) { last = html; renderInto(ref('hero'), html); hydratePosters(ref('hero')); }
     renderInto(ref('season'), seasonHTML(e, state));
+    if (e.category === 'albums') renderInto(ref('tracks'), tracksHTML(e, state));
     renderAbout();
     if (document.activeElement !== notes) notes.value = e.notes;
     loadAbout();
+    loadTracks();
   }
 
   function saveNotes() {
@@ -180,6 +208,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (action === 'progress-bump') progress.bump(id);
     else if (action === 'edit') edit();
     else if (action === 'about') { aboutState = ''; loadAbout(); renderAbout(); }
+    else if (action === 'tracks') { tracksState = ''; render(); }
     else if (action === 'rewatch') { store.updateItem(id, { status: 'to_watch' }); toast(`"${entity().title}" חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'completed' }) }); }
   }
   const onChange = (ev) => {

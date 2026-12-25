@@ -9,7 +9,7 @@ import { toast } from '../ui/toast.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
-import { itemTime, formatTime } from '../data/time.js';
+import { itemTime, timeText } from '../data/time.js';
 import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { diceIcon } from '../pixel/theme.js';
 
@@ -75,7 +75,7 @@ function timeBadge(item, media) {
   const t = item.status === 'completed' || item.status === 'abandoned' ? null : itemTime(item, media);
   if (!t || t.left <= 0) return '';
   const started = t.left < t.total;
-  return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? '~' : ''}${formatTime(t.left)}</span>`;
+  return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? '~' : ''}${timeText(item.category, t)}</span>`;
 }
 
 /** Not out yet: when it comes. */
@@ -268,6 +268,14 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
 
   return {
     update: render,
+    /** Something was found online: refresh the lengths without redrawing the posters. */
+    updateMedia(state) {
+      for (const el of ref('list').querySelectorAll('.time-badge')) {
+        const item = state.items.find((i) => i.id === el.closest('article')?.dataset.id);
+        const html = item && timeBadge(item, state.media);
+        if (html && html !== el.outerHTML) el.outerHTML = html;
+      }
+    },
     openEditor,
     destroy() {
       root.removeEventListener('click', onClick);
