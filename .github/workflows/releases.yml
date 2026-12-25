@@ -1,10 +1,12 @@
 name: Upcoming releases
 
-# Once a day: collect upcoming films, series and games into releases.json on the `data` branch.
+# Every day: collect upcoming films, series and games into releases.json on the `data` branch.
 # Repository secrets: TMDB_KEY and RAWG_KEY; IGDB_ID and IGDB_SECRET are optional and add many games.
 on:
   schedule:
+    # Twice, because GitHub sometimes delays or skips a scheduled run.
     - cron: '17 3 * * *'
+    - cron: '43 13 * * *'
   workflow_dispatch:
 
 permissions:

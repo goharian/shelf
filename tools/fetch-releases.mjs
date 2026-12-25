@@ -177,11 +177,12 @@ async function rawgGames() {
   const key = process.env.RAWG_KEY.trim();
   const found = [];
   for (let page = 1; page <= 6; page += 1) {
-    const p = await getJSON(`https://api.rawg.io/api/games?${new URLSearchParams({ key, dates: `${FROM},${TO}`, ordering: '-added', page_size: 40, page })}`);
+    const p = await getJSON(`https://api.rawg.io/api/games?${new URLSearchParams({ key, dates: `${FROM},${NEAR}`, ordering: '-added', page_size: 40, page })}`);
     found.push(...p.results);
     if (!p.next) break;
   }
-  return found.filter((g) => inWindow(g.released) && !g.tba).map((g) => ({
+  // Only the coming year: further away RAWG is mostly made-up dates (dozens of games "in 2030").
+  return found.filter((g) => inWindow(g.released) && !g.tba && readable(g.name)).map((g) => ({
     id: `rawg-${g.id}`, type: 'games', title: g.name, original: g.name, ...dated(g.released),
     poster: g.background_image, platforms: (g.parent_platforms ?? []).map((p) => p.platform.name), score: g.added,
     url: `https://rawg.io/games/${g.slug}`,
@@ -298,10 +299,11 @@ export async function collect(previous) {
       if (!found.length) throw new Error('empty answer');
       const unique = [...new Map(found.map((x) => [x.id, x])).values()].sort((a, b) => b.score - a.score);
       // Ranked separately for the coming year and for each later one, or the later ones would never make the list.
+      // Far-off titles without a poster are mostly drafts and jokes.
       const pick = (list, max, top) => list.slice(0, max).map(({ score, ...x }, i) => ({ ...x, rank: i + 1, top: i < top }));
       const list = [
         ...pick(unique.filter((x) => x.date <= NEAR), MAX_NEAR, TOP_NEAR),
-        ...FAR_YEARS.flatMap((y) => pick(unique.filter((x) => x.date.startsWith(`${y}-`)), MAX_FAR, TOP_FAR)),
+        ...FAR_YEARS.flatMap((y) => pick(unique.filter((x) => x.date.startsWith(`${y}-`) && x.poster), MAX_FAR, TOP_FAR)),
       ];
       const years = {};
       for (const x of list) years[x.date.slice(0, 4)] = (years[x.date.slice(0, 4)] ?? 0) + 1;
