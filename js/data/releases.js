@@ -6,7 +6,7 @@
 import { parseSeriesTitle } from './episodes.js';
 
 const URL_ = 'https://raw.githubusercontent.com/goharian/shelf/data/releases.json';
-const CACHE_KEY = 'shelf.releases.v1';
+const CACHE_KEY = 'shelf.releases.v2';
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const RELEASE_TYPES = ['movies', 'tv', 'games'];
 const PRECISIONS = new Set(['day', 'month', 'quarter', 'year']);
@@ -25,7 +25,7 @@ function normalizeEntry(raw) {
   const title = text(raw?.title);
   if (!release?.id || !title || !RELEASE_TYPES.includes(raw.type)) return null;
   return {
-    ...release, type: raw.type, title, original: text(raw.original) || title, rank: Number(raw.rank) || 999,
+    ...release, type: raw.type, title, original: text(raw.original) || title, rank: Number(raw.rank) || 999, top: raw.top ?? raw.rank <= 40,
     season: Number.isInteger(raw.season) ? raw.season : null, poster: https(raw.poster), url: https(raw.url),
     platforms: Array.isArray(raw.platforms) ? raw.platforms.slice(0, 6).map(text) : [],
   };
@@ -56,7 +56,8 @@ export function countdown({ date, precision }) {
   const n = daysUntil(date);
   if (n < 0) return 'יצא';
   if (n < 3) return ['היום', 'מחר', 'מחרתיים'][n];
-  return n <= 60 ? `בעוד ${n} ימים` : `בעוד כ-${Math.round(n / 30.4)} חודשים`;
+  if (n <= 60) return `בעוד ${n} ימים`;
+  return n < 700 ? `בעוד כ-${Math.round(n / 30.4)} חודשים` : `בעוד כ-${Math.round(n / 182.5) / 2} שנים`;
 }
 
 export const isOut = (release) => daysUntil(release.date) <= (release.precision === 'day' ? 0 : -1);
@@ -113,7 +114,7 @@ export function buildSoon(state, list) {
   const all = list.filter((r) => !isOut(r) || daysUntil(r.date) === 0).map((r) => {
     const m = byId.has(r.id) ? { item: byId.get(r.id) } : match(index, r);
     return {
-      key: r.id, type: r.type, title: r.title, rank: r.rank, poster: r.poster, url: r.url, item: m?.item ?? null, known: Boolean(m?.known), source: r,
+      key: r.id, type: r.type, title: r.title, rank: r.rank, top: r.top, poster: r.poster, url: r.url, item: m?.item ?? null, known: Boolean(m?.known), source: r,
       release: m?.item && waiting(m.item) ? m.item.release : r,
       sub: [r.type === 'tv' ? (r.season > 1 ? `עונה ${r.season}` : 'סדרה חדשה') : '', r.original !== r.title && latin(r.original) ? r.original : '', r.type === 'games' ? r.platforms.slice(0, 3).join(' · ') : ''].filter(Boolean),
     };
@@ -172,6 +173,7 @@ export function createReleases(store) {
       if (!Array.isArray(raw?.items)) throw new Error('unexpected file');
       data = read({ ...raw, checked: Date.now() });
       status = 'ready';
+      localStorage.removeItem('shelf.releases.v1'); // the previous format
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* shown, just not kept */ }
       linkDates();
     } catch {

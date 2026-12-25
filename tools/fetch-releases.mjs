@@ -8,8 +8,11 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
-const DAYS = 365;
-const MAX_PER_TYPE = 150;
+const YEARS_AHEAD = 5;
+const MAX_NEAR = 150; // per type, until the end of the coming year
+const MAX_FAR = 60; // per type, for each year after that
+const TOP_NEAR = 40; // "highlights"
+const TOP_FAR = 20;
 const IMG = 'https://image.tmdb.org/t/p/w342';
 const NOT_SERIES = '10763,10764,10766,10767'; // news, reality, soap, talk
 const TVMAZE_TYPES = new Set(['Scripted', 'Animation', 'Documentary']);
@@ -18,11 +21,17 @@ const WRESTLING = /\b(wrestling|wwe|tna)\b/i; // listed as scripted series
 
 const day = (offset = 0) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
 const FROM = day();
-const TO = day(DAYS);
+const NEAR_YEAR = Number(day(330).slice(0, 4));
+const NEAR = `${NEAR_YEAR}-12-31`;
+const LAST_YEAR = Number(FROM.slice(0, 4)) + YEARS_AHEAD;
+const TO = `${LAST_YEAR}-12-31`;
+const FAR_YEARS = Array.from({ length: LAST_YEAR - NEAR_YEAR }, (_, i) => NEAR_YEAR + 1 + i);
 const inWindow = (d) => typeof d === 'string' && d >= FROM && d <= TO;
-/** Databases use 31 December when only the year is known. Close to it, it is a real date. */
+/** Databases use 31 December (or 1 January) when only the year is known. Close to it, it is a real date. */
 const SOON = day(60);
-const precision = (d) => (d.endsWith('-12-31') && d > SOON ? 'year' : 'day');
+const precision = (d) => (/-(12-31|01-01)$/.test(d) && d > SOON ? 'year' : 'day');
+/** Loose dates are stored as the last day of their year, so they sort after the exact ones. */
+const dated = (d) => (precision(d) === 'year' ? { date: `${d.slice(0, 4)}-12-31`, precision: 'year' } : { date: d, precision: 'day' });
 const plain = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A title nobody here could read (no Latin or Hebrew letters) is no use on the page. */
 const readable = (s) => /[A-Za-z\u05D0-\u05EA]/.test(s ?? '');
@@ -85,8 +94,9 @@ function cinemaDate(movie, country) {
 
 export async function films() {
   const ids = [
-    ...await discover('/discover/movie', { 'primary_release_date.gte': FROM, 'primary_release_date.lte': TO }, 10),
-    ...await discover('/discover/movie', { region: 'IL', with_release_type: '2|3', 'release_date.gte': FROM, 'release_date.lte': TO }, 4),
+    ...await discover('/discover/movie', { 'primary_release_date.gte': FROM, 'primary_release_date.lte': NEAR }, 10),
+    ...await discover('/discover/movie', { region: 'IL', with_release_type: '2|3', 'release_date.gte': FROM, 'release_date.lte': NEAR }, 4),
+    ...(await Promise.all(FAR_YEARS.map((y) => discover('/discover/movie', { 'primary_release_date.gte': `${y}-01-01`, 'primary_release_date.lte': `${y}-12-31` }, 4)))).flat(),
   ];
   return mapLimit([...new Set(ids)], 8, async (id) => {
     const m = await tmdb(`/movie/${id}`, { append_to_response: 'release_dates' });
@@ -94,7 +104,7 @@ export async function films() {
     const date = il ?? cinemaDate(m, 'US') ?? m.release_date;
     if (!inWindow(date) || m.adult || !readable(m.title)) return null;
     return {
-      id: `tmdb-movie-${id}`, type: 'movies', title: m.title, original: m.original_title, date, precision: precision(date),
+      id: `tmdb-movie-${id}`, type: 'movies', title: m.title, original: m.original_title, ...dated(date),
       region: il ? 'IL' : null, poster: m.poster_path ? IMG + m.poster_path : null, minutes: m.runtime || null,
       score: m.popularity, url: `https://www.themoviedb.org/movie/${id}`,
     };
@@ -104,8 +114,10 @@ export async function films() {
 async function tmdbSeries() {
   const base = { without_genres: NOT_SERIES };
   const ids = [
-    ...await discover('/discover/tv', { ...base, 'air_date.gte': FROM, 'air_date.lte': TO }, 10),
-    ...await discover('/discover/tv', { ...base, 'first_air_date.gte': FROM, 'first_air_date.lte': TO }, 5),
+    ...await discover('/discover/tv', { ...base, 'air_date.gte': FROM, 'air_date.lte': NEAR }, 10),
+    ...await discover('/discover/tv', { ...base, 'first_air_date.gte': FROM, 'first_air_date.lte': NEAR }, 5),
+    ...await discover('/discover/tv', { ...base, 'air_date.gte': `${NEAR_YEAR + 1}-01-01`, 'air_date.lte': TO }, 4),
+    ...await discover('/discover/tv', { ...base, 'first_air_date.gte': `${NEAR_YEAR + 1}-01-01`, 'first_air_date.lte': TO }, 4),
   ];
   return mapLimit([...new Set(ids)], 8, async (id) => {
     const s = await tmdb(`/tv/${id}`);
@@ -114,7 +126,7 @@ async function tmdbSeries() {
     const poster = season.poster_path ?? s.poster_path;
     return {
       id: `tmdb-tv-${id}-s${season.season_number}`, type: 'tv', title: s.name, original: s.original_name, season: season.season_number,
-      date: season.air_date, precision: precision(season.air_date), poster: poster ? IMG + poster : null,
+      ...dated(season.air_date), poster: poster ? IMG + poster : null,
       score: s.popularity, url: `https://www.themoviedb.org/tv/${id}`,
     };
   });
@@ -134,7 +146,7 @@ export async function tvmazeSeries() {
     const seen = out.get(id);
     if (seen && seen.date <= e.airdate) continue;
     out.set(id, {
-      id, type: 'tv', title: s.name, original: s.name, season: e.season, date: e.airdate, precision: precision(e.airdate),
+      id, type: 'tv', title: s.name, original: s.name, season: e.season, ...dated(e.airdate),
       poster: s.image?.medium ?? null, score: s.weight / 10, url: s.url,
     });
   }
@@ -170,7 +182,7 @@ async function rawgGames() {
     if (!p.next) break;
   }
   return found.filter((g) => inWindow(g.released) && !g.tba).map((g) => ({
-    id: `rawg-${g.id}`, type: 'games', title: g.name, original: g.name, date: g.released, precision: precision(g.released),
+    id: `rawg-${g.id}`, type: 'games', title: g.name, original: g.name, ...dated(g.released),
     poster: g.background_image, platforms: (g.parent_platforms ?? []).map((p) => p.platform.name), score: g.added,
     url: `https://rawg.io/games/${g.slug}`,
   }));
@@ -188,8 +200,8 @@ async function igdbGames() {
     method: 'POST',
     // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
     body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format;
-      where first_release_date >= ${sec(FROM)} & first_release_date <= ${sec(`${TO.slice(0, 4)}-12-31`, '23:59:59')} & hypes > 0 & game_type = (0,4,8,9,10);
-      sort hypes desc; limit 250;`,
+      where first_release_date >= ${sec(FROM)} & first_release_date <= ${sec(TO, '23:59:59')} & hypes > 0 & game_type = (0,4,8,9,10);
+      sort hypes desc; limit 500;`,
   });
   return list.map((g) => {
     const date = new Date(g.first_release_date * 1000).toISOString().slice(0, 10);
@@ -200,7 +212,7 @@ async function igdbGames() {
       poster: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
       platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url,
     };
-  }).filter((g) => readable(g.title) && (g.precision !== 'year' || g.date > SOON) && (g.date <= TO || g.precision !== 'day'));
+  }).filter((g) => readable(g.title) && (g.precision !== 'year' || g.date > SOON));
 }
 
 // ---------- Wikidata ----------
@@ -211,7 +223,7 @@ const WIKIDATA_GAMES = () => `SELECT ?i ?iLabel (MIN(?d) AS ?date) (MAX(?p) AS ?
   FILTER NOT EXISTS { ?i wdt:P577 ?e. FILTER(?e < "${FROM.slice(0, 4)}-01-01"^^xsd:dateTime) }
   OPTIONAL { ?a schema:about ?i; schema:isPartOf <https://en.wikipedia.org/> }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }
-} GROUP BY ?i ?iLabel ORDER BY DESC(?links) LIMIT 400`;
+} GROUP BY ?i ?iLabel ORDER BY DESC(?links) LIMIT 800`;
 
 /** Cover art of Wikipedia articles, 50 at a time. */
 async function wikiPosters(urls) {
@@ -235,7 +247,7 @@ async function wikidataGames() {
     const date = p === 'day' ? exact : p === 'year' ? `${exact.slice(0, 4)}-12-31` : new Date(Date.UTC(+exact.slice(0, 4), +exact.slice(5, 7), 0)).toISOString().slice(0, 10);
     const id = b.i.value.split('/').pop();
     return { id: `wikidata-${id}`, type: 'games', title: b.iLabel.value, original: b.iLabel.value, date, precision: p, poster: null, platforms: [], score: Number(b.links.value), url: b.article?.value ?? b.i.value };
-  }).filter((g) => readable(g.title) && !/^Q\d+$/.test(g.title) && g.date >= FROM && g.date <= `${TO.slice(0, 4)}-12-31`
+  }).filter((g) => readable(g.title) && !/^Q\d+$/.test(g.title) && g.date >= FROM && g.date <= TO
     && (g.precision !== 'year' || g.date > SOON)); // "some time this year" in December is out of date
   const articles = found.filter((g) => g.url.includes('/wiki/') && g.url.includes('wikipedia'));
   try {
@@ -284,9 +296,17 @@ export async function collect(previous) {
       if (needs && !process.env[needs]) throw new Error(`${needs} is not set`);
       const found = await run(kept);
       if (!found.length) throw new Error('empty answer');
-      const top = [...new Map(found.map((x) => [x.id, x])).values()].sort((a, b) => b.score - a.score).slice(0, MAX_PER_TYPE);
-      console.log(`${type}: ${top.length}`);
-      return top.map(({ score, ...x }, i) => ({ ...x, rank: i + 1 }));
+      const unique = [...new Map(found.map((x) => [x.id, x])).values()].sort((a, b) => b.score - a.score);
+      // Ranked separately for the coming year and for each later one, or the later ones would never make the list.
+      const pick = (list, max, top) => list.slice(0, max).map(({ score, ...x }, i) => ({ ...x, rank: i + 1, top: i < top }));
+      const list = [
+        ...pick(unique.filter((x) => x.date <= NEAR), MAX_NEAR, TOP_NEAR),
+        ...FAR_YEARS.flatMap((y) => pick(unique.filter((x) => x.date.startsWith(`${y}-`)), MAX_FAR, TOP_FAR)),
+      ];
+      const years = {};
+      for (const x of list) years[x.date.slice(0, 4)] = (years[x.date.slice(0, 4)] ?? 0) + 1;
+      console.log(`${type}: ${list.length} ${JSON.stringify(years)}`);
+      return list;
     } catch (err) {
       failed.push(type);
       console.log(`${type}: ${err.message}; kept ${kept.length} from before`);

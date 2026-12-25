@@ -30,7 +30,7 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
-- **Coming soon:** upcoming films, series and games by month, from a list refreshed once a day. "Waiting for it" adds the title
+- **Coming soon:** upcoming films, series and games by month and year (five years ahead), from a list refreshed once a day. "Waiting for it" adds the title
   to the backlog with its release date; the dashboard counts down to the next three and says when something is out.
 - **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
   book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.

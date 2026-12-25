@@ -502,10 +502,17 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .soon__months, [data-ref="mine"] { display: flex; flex-direction: column; gap: 34px; }
 .soon__date {
   position: absolute; top: 8px; inset-inline-start: 8px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
-  background: rgba(15, 12, 25, 0.94); color: var(--text); font-size: 12px; font-weight: 600; box-shadow: 0 0 0 2px var(--tint);
+  background: rgba(15, 12, 25, 0.94); color: var(--text); font-size: 12px; font-weight: 600; box-shadow: 0 0 0 2px var(--edge);
 }
-.soon__date .num { font-size: 15px; font-weight: 400; color: var(--tint); }
+.soon__date .num { font-size: 15px; font-weight: 400; color: var(--active); }
 a.tile__cover, span.tile__cover { display: block; }
+.soon__tile .tile__cover { box-shadow: 0 -3px 0 var(--tint), 0 3px 0 var(--tint), -3px 0 0 var(--tint), 3px 0 0 var(--tint), 6px 6px 0 var(--hard); }
+.soon__tile .tile__cover::after { content: none; }
+.soon__type { display: inline-flex; align-items: center; gap: 7px; background: var(--tint); color: #14101e; font-weight: 800; font-size: 14px; }
+.soon__tile .soon__type { position: absolute; inset-inline: 0; bottom: 0; justify-content: center; padding: 6px 8px; }
+.soonnext__card .soon__type { align-self: flex-start; padding: 2px 7px; font-size: 12px; }
+.soon__chipicon { display: inline-flex; color: var(--tint); }
+.soon__year { font: 400 13px var(--f-num); }
 .soon__tile .tile__body { flex: 1; align-items: flex-start; }
 .soon__sub, .soon__left { margin: 0; font-size: 12.5px; color: var(--text-3); overflow-wrap: anywhere; }
 .soon__left { color: var(--text-2); }
