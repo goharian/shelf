@@ -4,6 +4,7 @@
 import { posterKey, readMedia, showKey } from './media.js';
 import { lookupEpisodes } from './episodes.js';
 
+const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
 const GAP = 1200; // TVmaze allows 20 requests per 10 seconds
 const MINUTE = 'Q7727';
 const HOUR = 'Q25235';
@@ -53,14 +54,15 @@ export function createLengthFinder(store) {
 
   function next() {
     const { items, starWars, media } = store.getState();
-    const all = [...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))].filter((i) => !['completed', 'watched', 'abandoned'].includes(i.status));
+    const all = [...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))].filter((i) => i.status !== 'abandoned');
     for (const i of all) {
       if (failed.has(i.id)) continue;
       if (i.category === 'tv' || i.format === 'series') {
         const s = readMedia(media, 'shows', showKey(i.title));
-        // Entries saved before episode lengths were stored are completed once.
-        if (!s || (!s.miss && s.runtime === null)) return { id: i.id, run: () => lookupEpisodes(i.title, { refresh: true, strict: true }) };
-      } else if (['books', 'movies', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
+        // Finished series too: that is where a new season is news.
+        if (!s || (!s.miss && (s.runtime === null || s.next === undefined || Date.now() - s.t > NEWS_MS))) return { id: i.id, run: () => lookupEpisodes(i.title, { refresh: true, strict: true }) };
+      } else if (['completed', 'watched'].includes(i.status)) continue;
+      else if (['books', 'movies', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
         const find = i.category === 'books' ? bookPages : filmMinutes;
         return { id: i.id, run: async () => store.putMedia('lengths', posterKey(i), { n: await find(i.title), t: Date.now() }) };
       }

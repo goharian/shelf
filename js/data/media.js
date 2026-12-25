@@ -2,7 +2,9 @@
 // Part of the saved data (`state.media`), so it is synced and backed up instead of being fetched again.
 //   posters: { [posterKey]: { u: url | null, t: time } }          u = null: looked up, nothing found
 //   lengths: { [posterKey]: { n: film minutes / book pages | null, t } }
-//   shows:   { [showKey]: { name, year, season, total, seasons, runtime, t } | { miss: true, t } }
+//   shows:   { [showKey]: { name, year, season, total, seasons, runtime, next, t } | { miss: true, t } }
+//            next = the coming (or just released) season { s, d, id }, or null
+//   about:   { [posterKey]: { text: summary | '', url, src, t } }
 // Pure functions, no I/O.
 
 const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // look again for things that weren't found after 3 days
@@ -12,21 +14,27 @@ export const posterKey = ({ category, title, format }) => `${category}|${format 
 export const showKey = lower;
 
 const count = (n) => (Number.isInteger(n) && n >= 0 && n <= 99999 ? n : null);
+const nextSeason = (n) => (n && count(n.s) > 1 && /^\d{4}-\d{2}-\d{2}$/.test(n.d) ? { s: n.s, d: n.d, id: count(n.id) ?? 0 } : null);
 const NORMALIZE = {
   posters(raw) {
     const u = typeof raw.u === 'string' && raw.u.length <= 2000 && /^https?:\/\/\S+$/i.test(raw.u) ? raw.u : null;
     return { u, t: raw.t };
   },
   lengths: (raw) => ({ n: count(raw.n) || null, t: raw.t }),
+  about(raw) {
+    const text = typeof raw.text === 'string' ? raw.text.slice(0, 1000) : '';
+    const url = /^https:\/\/[^\s"<>]+$/i.test(raw.url ?? '') ? raw.url.slice(0, 1000) : null;
+    return { text, url, src: String(raw.src ?? '').slice(0, 40), t: raw.t };
+  },
   shows(raw) {
     const total = count(raw.total);
     if (raw.miss || !total) return { miss: true, t: raw.t };
     const seasons = Array.isArray(raw.seasons) ? raw.seasons.slice(0, 100).map((n) => count(n) ?? 0) : null;
-    return { name: String(raw.name ?? '').slice(0, 300), year: String(raw.year ?? '').slice(0, 4), season: count(raw.season), total, seasons, runtime: count(raw.runtime), t: raw.t };
+    return { name: String(raw.name ?? '').slice(0, 300), year: String(raw.year ?? '').slice(0, 4), season: count(raw.season), total, seasons, runtime: count(raw.runtime), ...(raw.next === undefined ? {} : { next: nextSeason(raw.next) }), t: raw.t };
   },
 };
 const KINDS = Object.keys(NORMALIZE);
-const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : Boolean(e.miss));
+const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : kind === 'about' ? !e.text : Boolean(e.miss));
 
 export function normalizeEntry(kind, raw) {
   return raw && typeof raw === 'object' && Number.isFinite(raw.t) ? NORMALIZE[kind](raw) : null;
@@ -39,6 +47,7 @@ export function normalizeMedia(raw, { items, starWars }) {
   const wanted = {
     posters: new Set(all.map(posterKey)),
     lengths: new Set(all.filter((i) => ['books', 'movies', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
+    about: new Set(all.filter((i) => i.category !== 'experiences').map(posterKey)),
     shows: new Set(all.filter(isSeries).map((i) => showKey(i.title))),
   };
   const out = {};

@@ -22,6 +22,10 @@ does **not** work, because browsers block ES modules on `file://`.
   marvelwatchlist.com.
 - **Categories:** add, edit and delete items (deleting offers undo); search by title; filter by status and
   priority; sort by status, priority, title or recently added; switch between a poster grid and a list.
+- **Item page:** every item has its own page with a large poster, a short summary (Hebrew Wikipedia when there is an
+  article, otherwise English Wikipedia or TVmaze), a trailer search, rating, progress and notes that save themselves.
+- **Title suggestions:** while typing a name in the add form, matching titles appear with a poster and a year
+  (upcoming list, Wikipedia, TVmaze, Open Library, iTunes; no keys). Picking one fills in the poster and the release date.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
@@ -32,6 +36,8 @@ does **not** work, because browsers block ES modules on `file://`.
   seasons and episodes is filled in from TVmaze.
 - **Coming soon:** upcoming films, series and games by month and year (five years ahead), from a list refreshed once a day. "Waiting for it" adds the title
   to the backlog with its release date; the dashboard counts down to the next three and says when something is out.
+  Series you started or finished are checked once a week on TVmaze and get a badge when a new season is coming or out.
+  "תזכורת ביומן" adds an exact release date to Google Calendar or as an `.ics` file.
 - **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
   book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.
   Any item can be given its own number of hours.
@@ -48,7 +54,8 @@ does **not** work, because browsers block ES modules on `file://`.
   Completion dates are recorded from now on (items completed before this feature have no date).
 - **Sync between devices:** in the sidebar, "חיבור בין מכשירים" asks for a GitHub token with only the
   `gist` scope. The data is kept in one secret gist (`shelf-data.json`) in that account; every device connected
-  with a token from the same account reads and writes it. Changes are merged per item (the newer edit wins),
+  with a token from the same account reads and writes it. A connected device can show a QR code that connects a phone
+  (the code contains the token). On the first connection both lists are joined and nothing is replaced. Changes are merged per item (the newer edit wins),
   deletions are remembered so they don't come back, and a reset or backup import replaces the data on every
   device. Sync runs after each change, when the page comes back into view, and every 90 seconds.
 - **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import

@@ -6,6 +6,7 @@ import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } fro
 import { esc, renderInto } from '../ui/dom.js';
 import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
+import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { say } from '../ui/dialogue.js';
@@ -20,6 +21,7 @@ import { evaluate, summary, levelOf } from '../data/achievements.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 const SW_LABEL = Object.fromEntries(SW_STATUSES.map((s) => [s.id, s.label]));
+const NOTE_KEY = 'shelf.syncnote.off';
 const HUD_IMG = {};
 const hudImg = (k) => (HUD_IMG[k] ??= spriteURL(S.HUD[k].rows, S.HUD[k].pal, 2));
 
@@ -67,7 +69,7 @@ function questHTML(state) {
     return `<li class="quest__row" style="--tint:${TINT[e.category]}">
       <span class="quest__cursor" aria-hidden="true">▶</span>
       ${poster(e)}
-      <div class="quest__main"><a class="quest__text" href="${href(e.category)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
+      <div class="quest__main"><a class="quest__text" href="#/i/${encodeURIComponent(e.id)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
         <span class="quest__title"><bdi>${esc(e.title)}</bdi></span>
         <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
       </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e)}</div>
@@ -232,6 +234,7 @@ function template(state, releases) {
       <div class="hud__stats" data-ref="hud">${hudHTML(state)}</div>
       <button type="button" class="px-btn px-btn--primary hud__add" data-action="add">+ פריט חדש</button>
     </section>
+    <div data-ref="syncnote"></div>
     <section class="block" data-ref="quest">${questHTML(state)}</section>
     <section class="block" data-ref="soon">${soonBlock(state, releases)}</section>
     <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
@@ -242,7 +245,7 @@ function template(state, releases) {
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
 }
 
-export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases }) {
+export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases, sync }) {
   root.innerHTML = template(store.getState(), releases);
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
@@ -261,8 +264,11 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
     const el = e.target.closest('[data-action]');
     if (!el) return;
     const { action } = el.dataset;
-    if (action === 'add') {
-      const res = await itemDialog({ category: 'games', media: store.getState().media });
+    if (action === 'hide-syncnote') {
+      try { localStorage.setItem(NOTE_KEY, '1'); } catch { /* until the next visit */ }
+      renderSyncNote();
+    } else if (action === 'add') {
+      const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
@@ -285,6 +291,17 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   root.addEventListener('click', onClick);
   const renderSoon = () => { renderInto(ref('soon'), soonBlock(store.getState(), releases)); hydratePosters(ref('soon')); };
   const stopReleases = releases.subscribe(renderSoon);
+  // Without sync every device keeps its own list, which is easy to miss.
+  const renderSyncNote = () => {
+    let hidden = false;
+    try { hidden = localStorage.getItem(NOTE_KEY) === '1'; } catch { /* show it */ }
+    ref('syncnote').innerHTML = sync.getStatus().connected || hidden ? '' : `<aside class="syncnote px-frame">${icon('phone', { size: 20 })}
+      <p><b>הרשימה הזו נשמרת רק במכשיר הזה.</b> אפשר לחבר את הטלפון והמחשב לרשימה אחת.</p>
+      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="sync">חיבור</button>
+      <button type="button" class="icon-btn" data-action="hide-syncnote" aria-label="להסתיר את ההודעה">${icon('x', { size: 15 })}</button></aside>`;
+  };
+  renderSyncNote();
+  const stopSync = sync.onStatus(renderSyncNote);
 
   return {
     update(state) {
@@ -309,6 +326,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       root.removeEventListener('click', onClick);
       stopDioramas();
       stopReleases();
+      stopSync();
       world.destroy();
     },
   };

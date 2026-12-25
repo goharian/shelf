@@ -36,11 +36,23 @@ async function find(title) {
   const show = shows.map((s, i) => ({ s, i })).sort((a, b) => score(b.s) - score(a.s) || a.i - b.i)[0]?.s;
   if (!show) return null;
   const counts = new Map();
-  for (const e of await getJSON(`${API}/shows/${show.id}/episodes`)) counts.set(e.season, (counts.get(e.season) ?? 0) + 1);
+  const { _embedded: more } = await getJSON(`${API}/shows/${show.id}?embed[]=episodes&embed[]=seasons`);
+  for (const e of more.episodes) counts.set(e.season, (counts.get(e.season) ?? 0) + 1);
   const all = [...counts].sort((a, b) => a[0] - b[0]).map(([, n]) => n);
   const total = season ? counts.get(season) : all.reduce((a, b) => a + b, 0);
   if (!total) return null;
-  return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all, runtime: show.averageRuntime ?? show.runtime ?? 0 };
+  return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all, runtime: show.averageRuntime ?? show.runtime ?? 0, next: comingSeason(more, show.id) };
+}
+
+const RECENT_DAYS = 60;
+/** The next season with a known date, or one that started in the last two months. */
+export function comingSeason({ episodes = [], seasons = [] }, id, today = new Date()) {
+  const starts = new Map();
+  for (const s of seasons) if (s.number > 1 && s.premiereDate) starts.set(s.number, s.premiereDate);
+  for (const e of episodes) if (e.season > 1 && e.number === 1 && e.airdate) starts.set(e.season, e.airdate);
+  const day = (offset) => new Date(today.getTime() + offset * 864e5).toISOString().slice(0, 10);
+  const list = [...starts].map(([s, d]) => ({ s, d, id })).sort((a, b) => a.d.localeCompare(b.d));
+  return list.find((x) => x.d >= day(0)) ?? list.filter((x) => x.d >= day(-RECENT_DAYS)).at(-1) ?? null;
 }
 
 /**
@@ -54,7 +66,9 @@ export async function lookupEpisodes(title, { refresh = false, strict = false } 
   if (saved && !refresh) return saved.miss ? null : saved;
   if (!inflight.has(key)) {
     inflight.set(key, find(title).then((found) => {
-      store?.putMedia('shows', key, { ...(found ?? { miss: true }), t: Date.now() });
+      // A check that suddenly finds nothing doesn't erase what is known.
+      const keep = saved && !saved.miss ? { ...saved, next: saved.next ?? null } : { miss: true };
+      store?.putMedia('shows', key, { ...(found ?? keep), t: Date.now() });
       return found;
     }).finally(() => inflight.delete(key)));
   }

@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
 import { itemTime, formatTime, hasDuration } from '../data/time.js';
 import { dateLabel } from '../data/releases.js';
+import { wireSuggestions } from './suggestField.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
 
 export function openDialog(html, { onReady, onSubmit } = {}) {
@@ -178,7 +179,7 @@ const releaseDay = (r) => (r?.precision === 'day' ? r.date : '');
 /** An untouched field keeps the linked release; a typed date replaces it and is no longer updated online. */
 const readRelease = (before, typed) => (typed === releaseDay(before) ? before ?? null : typed ? { id: '', date: typed, precision: 'day' } : null);
 
-export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null } = {}) {
+export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [] } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
@@ -222,7 +223,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           <div class="choices">${statusChips}</div>
         </fieldset>
         <label class="field" data-release-field hidden>
-          <span class="field__label">תאריך יציאה <span class="muted">· ${v.release && v.release.precision !== 'day' ? `ידוע רק: ${dateLabel(v.release)}` : 'אופציונלי, לספירה לאחור'}</span></span>
+          <span class="field__label">תאריך יציאה <span class="muted" data-release-note></span></span>
           <input class="input" name="releaseDate" type="date" value="${releaseDay(v.release)}">
         </label>
         <div data-progress-slot>${progressFields(v.category, v.progress)}</div>
@@ -247,6 +248,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
     </form>`;
 
   let progress;
+  let release = v.release ?? null; // follows a picked suggestion
   return openDialog(html, {
     onReady: (d) => {
       const slot = d.querySelector('[data-progress-slot]');
@@ -264,7 +266,8 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
         paintHours();
       });
       const paintRelease = () => {
-        d.querySelector('[data-release-field]').hidden = !v.release && d.querySelector('[name=status]:checked')?.value !== 'future';
+        d.querySelector('[data-release-note]').textContent = release && release.precision !== 'day' ? `· ידוע רק: ${dateLabel(release)}` : '· אופציונלי, לספירה לאחור';
+        d.querySelector('[data-release-field]').hidden = !release && d.querySelector('[name=status]:checked')?.value !== 'future';
       };
       d.querySelectorAll('[name=status]').forEach((r) => r.addEventListener('change', paintRelease));
       paintRelease();
@@ -278,7 +281,36 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       slot.addEventListener('input', paintHours);
       paintHours();
       wirePosterField(d, () => ({ category: d.querySelector('[name=category]').value, title: d.querySelector('[name=title]').value }));
-      if (!isEdit) d.querySelector('[name=title]').focus();
+      const title = d.querySelector('[name=title]');
+      const posterInput = d.querySelector('[name=poster]');
+      let picked = null; // { poster, status } filled in by the last suggestion
+      const undoPick = () => {
+        if (!picked) return;
+        if (posterInput.value === (picked.poster ?? '')) posterInput.value = v.poster ?? '';
+        if (picked.status) { d.querySelector(`[name=status][value=${picked.status}]`).checked = true; release = v.release ?? null; d.querySelector('[name=releaseDate]').value = releaseDay(release); }
+        picked = null;
+        paintRelease();
+      };
+      wireSuggestions(d, {
+        getCategory: () => category.value,
+        releases,
+        onEdit: undoPick,
+        onPick: (s) => {
+          undoPick();
+          picked = { poster: s.poster, status: null };
+          posterInput.value = s.poster ?? '';
+          if (s.release && !isEdit) {
+            picked.status = d.querySelector('[name=status]:checked')?.value;
+            release = s.release;
+            d.querySelector('[name=status][value=future]').checked = true;
+            d.querySelector('[name=releaseDate]').value = releaseDay(release);
+          }
+          paintRelease();
+          paintHours();
+          title.dispatchEvent(new Event('change', { bubbles: true })); // poster preview, episode count
+        },
+      });
+      if (!isEdit) title.focus();
     },
     onSubmit: (form) => {
       const fd = new FormData(form);
@@ -294,7 +326,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           rating: fd.get('rating') || null,
           progress: progress.read(),
           hours: fd.get('hours') || null,
-          release: readRelease(v.release, fd.get('releaseDate')),
+          release: readRelease(release, fd.get('releaseDate')),
           notes: String(fd.get('notes') ?? ''),
           poster: fd.get('poster') || null,
         },

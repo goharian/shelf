@@ -4,6 +4,7 @@
 //   item.release = { id, date: 'YYYY-MM-DD', precision: 'day' | 'month' | 'quarter' | 'year' }   (id '' = typed by hand)
 
 import { parseSeriesTitle } from './episodes.js';
+import { showKey } from './media.js';
 
 const URL_ = 'https://raw.githubusercontent.com/goharian/shelf/data/releases.json';
 const CACHE_KEY = 'shelf.releases.v2';
@@ -100,6 +101,30 @@ function match(index, r) {
   return found.length && r.season > 1 ? { known: true } : null;
 }
 
+const NEWS_DAYS = 60; // how long a season that came out is still news
+/**
+ * A new season of a series in the backlog, from the public list or from the weekly TVmaze check.
+ * Map of item id (or Star Wars title id) → { season, release }
+ */
+export function seasonNews(state, list) {
+  const listed = new Map();
+  for (const r of list) {
+    if (r.type !== 'tv' || !(r.season > 1)) continue;
+    for (const key of new Set([nameKey(r.original, 'tv'), nameKey(r.title, 'tv')])) listed.set(key, [...(listed.get(key) ?? []), { season: r.season, release: { id: r.id, date: r.date, precision: r.precision } }]);
+  }
+  const news = new Map();
+  const series = [...state.items.filter((i) => i.category === 'tv' && i.status !== 'abandoned'), ...state.starWars.filter((t) => t.format === 'series')];
+  for (const i of series) {
+    const own = parseSeriesTitle(i.title).season ?? 1; // "Ted Lasso – Season 4" is itself season 4
+    const next = state.media?.shows?.[showKey(i.title)]?.next;
+    const found = [...(next ? [{ season: next.s, release: { id: `tvmaze-${next.id}-s${next.s}`, date: next.d, precision: 'day' } }] : []), ...(listed.get(nameKey(i.title, 'tv')) ?? [])]
+      .filter((n) => n.season > own && daysUntil(n.release.date) >= -NEWS_DAYS)
+      .sort((a, b) => (b.release.precision === 'day') - (a.release.precision === 'day') || a.release.date.localeCompare(b.release.date));
+    if (found.length) news.set(i.id, found[0]);
+  }
+  return news;
+}
+
 const waiting = (item) => item.status === 'future' && item.release;
 export const waitingCount = (state) => state.items.filter((i) => waiting(i) && !isOut(i.release)).length;
 
@@ -125,7 +150,20 @@ export function buildSoon(state, list) {
   const out = waited.filter((i) => isOut(i.release)).map(own);
   const outIds = new Set(out.map((e) => e.item.id));
   const relevant = (e) => e.known || (e.item && !['completed', 'abandoned'].includes(e.item.status) && !outIds.has(e.item.id));
-  const mine = [...all.filter(relevant), ...waited.filter((i) => !listed.has(i.id) && !outIds.has(i.id)).map(own)].sort(byDate);
+  // New seasons that are not on the public list, for series that were started or finished.
+  const seasonKey = (title, season) => `${nameKey(title, 'tv')}|${season}`;
+  const shown = new Set(all.filter((e) => e.type === 'tv').flatMap((e) => [seasonKey(e.source.original, e.source.season), seasonKey(e.source.title, e.source.season)]));
+  const seasons = [];
+  for (const [id, n] of seasonNews(state, [])) {
+    const item = state.items.find((i) => i.id === id && ['in_progress', 'completed'].includes(i.status)) ?? state.starWars.find((t) => t.id === id);
+    if (!item || daysUntil(n.release.date) < 0) continue;
+    const title = parseSeriesTitle(item.title).name;
+    const key = seasonKey(title, n.season);
+    if (shown.has(key) || match(index, { type: 'tv', original: title, title, season: n.season })?.item) continue;
+    shown.add(key);
+    seasons.push({ key: n.release.id, type: 'tv', title, rank: 0, poster: item.poster?.startsWith('http') ? item.poster : null, url: null, item: null, known: true, release: n.release, sub: [`עונה ${n.season}`], source: { ...n.release, type: 'tv', title, original: title, season: n.season, platforms: [], poster: null } });
+  }
+  const mine = [...all.filter(relevant), ...seasons, ...waited.filter((i) => !listed.has(i.id) && !outIds.has(i.id)).map(own)].sort(byDate);
   return { all, mine, out };
 }
 export const byDate = (a, b) => a.release.date.localeCompare(b.release.date) || a.rank - b.rank;

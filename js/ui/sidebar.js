@@ -16,7 +16,7 @@ const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 
 function syncButton(s) {
   if (!s?.connected) {
-    return `<button type="button" class="nav__link nav__btn" data-action="sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">חיבור בין מכשירים</span></button>`;
+    return `<button type="button" class="nav__link nav__btn" data-action="sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">חיבור בין מכשירים</span><span class="sync-btn__meta">לא מחובר</span></button>`;
   }
   const problem = ['auth', 'error', 'offline'].includes(s.state);
   const label = s.state === 'syncing' || s.state === 'pending' ? 'מסנכרן…'

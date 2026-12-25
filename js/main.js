@@ -4,7 +4,7 @@ import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
 import { createGistSync } from './data/sync.js';
-import { syncDialog } from './ui/syncDialog.js';
+import { syncDialog, joinDialog } from './ui/syncDialog.js';
 import { renderSidebar } from './ui/sidebar.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
@@ -17,6 +17,9 @@ import { mountStarWars } from './views/starwars.js';
 import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
 import { mountSoon } from './views/soon.js';
+import { mountItem, findEntity, categoryHref } from './views/item.js';
+import { calendarDialog } from './ui/calendar.js';
+import { readToken } from './data/sync.js';
 import { createReleases } from './data/releases.js';
 import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
@@ -44,11 +47,23 @@ const el = {
 };
 
 let current = null; // { key, view }
-let pendingEdit = null; // item to open once the route it lives on has mounted
-const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
+const scrolls = new Map(); // where each page was, for coming back from an item
+const href = categoryHref;
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  if (parts[0] === 'connect' && parts[1]) {
+    const token = readToken(location.hash);
+    history.replaceState(null, '', '#/'); // the access key must not stay in the address bar
+    setTimeout(() => joinDialog(sync, token), 300);
+    return parseRoute();
+  }
+  if (parts[0] === 'i') {
+    let id = parts[1] ?? '';
+    try { id = decodeURIComponent(id); } catch { /* not one of ours */ }
+    const entity = findEntity(store.getState(), id);
+    if (entity) return { key: `i:${id}`, nav: entity.category, mount: mountItem, params: { id }, title: entity.title };
+  }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
@@ -63,18 +78,19 @@ function parseRoute() {
 function navigate() {
   const route = parseRoute();
   if (!route) return;
+  const from = current?.key;
+  if (from) scrolls.set(from, window.scrollY);
   current?.view.destroy?.();
   hideDialogue();
   el.view.classList.remove('view--enter');
   void el.view.offsetWidth; // restart the enter animation
   el.view.classList.add('view--enter');
-  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress, releases });
-  current = { key: route.key, view };
-  if (pendingEdit) { const id = pendingEdit; pendingEdit = null; view.openEditor?.(id); }
+  const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress, releases, sync });
+  current = { key: route.key, nav: route.nav ?? route.key, view };
   document.title = `${route.title} · מדף`;
-  renderSidebar(el.sidebar, store.getState(), route.key, sync.getStatus());
+  renderSidebar(el.sidebar, store.getState(), current.nav, sync.getStatus());
   setNavOpen(false);
-  window.scrollTo({ top: 0 });
+  window.scrollTo({ top: from?.startsWith('i:') && !route.key.startsWith('i:') ? scrolls.get(route.key) ?? 0 : 0 });
 }
 
 // ---- Achievements & levels: celebrate what this device just did (not syncs or imports) ----
@@ -128,7 +144,7 @@ store.subscribe((state, meta) => {
   celebrate(state, meta);
   if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
-  renderSidebar(el.sidebar, state, current?.key, sync.getStatus());
+  renderSidebar(el.sidebar, state, current?.nav, sync.getStatus());
 });
 
 // ---- Mobile navigation drawer ----
@@ -150,6 +166,7 @@ document.addEventListener('click', (e) => {
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
     case 'install': setNavOpen(false); installApp(); break;
+    case 'remind': calendarDialog({ title: a.dataset.title, date: a.dataset.date, id: a.dataset.uid }); break;
     case 'sync': setNavOpen(false); syncDialog(sync); break;
     default: break;
   }
@@ -157,9 +174,7 @@ document.addEventListener('click', (e) => {
 
 // ---- Command palette ----
 function openEntity(category, id) {
-  if (current?.key === category) { current.view.openEditor?.(id); return; }
-  pendingEdit = id;
-  location.hash = href(category);
+  location.hash = findEntity(store.getState(), id) ? `#/i/${encodeURIComponent(id)}` : href(category);
 }
 
 function toggleDone(kind, id) {
@@ -221,7 +236,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) { e.preventDefault(); shortcutsDialog(MOD_LABEL); }
   else if (e.code === 'Slash' || e.key === '/') { e.preventDefault(); if (search) { search.focus(); search.select(); } else palette.open(); }
   else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); el.view.querySelector('[data-action="add"]')?.click(); }
-  else if (e.code === 'KeyR' && !e.shiftKey) { e.preventDefault(); pick(current?.key && CATEGORY_MAP[current.key] ? current.key : 'all'); }
+  else if (e.code === 'KeyR' && !e.shiftKey) { e.preventDefault(); pick(current?.key && CATEGORY_MAP[current.nav] ? current.nav : 'all'); }
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
   else if (e.code === 'KeyS' && !e.shiftKey) location.hash = '#/soon';
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
@@ -251,7 +266,7 @@ window.addEventListener('hashchange', navigate);
 navigate();
 
 // ---- Installable app + offline ----
-setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()) });
+setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()) });
 
 // ---- Film lengths, book pages and episodes, for the time estimate ----
 createLengthFinder(store);
@@ -260,7 +275,7 @@ createLengthFinder(store);
 setTimeout(() => releases.refresh(), 4000);
 
 // ---- Cross-device sync ----
-sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.key, sync.getStatus()));
+sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()));
 sync.start();
 
 if (!store.isPersisting()) {

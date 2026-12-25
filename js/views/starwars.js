@@ -86,9 +86,9 @@ function row(t, n) {
         <span class="sw-item__n">${n + 1}</span>
         <span class="sw-item__year">${esc(t.released.slice(0, 4))}</span>
       </div>
-      <button type="button" class="sw-item__poster" data-action="edit" data-id="${id}" tabindex="-1" aria-hidden="true">${poster({ ...t, category: 'starwars' })}</button>
+      <button type="button" class="sw-item__poster" data-action="open" data-id="${id}" tabindex="-1" aria-hidden="true">${poster({ ...t, category: 'starwars' })}</button>
       <div class="sw-item__main">
-        <h3 class="sw-item__title"><bdi>${esc(t.title)}</bdi></h3>
+        <h3 class="sw-item__title"><a href="#/i/${encodeURIComponent(t.id)}"><bdi>${esc(t.title)}</bdi></a></h3>
         <div class="sw-item__tags">${tags}</div>
         ${seasons}
         ${t.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(t.notes)}</span></p>` : ''}
@@ -108,7 +108,7 @@ function row(t, n) {
     </article>`;
 }
 
-export function mountStarWars(root, { store }) {
+export function mountStarWars(root, { store, openEntity }) {
   root.innerHTML = shell();
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let firstRender = true;
@@ -162,6 +162,7 @@ export function mountStarWars(root, { store }) {
         }
         break;
       }
+      case 'open': openEntity('starwars', id); break;
       case 'edit': openEditor(id); break;
       case 'delete': remove(id); break;
       default: break;

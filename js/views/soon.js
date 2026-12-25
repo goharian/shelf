@@ -6,6 +6,7 @@ import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
+import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
 import { say, chiptune } from '../ui/dialogue.js';
 import { mountBanner } from '../pixel/banner.js';
@@ -23,17 +24,17 @@ const typeStrip = (type) => `<span class="soon__type">${icon(CATEGORY_MAP[type].
 function tile(e) {
   const { release: r, item } = e;
   const left = countdown(r);
-  const art = poster({ category: e.type, title: e.title, poster: e.poster ?? (item ? null : 'none') }, { cls: 'poster--fill' });
+  const art = poster({ category: e.type, title: e.title, poster: e.poster ?? (item || e.known ? null : 'none') }, { cls: 'poster--fill' });
   const badge = r.precision === 'day'
     ? `<span class="soon__date"><b class="num">${+r.date.slice(8, 10)}</b>${monthName(r.date)}</span>`
     : `<span class="soon__date">${dateLabel(r)}</span>`;
   const inside = `${art}${badge}${typeStrip(e.type)}`;
   const cover = item
-    ? `<button type="button" class="tile__cover" data-action="open" data-cat="${item.category}" data-id="${esc(item.id)}" aria-label="עריכה: ${esc(e.title)}">${inside}</button>`
+    ? `<button type="button" class="tile__cover" data-action="open" data-cat="${item.category}" data-id="${esc(item.id)}" aria-label="${esc(e.title)}, לעמוד הפריט">${inside}</button>`
     : e.url ? `<a class="tile__cover" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" aria-label="פרטים על ${esc(e.title)}, נפתח באתר חיצוני">${inside}</a>`
       : `<span class="tile__cover">${inside}</span>`;
   const act = item
-    ? `<span class="soon__in">${icon('check', { size: 13 })}${item.status === 'future' ? 'מחכים לזה' : 'בבקלוג'}</span>`
+    ? `<span class="soon__in">${icon('check', { size: 13 })}${item.status === 'future' ? 'מחכים לזה' : 'בבקלוג'}</span>${item.status === 'future' ? remindButton({ title: e.title, release: r, id: item.id }, { cls: 'soon__remind', label: 'תזכורת' }) : ''}`
     : `<button type="button" class="px-btn px-btn--sm soon__wait" data-action="wait" data-id="${esc(e.key)}" data-focus-key="wait-${esc(e.key)}" aria-label="מחכים לזה: ${esc(e.title)}">+ מחכים לזה</button>`;
   return `<article class="tile soon__tile" style="--sc:${TINT[e.type]};--tint:${TINT[e.type]}">
       ${cover}
@@ -163,7 +164,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
     if (!el) return;
     const { action, id } = el.dataset;
     if (action === 'wait') {
-      const r = data.all.find((e) => e.key === id)?.source;
+      const r = [...data.all, ...data.mine].find((e) => e.key === id)?.source;
       if (!r) return;
       const item = store.addItem(toItem(r));
       toast(`"${r.title}" נוסף ל${CATEGORY_MAP[r.type].label} כ"עתידי"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
@@ -175,7 +176,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
     else if (action === 'clear') { Object.assign(ui, { type: 'all', year: 'all', query: '', top: true }); ref('q').value = ''; renderList(); }
     else if (action === 'retry') { el.disabled = true; releases.refresh({ force: true }); }
     else if (action === 'add') {
-      const res = await itemDialog({ category: ui.type === 'all' ? 'games' : ui.type, status: 'future', media: store.getState().media });
+      const res = await itemDialog({ category: ui.type === 'all' ? 'games' : ui.type, status: 'future', media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') { const item = store.addItem(res.data); toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' }); }
     }
   }
@@ -219,6 +220,6 @@ export function soonBlock(state, releases) {
   return `<div class="block__head"><h2>בקרוב</h2><a class="link-btn" href="#/soon">ללוח המלא</a></div>
     ${out.length ? outRows(out) : ''}
     ${next.length ? `<div class="soonnext">${next.map((e) => `<a class="soonnext__card px-frame" href="#/soon" style="--tint:${TINT[e.type]}">
-      ${poster({ category: e.type, title: e.title, poster: e.poster ?? (e.item ? null : 'none') })}
+      ${poster({ category: e.type, title: e.title, poster: e.poster ?? (e.item || e.known ? null : 'none') })}
       <span class="soonbox__main">${typeStrip(e.type)}<b><bdi>${esc(e.title)}</bdi></b>${e.sub[0] && e.type === 'tv' ? `<span>${esc(e.sub[0])}</span>` : ''}<span class="soon__nextleft">${countdown(e.release)}</span><span>${dateLabel(e.release)}</span></span></a>`).join('')}</div>` : ''}`;
 }

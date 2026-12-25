@@ -10,7 +10,7 @@ import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { itemTime, formatTime } from '../data/time.js';
-import { countdown, dateLabel, isOut } from '../data/releases.js';
+import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
@@ -84,12 +84,20 @@ function releaseBadge(item) {
   return `<span class="release-badge" title="${dateLabel(item.release)}">${isOut(item.release) ? 'יצא!' : countdown(item.release) || dateLabel(item.release)}</span>`;
 }
 
-function itemTile(item, i, media) {
+/** A new season of a series that was started or finished. */
+function seasonBadge(item, news) {
+  const n = ['in_progress', 'completed'].includes(item.status) ? news.get(item.id) : null;
+  if (!n) return '';
+  const out = daysUntil(n.release.date) <= 0;
+  return `<span class="season-badge ${out ? 'season-badge--out' : ''}" title="${dateLabel(n.release)}">${icon('sparkle', { size: 11, fill: true })}עונה ${n.season} ${out ? 'יצאה!' : `· ${countdown(n.release) || dateLabel(n.release)}`}</span>`;
+}
+
+function itemTile(item, i, media, news) {
   const done = item.status === 'completed';
   const s = STATUS_MAP[item.status];
   return `
     <article class="tile ${done ? 'tile--done' : ''}" style="--i:${Math.min(i, 18)};--sc:${s.color}" data-id="${esc(item.id)}">
-      <button type="button" class="tile__cover" data-action="edit" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="עריכה: ${esc(item.title)}">
+      <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(item.title)}, לעמוד הפריט">
         ${poster(item, { cls: 'poster--fill' })}
         <span class="tile__status" title="${s.label}">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>
         ${item.rating ? `<span class="tile__rating">${icon('star', { size: 11, fill: true })}${item.rating}</span>` : ''}
@@ -98,25 +106,27 @@ function itemTile(item, i, media) {
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
         <div class="tile__meta">${priorityBadge(item.priority)}${releaseBadge(item)}${timeBadge(item, media)}</div>
+        ${seasonBadge(item, news)}
         ${progressLine(item, { compact: true })}
       </div>
     </article>`;
 }
 
-function itemRow(item, i, media) {
+function itemRow(item, i, media, news) {
   const done = item.status === 'completed';
   return `
     <article class="item ${done ? 'item--done' : ''}" style="--i:${Math.min(i, 12)}" data-id="${esc(item.id)}">
       ${doneButton(item)}
-      <button type="button" class="item__poster" data-action="edit" data-id="${esc(item.id)}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
+      <button type="button" class="item__poster" data-action="open" data-id="${esc(item.id)}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
       <div class="item__main">
-        <button type="button" class="item__title" data-action="edit" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(item.title)}</bdi></button>
+        <button type="button" class="item__title" data-action="open" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(item.title)}</bdi></button>
         <div class="item__meta">
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
           ${ratingBadge(item.rating)}
           ${releaseBadge(item)}
           ${timeBadge(item, media)}
+          ${seasonBadge(item, news)}
         </div>
         ${progressLine(item)}
         ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
@@ -128,7 +138,7 @@ function itemRow(item, i, media) {
     </article>`;
 }
 
-export function mountCategory(root, { store, params, pick, progress }) {
+export function mountCategory(root, { store, params, pick, progress, openEntity, releases }) {
   const cat = CATEGORY_MAP[params.id];
   const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
   root.innerHTML = shell(cat, ui);
@@ -154,7 +164,8 @@ export function mountCategory(root, { store, params, pick, progress }) {
     } else if (!list.length) {
       html = emptyScene('search', '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>');
     } else {
-      html = list.map((item, i) => (ui.view === 'grid' ? itemTile : itemRow)(item, i, state.media)).join('');
+      const news = cat.id === 'tv' ? seasonNews(state, releases.list()) : new Map();
+      html = list.map((item, i) => (ui.view === 'grid' ? itemTile : itemRow)(item, i, state.media, news)).join('');
     }
     const listEl = ref('list');
     const asGrid = ui.view === 'grid' && list.length > 0;
@@ -170,7 +181,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
   async function openEditor(id) {
     const item = store.getState().items.find((i) => i.id === id);
     if (!item) return;
-    const res = await itemDialog({ item, media: store.getState().media });
+    const res = await itemDialog({ item, media: store.getState().media, releases: releases.list() });
     if (res?.action === 'save') {
       const updated = store.updateItem(id, res.data);
       if (updated && updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
@@ -190,7 +201,7 @@ export function mountCategory(root, { store, params, pick, progress }) {
     if (!el || el.tagName === 'SELECT') return;
     const { action, id } = el.dataset;
     if (action === 'add') {
-      const res = await itemDialog({ category: cat.id, media: store.getState().media });
+      const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         if (item.category !== cat.id) toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
@@ -201,6 +212,8 @@ export function mountCategory(root, { store, params, pick, progress }) {
       progress?.edit(id);
     } else if (action === 'progress-bump') {
       progress?.bump(id);
+    } else if (action === 'open') {
+      openEntity(cat.id, id);
     } else if (action === 'edit') {
       openEditor(id);
     } else if (action === 'delete') {

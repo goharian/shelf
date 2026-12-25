@@ -6,7 +6,7 @@
 // localStorage stays the working copy, so the app keeps working offline.
 
 import { normalizeState } from './schema.js';
-import { mergeStates, fingerprint } from './merge.js';
+import { mergeStates, joinStates, fingerprint } from './merge.js';
 
 const API = 'https://api.github.com';
 const FILE = 'shelf-data.json';
@@ -15,6 +15,13 @@ const CONFIG_KEY = 'shelf.sync.v1';
 const PUSH_DELAY = 1500;      // after a local change
 const POLL_EVERY = 90 * 1000; // while the page is visible
 const REFOCUS_GAP = 15 * 1000;
+
+/** Accepts the token itself or a pairing link that contains it. */
+export function readToken(text) {
+  const s = String(text || '').trim();
+  const m = s.match(/#\/connect\/([^\s/?#]+)/);
+  try { return m ? decodeURIComponent(m[1]) : s; } catch { return s; }
+}
 
 export class SyncError extends Error {
   constructor(kind, message) { super(message); this.kind = kind; }
@@ -98,9 +105,10 @@ export function createGistSync({ store, fetchImpl = (...a) => fetch(...a), stora
     const remote = await readGist(config.gistId);
     // Merge against the state as it is *now* (the user may have changed something while we waited).
     const local = store.getState();
-    const merged = mergeStates(local, remote);
+    const merged = (config.join ? joinStates : mergeStates)(local, remote);
     if (fingerprint(merged) !== fingerprint(local)) store.applyRemote(merged);
     if (fingerprint(merged) !== fingerprint(remote)) await writeGist(config.gistId, store.getState());
+    if (config.join) { delete config.join; saveConfig(); }
   }
 
   async function syncNow() {
@@ -125,7 +133,7 @@ export function createGistSync({ store, fetchImpl = (...a) => fetch(...a), stora
 
   /** Connect this device. Finds the existing sync file in the account, or creates one from local data. */
   async function connect(token) {
-    const clean = String(token || '').trim();
+    const clean = readToken(token);
     if (!clean) throw new SyncError('input', 'הדביקו את המפתח');
     const user = await api('/user', { token: clean });
     let gistId = await findGist(clean);
@@ -136,13 +144,19 @@ export function createGistSync({ store, fetchImpl = (...a) => fetch(...a), stora
       });
       gistId = gist.id;
     }
-    config = { token: clean, gistId, login: user.login, lastSyncAt: null };
+    config = { token: clean, gistId, login: user.login, lastSyncAt: null, join: true };
     saveConfig();
     setStatus({ state: 'idle', error: null });
     await syncNow();
     if (status.error) throw new SyncError(status.state, status.error);
     return getStatus();
   }
+
+  /** Whose account a token belongs to, without connecting. */
+  const whoami = async (token) => (await api('/user', { token: readToken(token) })).login;
+
+  /** A link that connects another device. It holds the access token, so it is only made on request. */
+  const pairLink = () => (config ? `${location.origin}${location.pathname}#/connect/${encodeURIComponent(config.token)}` : null);
 
   function disconnect() {
     config = null;
@@ -170,7 +184,7 @@ export function createGistSync({ store, fetchImpl = (...a) => fetch(...a), stora
   }
 
   return {
-    start, connect, disconnect, syncNow, getStatus,
+    start, connect, disconnect, syncNow, getStatus, whoami, pairLink,
     onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }
