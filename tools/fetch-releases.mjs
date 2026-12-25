@@ -57,7 +57,7 @@ export async function getJSON(url, headers = {}, { tries = 3, ...init } = {}) {
 }
 
 /** Run `fn` over `list`, a few at a time. Items that fail are skipped, unless they all do. */
-async function mapLimit(list, limit, fn) {
+export async function mapLimit(list, limit, fn) {
   const out = [];
   let next = 0;
   let error = null;
@@ -74,7 +74,7 @@ async function mapLimit(list, limit, fn) {
 }
 
 // ---------- TMDB ----------
-function tmdb(path, params = {}) {
+export function tmdb(path, params = {}) {
   const key = process.env.TMDB_KEY.trim();
   const v4 = key.startsWith('ey'); // the long "read access token"; the short one is the v3 key
   const q = new URLSearchParams({ language: 'he-IL', ...params, ...(v4 ? {} : { api_key: key }) });

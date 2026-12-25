@@ -869,6 +869,23 @@ a.tile__cover, span.tile__cover { display: block; }
 .tracks__t { flex: none; color: var(--text-2); }
 @media (max-width: 760px) { .tracks { columns: 1; } }
 
+/* ---------- Where to watch ---------- */
+.watch__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.watch__kind { min-width: 104px; font-size: 13.5px; color: var(--text-2); }
+.watch__list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.watch__list li { padding: 7px 12px; font-weight: 700; border: 2px solid var(--tint); }
+.ipage__box .watch__src { margin: 0; font-size: 13.5px; color: var(--text-2); }
+
+/* ---------- More by the same artist ---------- */
+.more { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 22px 18px; margin: 0 0 16px; padding: 0; list-style: none; }
+.more li { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; }
+.more__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: inherit; }
+.more__main b { line-height: 1.3; overflow-wrap: anywhere; }
+.more__main small { color: var(--text-2); }
+.more__cover { position: relative; display: grid; place-items: center; aspect-ratio: 1; background: var(--edge); color: var(--text-2); }
+.more__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.more__own { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; font-size: 13.5px; color: var(--done); }
+
 /* ---------- Not connected note ---------- */
 .syncnote { display: flex; align-items: center; gap: 14px; margin-top: 24px; padding: 12px 16px; }
 .syncnote > .icon { flex: none; color: var(--ember); }

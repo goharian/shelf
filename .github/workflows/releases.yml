@@ -1,6 +1,7 @@
-name: Upcoming releases
+name: Upcoming releases and where to watch
 
-# Every day: collect upcoming films, series and games into releases.json on the `data` branch.
+# Every day: collect upcoming films, series and games into releases.json on the `data` branch,
+# and what the services in Israel have into watch/ next to it.
 # Repository secrets: TMDB_KEY and RAWG_KEY; IGDB_ID and IGDB_SECRET are optional and add many games.
 on:
   schedule:
@@ -18,7 +19,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -40,11 +41,19 @@ jobs:
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-releases.mjs out/releases.json
 
+      - name: Collect where to watch
+        id: watch
+        continue-on-error: true # the previous files stay
+        timeout-minutes: 12
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: node tools/fetch-watch.mjs out/watch
+
       - name: Save
         working-directory: out
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add releases.json
+          git add releases.json watch
           git commit -m "Upcoming releases $(date -u +%F)"
           git push origin data

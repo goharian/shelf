@@ -18,19 +18,21 @@ export function shorten(text, max = 700) {
 }
 
 const bare = (s) => plain(String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, ''));
-/** Many albums share a name, so the article has to mention the artist where it introduces the album. */
-function isBy(page, artist) {
+/** Many albums and books share a name, so the article has to mention who made it where it introduces it. */
+function isBy(page, artist, category) {
   const intro = ` ${bare(`${page.title} ${page.description ?? ''} ${page.extract.slice(0, 500)}`)} `;
-  return bare(artist).split(' ').filter((w) => w !== 'the').every((w) => intro.includes(` ${w} `) || (isHebrew(w) && intro.includes(`${w} `))); // "של" and "ו" may be attached
+  const names = bare(artist).split(' ').filter((w) => w !== 'the' && w !== 'jr');
+  return (category === 'books' ? names.slice(-1) : names).every( // first names of authors are written in many ways
+    (w) => intro.includes(` ${w} `) || (isHebrew(w) && intro.includes(`${w} `))); // "של" and "ו" may be attached
 }
 
 async function article(lang, category, name, year, artist = '') {
   const w = WIKI[category];
   const kinds = lang === 'he' ? [w.heKind] : w.kinds;
-  const names = [...(artist ? [lang === 'he' ? `${name} (אלבום של ${artist})` : `${name} (${artist} album)`] : []), ...(year ? kinds.map((k) => (lang === 'he' ? `${name} (${k}, ${year})` : `${name} (${year} ${k})`)) : []), ...kinds.map((k) => `${name} (${k})`), name];
+  const names = [...(artist ? (category === 'books' ? (lang === 'he' ? [] : [`${name} (${artist} novel)`, `${name} (${artist} book)`]) : [lang === 'he' ? `${name} (אלבום של ${artist})` : `${name} (${artist} album)`]) : []), ...(year ? kinds.map((k) => (lang === 'he' ? `${name} (${k}, ${year})` : `${name} (${year} ${k})`)) : []), ...kinds.map((k) => `${name} (${k})`), name];
   const q = await wikiQuery(lang, { ...TEXT, redirects: '1', titles: names.join('|') });
   const follow = (t) => [q.normalized, q.redirects].reduce((x, list) => list?.find((r) => r.from === x)?.to ?? x, t);
-  const good = (p) => p?.extract && p.pageprops?.disambiguation === undefined && (!artist || isBy(p, artist));
+  const good = (p) => p?.extract && p.pageprops?.disambiguation === undefined && (!artist || isBy(p, artist, category));
   for (const n of names) {
     const p = Object.values(q.pages ?? {}).find((x) => x.title === follow(n));
     // A plain title may be about something else entirely ("Dark"), so its description has to fit.
@@ -51,7 +53,8 @@ async function find({ category, title, format }) {
     name = category === 'starwars' || type === 'movies' || type === 'games' ? title : splitName(title)[0];
     year = name.match(/\((\d{4})\)\s*$/)?.[1] ?? null;
     name = bareTitle(name) || name;
-    if (type === 'albums') { artist = splitName(title)[1]; name = withoutOst(name); }
+    if (type === 'albums' || type === 'books') artist = splitName(title)[1];
+    if (type === 'albums') name = withoutOst(name);
     if (artist && isHebrew(name) !== isHebrew(artist)) artist = ''; // the article spells it in the other alphabet
   }
   const lang = isHebrew(name) ? 'he' : 'en';
@@ -79,7 +82,7 @@ export const savedAbout = (state, entity) => readMedia(state.media, 'about', pos
 export function lookupAbout(store, entity) {
   const key = posterKey(entity);
   if (!inflight.has(key)) {
-    inflight.set(key, find(entity).then((a) => store.putMedia('about', key, { ...a, v: 2, t: Date.now() })).finally(() => inflight.delete(key)));
+    inflight.set(key, find(entity).then((a) => store.putMedia('about', key, { ...a, v: 3, t: Date.now() })).finally(() => inflight.delete(key)));
   }
   return inflight.get(key);
 }

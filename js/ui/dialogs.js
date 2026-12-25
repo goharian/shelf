@@ -10,6 +10,7 @@ import { itemTime, timeText } from '../data/time.js';
 import { dateLabel } from '../data/releases.js';
 import { suggest } from '../data/suggest.js';
 import { splitAlbum, joinAlbum, suggestArtists, suggestAlbumsOf } from '../data/artists.js';
+import { suggestAuthors, suggestBooksOf } from '../data/authors.js';
 import { wireSuggestions } from './suggestField.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
 
@@ -181,18 +182,27 @@ const releaseDay = (r) => (r?.precision === 'day' ? r.date : '');
 /** An untouched field keeps the linked release; a typed date replaces it and is no longer updated online. */
 const readRelease = (before, typed) => (typed === releaseDay(before) ? before ?? null : typed ? { id: '', date: typed, precision: 'day' } : null);
 
-const ALBUM_HINT = 'בוחרים או מקלידים';
-/** The name to save: albums have two fields, "album – artist". */
+/** Albums and books have two fields and are saved as one name: "album – artist", "book – author". */
+const MAKERS = {
+  albums: { by: 'אמן או להקה', name: 'אלבום', people: suggestArtists, works: suggestAlbumsOf },
+  books: { by: 'סופר או סופרת', name: 'ספר', people: suggestAuthors, works: suggestBooksOf },
+};
+const nameLabel = (category) => MAKERS[category]?.name ?? 'שם';
+const nameHint = (category) => (MAKERS[category] ? 'בוחרים או מקלידים' : 'שם הפריט');
 const fullTitle = (root) => {
-  const [title, artist, category] = ['title', 'artist', 'category'].map((n) => root.querySelector(`[name=${n}]`).value);
-  return category === 'albums' ? joinAlbum(title, artist) : title.trim();
+  const [title, artist, category] = ['title', 'artist', 'category'].map((n) => root.querySelector(`[name=${n}]`));
+  if (!MAKERS[category.value]) return title.value.trim();
+  const name = joinAlbum(title.value, artist.value);
+  const { saved } = title.dataset; // an untouched name is kept exactly as it was, short dash and all
+  const was = saved ? splitAlbum(saved) : null;
+  return was && joinAlbum(was.album, was.artist) === name ? saved : name;
 };
 
 export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [] } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
-  const names = v.category === 'albums' ? splitAlbum(v.title) : { album: v.title, artist: '' };
+  const names = MAKERS[v.category] ? splitAlbum(v.title) : { album: v.title, artist: '' };
 
   const statusChips = STATUSES.map((s) => `
     <label class="choice" style="--c:${s.color}">
@@ -219,14 +229,14 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       ${head(isEdit ? 'עריכת פריט' : `הוספת ${CATEGORY_MAP[v.category]?.singular ?? 'פריט'}`)}
       <div class="modal__body">
         ${posterField(v.poster)}
-        <label class="field" data-artist-field ${v.category === 'albums' ? '' : 'hidden'}>
-          <span class="field__label">אמן או להקה</span>
+        <label class="field" data-artist-field ${MAKERS[v.category] ? '' : 'hidden'}>
+          <span class="field__label" data-artist-label>${MAKERS[v.category]?.by ?? ''}</span>
           <input class="input" name="artist" value="${esc(names.artist)}" dir="auto" maxlength="150" autocomplete="off" placeholder="מתחילים להקליד ובוחרים מהרשימה">
         </label>
         <div class="field-row">
           <label class="field field--grow">
-            <span class="field__label" data-title-label>${v.category === 'albums' ? 'אלבום' : 'שם'}</span>
-            <input class="input" name="title" value="${esc(names.album)}" dir="auto" maxlength="300" autocomplete="off" placeholder="${v.category === 'albums' ? ALBUM_HINT : 'שם הפריט'}" required>
+            <span class="field__label" data-title-label>${nameLabel(v.category)}</span>
+            <input class="input" name="title" value="${esc(names.album)}" data-saved="${esc(v.title)}" dir="auto" maxlength="300" autocomplete="off" placeholder="${nameHint(v.category)}" required>
           </label>
           <label class="field">
             <span class="field__label">קטגוריה</span>
@@ -270,19 +280,20 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       const category = d.querySelector('[name=category]');
       const artist = d.querySelector('[name=artist]');
       let artistId = null; // known once picked from the list
-      let wasAlbum = v.category === 'albums';
+      let before = v.category;
       category.addEventListener('change', () => { // first, so everything below sees the right name
-        const isAlbum = category.value === 'albums';
-        if (isAlbum === wasAlbum) return;
-        wasAlbum = isAlbum;
+        const now = MAKERS[category.value];
         const name = d.querySelector('[name=title]');
-        const parts = isAlbum ? splitAlbum(name.value) : { album: joinAlbum(name.value, artist.value), artist: '' };
+        const whole = MAKERS[before] ? joinAlbum(name.value, artist.value) : name.value;
+        before = category.value;
+        const parts = now ? splitAlbum(whole) : { album: whole, artist: '' };
         name.value = parts.album;
         artist.value = parts.artist;
         artistId = null;
-        d.querySelector('[data-artist-field]').hidden = !isAlbum;
-        d.querySelector('[data-title-label]').textContent = isAlbum ? 'אלבום' : 'שם';
-        name.placeholder = isAlbum ? ALBUM_HINT : 'שם הפריט';
+        d.querySelector('[data-artist-field]').hidden = !now;
+        d.querySelector('[data-artist-label]').textContent = now?.by ?? '';
+        d.querySelector('[data-title-label]').textContent = nameLabel(category.value);
+        name.placeholder = nameHint(category.value);
       });
       // Entering progress on something not started yet means it has started.
       progress = wireProgressFields(slot, { getCategory: () => category.value, getTitle: () => fullTitle(d), seasons: v.progress?.seasons, onChange: (p) => {
@@ -324,14 +335,14 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       const titleList = wireSuggestions(d, {
         getCategory: () => category.value,
         releases,
-        least: () => (category.value === 'albums' && artist.value.trim() ? 0 : 2),
-        find: (q, opts) => (category.value === 'albums' && artist.value.trim()
-          ? suggestAlbumsOf({ id: artistId, name: artist.value.trim() }, q, opts)
+        least: () => (MAKERS[category.value] && artist.value.trim() ? 0 : 2),
+        find: (q, opts) => (MAKERS[category.value] && artist.value.trim()
+          ? MAKERS[category.value].works({ id: artistId, name: artist.value.trim() }, q, opts)
           : suggest(category.value, q, { releases, ...opts })),
         onEdit: undoPick,
         onPick: (s) => {
           undoPick();
-          if (category.value === 'albums') { title.value = s.name; if (s.author && s.author !== artist.value.trim()) { artist.value = s.author; artistId = null; } }
+          if (MAKERS[category.value]) { title.value = s.name; if (s.author && s.author !== artist.value.trim()) { artist.value = s.author; artistId = s.authorId ?? null; } }
           picked = { poster: s.poster, status: null };
           posterInput.value = s.poster ?? '';
           if (s.release && !isEdit) {
@@ -348,19 +359,19 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       wireSuggestions(d, {
         name: 'artist',
         getCategory: () => category.value,
-        find: suggestArtists,
+        find: (q, opts) => MAKERS[category.value].people(q, opts),
         onEdit: () => { artistId = null; undoPick(); paintHours(); },
         onPick: (s) => {
           undoPick();
           artistId = s.id;
           title.dispatchEvent(new Event('change', { bubbles: true }));
           title.focus();
-          titleList.open(); // this artist's albums
+          titleList.open(); // what they made
           return false;
         },
       });
       artist.addEventListener('change', () => title.dispatchEvent(new Event('change', { bubbles: true })));
-      if (!isEdit) (category.value === 'albums' ? artist : title).focus();
+      if (!isEdit) (MAKERS[category.value] ? artist : title).focus();
     },
     onSubmit: (form) => {
       const fd = new FormData(form);

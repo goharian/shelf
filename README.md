@@ -74,6 +74,9 @@ js/views/credits.js        Sources, rights and image removal requests; add new s
 tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, IGDB, RAWG, Wikidata). Run daily by
                         .github/workflows/releases.yml, which saves releases.json on the `data` branch.
                         Repository secrets: TMDB_KEY, RAWG_KEY and optionally IGDB_ID + IGDB_SECRET
+tools/fetch-watch.mjs      Collects what streaming services and stores in Israel have (JustWatch data through TMDB), in the
+                        same daily job. Saved as small files under watch/ on the `data` branch
+tests/                Run with `npm test`; GitHub runs them on every update (.github/workflows/tests.yml)
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
   seed.js               Starting state: an empty list and the Star Wars checklist
@@ -89,6 +92,8 @@ js/data/              Data layer (no DOM)
   progress.js           Progress inside an item (page / episode / percent)
   titles.js             How names are shown (albums: artist first)
   artists.js            Artists and their albums for the album form (MusicBrainz)
+  authors.js            Authors and their books for the book form (Open Library, Wikidata, Hebrew Wikipedia)
+  watch.js              Where to watch in Israel: reads the files of tools/fetch-watch.mjs
   tracks.js             The songs of an album and their lengths (MusicBrainz)
   covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net)
   episodes.js           Seasons and episode counts from TVmaze

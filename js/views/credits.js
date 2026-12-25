@@ -8,11 +8,12 @@ const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener nore
 
 const SOURCES = [
   ['TMDB', 'https://www.themoviedb.org', 'סרטים וסדרות שעומדים לצאת, תאריכים ופוסטרים.'],
+  ['JustWatch', 'https://www.justwatch.com/il', 'איפה אפשר לצפות בישראל. המידע מגיע דרך TMDB.'],
   ['TVmaze', 'https://www.tvmaze.com', `עונות, פרקים, תאריכי שידור ופוסטרים של סדרות. המידע ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
   ['IGDB', 'https://www.igdb.com', 'משחקים שעומדים לצאת, תאריכים ועטיפות.'],
   ['RAWG', 'https://rawg.io', 'מידע ותמונות של משחקים שעומדים לצאת.'],
   ['Wikipedia', 'https://www.wikipedia.org', `תקצירים ותמונות. הטקסטים ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
-  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה ומזהים.'],
+  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה, מזהים ושמות של סופרים.'],
   ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
   ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים, רשימות שירים ואורכם. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
   ['gpodder.net', 'https://gpodder.net', 'חיפוש פודקאסטים ועטיפות, כפי שהיוצרים מפרסמים אותן.'],

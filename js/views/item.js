@@ -15,6 +15,9 @@ import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/rele
 import { hasAbout, lookupAbout, savedAbout } from '../data/about.js';
 import { parseSeriesTitle } from '../data/episodes.js';
 import { savedTracks, lookupTracks } from '../data/tracks.js';
+import { albumsBy, joinAlbum, splitAlbum } from '../data/artists.js';
+import { hasWatch, searchUrl, whereToWatch } from '../data/watch.js';
+import { plain } from '../data/wiki.js';
 import { TINT, pixelIcon } from '../pixel/theme.js';
 
 export const categoryHref = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -36,6 +39,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   let aboutState = ''; // '' | loading | failed
   let tracksState = ''; // the same
   let gone = false;
+  let watch = null; // { title, state: 'loading' | 'failed' | 'done', found }
+  let more = null; // { artist, state, list, all }
 
   const first = entity();
   const isSw = first.category === 'starwars';
@@ -45,6 +50,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <a class="ipage__back" href="${categoryHref(cat.id)}">${icon('chevronRight', { size: 16 })}<img src="${pixelIcon(cat.id)}" alt="" width="18" height="18"><span>${cat.label}</span></a>
       <section class="ipage__hero px-frame" data-ref="hero"></section>
       <div data-ref="season"></div>
+      <section class="ipage__box px-frame" data-ref="watch" hidden></section>
       <section class="ipage__box px-frame" data-ref="tracks" ${first.category === 'albums' ? '' : 'hidden'}></section>
       <div class="ipage__cols">
         <section class="ipage__box px-frame" data-ref="about" ${hasAbout(first) ? '' : 'hidden'}></section>
@@ -54,6 +60,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
           <p class="ipage__saved" data-ref="saved" role="status"></p>
         </section>
       </div>
+      <section class="ipage__box px-frame" data-ref="more" hidden></section>
     </div>`;
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   const notes = ref('notes');
@@ -155,6 +162,60 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (!gone) render();
   }
 
+  // ---------- Where to watch ----------
+  function renderWatch() {
+    const e = entity();
+    if (!e || !hasWatch(e)) return;
+    const chips = (label, names) => (names.length ? `<div class="watch__row"><span class="watch__kind">${label}</span><ul class="watch__list">${names.map((n) => `<li><bdi>${esc(n)}</bdi></li>`).join('')}</ul></div>` : '');
+    const f = watch?.found;
+    // Nothing to say about a film that isn't out yet, or when the data can't be reached.
+    ref('watch').hidden = !watch || watch.state === 'failed' || (watch.state === 'done' && !f && e.status === 'future');
+    renderInto(ref('watch'), `<h2>איפה לצפות <span class="tracks__sum">בישראל</span></h2>${watch?.state === 'loading' ? '<p class="muted"><span class="spinner"></span> בודק…</p>'
+      : f ? `${chips('במנוי', f.stream)}${chips('השכרה או קנייה', f.store)}
+        <p class="watch__src">${f.year ? `לפי הגרסה מ-${f.year}. ` : ''}המידע מ-JustWatch ומתעדכן פעם ביום. <a class="link-btn" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">מחירים ופרטים ${icon('external', { size: 12 })}</a></p>`
+        : `<p class="muted">לא מצאנו את זה בשירותים שפועלים בישראל. <a class="link-btn" href="${esc(searchUrl(e))}" target="_blank" rel="noopener noreferrer">חיפוש ב-JustWatch ${icon('external', { size: 12 })}</a></p>`}`);
+  }
+  async function loadWatch() {
+    const e = entity();
+    if (!e || !hasWatch(e) || watch?.title === e.title) return;
+    const mine = { title: e.title, state: 'loading', found: null };
+    watch = mine;
+    try { mine.found = await whereToWatch(e); mine.state = 'done'; } catch { mine.state = 'failed'; }
+    if (!gone && watch === mine) renderWatch();
+  }
+
+  // ---------- More by the same artist ----------
+  const MORE = 12;
+  function renderMore() {
+    ref('more').hidden = !more || more.state === 'failed' || (more.state === 'done' && !more.list.length);
+    if (ref('more').hidden) return;
+    const mine = new Map(store.getState().items.filter((i) => i.category === 'albums').map((i) => { const a = splitAlbum(i.title); return [`${plain(a.album)}|${plain(a.artist)}`, i.id]; }));
+    const card = (a) => {
+      const own = mine.get(`${plain(a.name)}|${plain(more.artist)}`);
+      const inside = `<span class="more__cover">${icon('disc', { size: 26 })}<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span><b><bdi>${esc(a.name)}</bdi></b><small class="num">${esc(a.year)}</small>`;
+      return `<li>${own ? `<a class="more__main" href="#/i/${encodeURIComponent(own)}">${inside}</a><span class="more__own">${icon('check', { size: 13 })} ברשימה</span>`
+        : `<div class="more__main">${inside}</div><button type="button" class="px-btn px-btn--sm" data-action="add-album" data-name="${esc(a.name)}" data-focus-key="add-${esc(a.name)}" aria-label="הוספה לרשימה: ${esc(a.name)}">+ הוספה</button>`}</li>`;
+    };
+    const list = more.all ? more.list : more.list.slice(0, MORE);
+    renderInto(ref('more'), `<h2>עוד של <bdi>${esc(more.artist)}</bdi></h2>${more.state === 'loading' ? '<p class="muted"><span class="spinner"></span> מחפש אלבומים…</p>'
+      : `<ul class="more">${list.map(card).join('')}</ul>${more.list.length > list.length ? `<button type="button" class="px-btn px-btn--sm" data-action="more-all">כל ${more.list.length} האלבומים</button>` : ''}`}`);
+  }
+  async function loadMore() {
+    const e = entity();
+    if (e?.category !== 'albums') return;
+    const { album, artist } = splitAlbum(e.title);
+    if (more?.title === e.title) return;
+    if (!artist) { more = null; return; }
+    const mine = { title: e.title, artist, state: 'loading', list: [], all: false };
+    more = mine;
+    try { mine.list = (await albumsBy(artist) ?? []).filter((a) => plain(a.name) !== plain(album)); mine.state = 'done'; } catch { mine.state = 'failed'; }
+    if (!gone && more === mine) renderMore();
+  }
+  function addAlbum(name) {
+    const item = store.addItem({ category: 'albums', title: joinAlbum(name, more.artist) });
+    toast(`"${displayTitle(item)}" נוסף לאלבומים`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
+  }
+
   let last = '';
   function render() {
     const state = store.getState();
@@ -168,6 +229,10 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (document.activeElement !== notes) notes.value = e.notes;
     loadAbout();
     loadTracks();
+    loadWatch();
+    loadMore();
+    renderWatch();
+    if (e.category === 'albums') renderMore();
   }
 
   function saveNotes() {
@@ -209,6 +274,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (action === 'progress-bump') progress.bump(id);
     else if (action === 'edit') edit();
     else if (action === 'about') { aboutState = ''; loadAbout(); renderAbout(); }
+    else if (action === 'add-album') addAlbum(el.dataset.name);
+    else if (action === 'more-all') { more.all = true; renderMore(); }
     else if (action === 'tracks') { tracksState = ''; render(); }
     else if (action === 'rewatch') { store.updateItem(id, { status: 'to_watch' }); toast(`"${entity().title}" חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'completed' }) }); }
   }

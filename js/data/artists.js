@@ -60,6 +60,12 @@ async function albumsOf(id, signal) {
   return list;
 }
 
+/** Full albums by an artist, by name: { name, year, thumb }. Null when MusicBrainz doesn't know that exact name. */
+export async function albumsBy(name) {
+  const found = (await findArtists(name)).find((a) => plain(a.name) === plain(name));
+  return found ? (await albumsOf(found.id)).filter((a) => !a.ep) : null;
+}
+
 /** Albums by the chosen artist that fit the text (all of them when it is empty). */
 export async function suggestAlbumsOf(artist, text, { signal, onList }) {
   const q = text.trim();
