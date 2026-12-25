@@ -25,11 +25,11 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Item page:** every item has its own page with a large poster, a short summary (Hebrew Wikipedia when there is an
   article, otherwise English Wikipedia or TVmaze), a trailer search, rating, progress and notes that save themselves.
 - **Title suggestions:** while typing a name in the add form, matching titles appear with a poster and a year
-  (upcoming list, Wikipedia, TVmaze, Open Library, iTunes; no keys). Picking one fills in the poster and the release date.
+  (upcoming list, Wikipedia, TVmaze, Open Library, MusicBrainz, gpodder.net; no keys). Picking one fills in the poster and the release date.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
-  iTunes; no API keys).
+  MusicBrainz, gpodder.net; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
@@ -86,6 +86,7 @@ js/data/              Data layer (no DOM)
   time.js               Time estimates per item and for the backlog
   lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
+  covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)

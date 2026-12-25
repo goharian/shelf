@@ -1,9 +1,10 @@
 // Title suggestions for the add form: what the user probably means, with a poster and a year.
 //   films, series, games → the upcoming list (already on this device), Wikipedia, TVmaze
-//   books → Open Library · albums, podcasts → iTunes. Only the typed text is sent.
+//   books → Open Library · albums → Wikipedia, MusicBrainz · podcasts → gpodder.net. Only the typed text is sent.
 // Suggestion: { title, name, sub, year, poster, release? }   title = what gets saved, name = what is shown
 
 import { WIKI, bareTitle, getJSON, isHebrew, plain, titleSearch, wikiQuery } from './wiki.js';
+import { suggestAlbums, suggestPodcasts } from './covers.js';
 import { itemTitle, daysUntil, dateLabel } from './releases.js';
 
 export const canSuggest = (category) => category in WIKI;
@@ -22,13 +23,13 @@ async function fromWikipedia(category, q, signal) {
   }, signal);
   return Object.values(pages).sort((a, b) => a.index - b.index)
     // The template search also finds people and franchises that merely mention one.
-    .filter((p) => !/franchise|character|cancelled|expansion|list of|soundtrack|דמות/i.test(`${p.title} ${p.description ?? ''}`) && (!p.description || WIKI[category].re.test(`${p.description} ${p.title}`)))
+    .filter((p) => !/franchise|character|cancelled|expansion|list of|דמות/i.test(`${p.title} ${p.description ?? ''}`) && (category === 'albums' || !/soundtrack/i.test(`${p.title} ${p.description ?? ''}`)) && (!p.description || WIKI[category].re.test(`${p.description} ${p.title}`)))
     .map((p) => {
       const name = bareTitle(p.title);
       const en = lang === 'he' ? p.langlinks?.[0]?.['*'] : null;
       const img = p.thumbnail?.source;
       return {
-        name, year: yearIn(p.title.match(/\([^()]*\)$/)?.[0], p.description, en?.match(/\([^()]*\)$/)?.[0]),
+        name, about: p.description ?? '', year: yearIn(p.title.match(/\([^()]*\)$/)?.[0], p.description, en?.match(/\([^()]*\)$/)?.[0]),
         // Episode lists are looked up by the English name.
         title: category === 'tv' && en ? bareTitle(en) : name,
         alt: en ? bareTitle(en) : '', poster: img && !/\.svg/i.test(img) ? img.split('?')[0] : null,
@@ -49,14 +50,12 @@ async function fromOpenLibrary(q, signal) {
   }));
 }
 
-async function fromItunes(category, q, signal) {
-  const kind = category === 'podcasts' ? { media: 'podcast' } : { entity: 'album' };
-  const j = await getJSON(`https://itunes.apple.com/search?${new URLSearchParams({ term: q, limit: '10', ...kind })}`, signal);
-  return (j.results ?? []).filter((r) => r.collectionName).map((r) => ({
-    name: r.collectionName, title: category === 'albums' && r.artistName ? `${r.collectionName} – ${r.artistName}` : r.collectionName,
-    sub: r.artistName ?? '', year: category === 'albums' ? yearIn(r.releaseDate) : '',
-    poster: (r.artworkUrl600 ?? r.artworkUrl100)?.replace(/\/\d+x\d+bb\./, '/600x600bb.') ?? null,
-  }));
+/** Wikipedia's short description names the artist: "2013 studio album by Daft Punk". */
+async function albumsFromWikipedia(q, signal) {
+  return (await fromWikipedia('albums', q, signal)).map((s) => {
+    const artist = s.about.match(/\bby (.+)$/)?.[1]?.trim() ?? '';
+    return { ...s, sub: artist, title: artist ? `${s.name} – ${artist}` : s.name };
+  });
 }
 
 /** From the "coming soon" list: no request, and the release date comes along. */
@@ -74,17 +73,18 @@ export function fromReleases(category, q, releases) {
 /** Best matches first: the exact name, then names that start with the text, then the rest in source order. */
 export function rankSuggestions(lists, q) {
   const key = plain(q);
-  const score = (s) => { const names = [s.name, s.alt, s.title].map(plain); return names.includes(key) ? 0 : names.some((n) => n.startsWith(key)) ? 1 : 2; };
+  const score = (s) => { if (s.author && plain(s.author) === key) return 0; const names = [s.name, s.alt, s.title].map(plain); return names.includes(key) ? 0 : names.some((n) => n.startsWith(key)) ? 1 : 2; };
   const out = [];
   for (const s of lists.flat()) {
     if (!s.name) continue;
+    const author = s.sub && !s.release ? s.sub : '';
     const same = out.find((o) => (o.season ?? 1) === (s.season ?? 1) && [o.name, o.alt].filter(Boolean).some((n) => [s.name, s.alt].filter(Boolean).some((m) => plain(n) === plain(m)))
-      && (o.year === s.year || !o.year || !s.year) && (!o.author || o.author === s.author));
-    if (same) { same.poster ??= s.poster; same.year ||= s.year; continue; }
-    out.push({ ...s, author: s.sub && !s.release ? s.sub : '' });
+      && (o.year === s.year || !o.year || !s.year) && (!o.author || !author || plain(o.author) === plain(author)));
+    if (same) { same.poster ??= s.poster; same.year ||= s.year; if (!same.author && author && !same.release) Object.assign(same, { author, sub: author, title: s.title }); continue; }
+    out.push({ ...s, author });
   }
   // Wikipedia also matches old and alternative names; keep those only when nothing fits the typed words.
-  const fits = (s) => key.split(' ').every((w) => [s.name, s.alt, s.title].some((n) => plain(n).split(' ').some((x) => x.startsWith(w))));
+  const fits = (s) => key.split(' ').every((w) => [s.name, s.alt, s.title, s.author].some((n) => plain(n).split(' ').some((x) => x.startsWith(w))));
   const pool = out.some(fits) ? out.filter(fits) : out;
   const list = pool.map((s, i) => ({ s, i })).sort((a, b) => score(a.s) - score(b.s) || a.i - b.i).map((x) => x.s).slice(0, MAX);
   // Remakes and namesakes: the year is part of the saved name, so lookups find the right one.
@@ -104,9 +104,18 @@ export async function suggest(category, text, { releases = [], signal, onList })
   if (cache.has(key)) { onList(rankSuggestions([local, ...cache.get(key)], q), true); return; }
   if (local.length) onList(rankSuggestions([local], q), false);
   const jobs = category === 'books' ? [fromOpenLibrary(q, signal)]
-    : category === 'albums' || category === 'podcasts' ? [fromItunes(category, q, signal)]
+    : category === 'podcasts' ? [suggestPodcasts(q, signal), fromWikipedia(category, q, signal)]
+    : category === 'albums' ? [albumsFromWikipedia(q, signal), suggestAlbums(q, signal)]
       : category === 'tv' ? [fromWikipedia(category, q, signal), fromTvmaze(q, signal)] : [fromWikipedia(category, q, signal)];
+  // Show each source as it answers; the slow ones add to the list.
+  const sofar = jobs.map(() => []);
+  jobs.forEach((job, i) => job.then((list) => {
+    sofar[i] = list;
+    if (!signal?.aborted && !finished && list.length) onList(rankSuggestions([local, ...sofar], q), false);
+  }, () => {}));
+  let finished = false;
   const results = await Promise.allSettled(jobs);
+  finished = true;
   if (signal?.aborted) return;
   const found = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
   if (results.every((r) => r.status === 'fulfilled')) cache.set(key, found);

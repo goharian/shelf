@@ -36,7 +36,11 @@ const NORMALIZE = {
 const KINDS = Object.keys(NORMALIZE);
 const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : kind === 'about' ? !e.text : Boolean(e.miss));
 
+// Covers saved by earlier versions from iTunes, whose terms don't fit this site: looked up again elsewhere.
+export const retiredPoster = (url) => /^https?:\/\/[^/]*mzstatic\.com\//i.test(url ?? '');
+
 export function normalizeEntry(kind, raw) {
+  if (kind === 'posters' && retiredPoster(raw?.u)) return null;
   return raw && typeof raw === 'object' && Number.isFinite(raw.t) ? NORMALIZE[kind](raw) : null;
 }
 

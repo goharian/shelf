@@ -1,7 +1,7 @@
 // Validation & normalization. Everything entering the store (localStorage, JSON import)
 // passes through here, so the rest of the app can trust the shape of the data.
 
-import { normalizeMedia } from './media.js';
+import { normalizeMedia, retiredPoster } from './media.js';
 import { normalizeHours } from './time.js';
 import { normalizeRelease } from './releases.js';
 import { normalizeProgress } from './progress.js';
@@ -30,7 +30,7 @@ export function normalizePoster(v) {
   if (v === 'none') return 'none';
   if (typeof v !== 'string') return null;
   const s = v.trim();
-  return /^https?:\/\/\S+$/i.test(s) && s.length <= 2000 ? s : null;
+  return /^https?:\/\/\S+$/i.test(s) && s.length <= 2000 && !retiredPoster(s) ? s : null;
 }
 
 export function normalizeItem(raw) {

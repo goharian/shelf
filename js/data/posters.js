@@ -2,7 +2,7 @@
 //   games, movies, Star Wars films → Wikipedia page images
 //   TV series, Star Wars series    → TVmaze (Wikipedia fallback)
 //   books                          → Open Library covers (Wikipedia fallback)
-//   albums, podcasts               → iTunes Search
+//   albums, podcasts               → see covers.js
 //
 // Lookups run automatically the first time an item is shown, and again whenever its title changes.
 // Automatic results are saved with the app's data (`state.media`), so they are synced and backed up and
@@ -10,6 +10,7 @@
 // item itself (`poster`: null = automatic, 'none' = no poster, or an image URL).
 
 import { posterKey, readMedia } from './media.js';
+import { albumSources, podcastSources } from './covers.js';
 
 const LEGACY_CACHE_KEY = 'shelf.posters.v1';
 const CONCURRENCY = 3;
@@ -157,19 +158,6 @@ async function openLibrary(title, author) {
     }));
 }
 
-async function itunes(term, kind) {
-  const params = new URLSearchParams({ term, limit: '12' });
-  if (kind === 'podcast') params.set('media', 'podcast');
-  else params.set('entity', 'album');
-  const j = await getJSON(`https://itunes.apple.com/search?${params}`);
-  return (j.results ?? []).filter((r) => r.artworkUrl100)
-    .map((r) => ({
-      url: (r.artworkUrl600 || r.artworkUrl100).replace(/\/\d+x\d+bb\./, '/600x600bb.'),
-      label: `${r.collectionName}${r.artistName ? ` · ${r.artistName}` : ''}`,
-      source: 'iTunes',
-    }));
-}
-
 /** Split "Title – Author" and drop parenthetical hints such as "(Film)". */
 function parseTitle(title) {
   const [main, extra = ''] = String(title).split(/\s+[–—-]\s+/);
@@ -213,10 +201,10 @@ export async function searchPosters({ category, title, format }, limit = 8) {
       list = await collect(L, () => openLibrary(plain, extra), () => wikipediaExact(main, 'novel'), () => openLibrary(plain), () => wikipedia(`${plain} novel`, L));
       break;
     case 'albums':
-      list = await collect(L, () => itunes(`${plain} ${extra}`.trim(), 'album'), () => itunes(plain, 'album'));
+      list = await collect(L, ...albumSources(plain, extra, L));
       break;
     case 'podcasts':
-      list = await collect(L, () => itunes(plain, 'podcast'));
+      list = await collect(L, ...podcastSources(plain, L));
       break;
     case 'starwars':
       list = format === 'series'
