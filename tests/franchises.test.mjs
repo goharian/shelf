@@ -44,6 +44,11 @@ const inWorld = (id, ...items) => worldTitles(state(...items), FRANCHISE_MAP[id]
 ok('names without a year', inWorld('marvel', ['movies', 'Iron Man'], ['movies', 'ספיידרמן'], ['movies', 'The Avengers']) === 'iron-man,avengers,spider-1');
 ok('a remake from another year is something else', inWorld('marvel', ['movies', 'Fantastic Four (2015)'], ['movies', 'The Punisher (2004)']) === '');
 ok('old and new series are apart', inWorld('marvel', ['tv', 'Daredevil']) === 'daredevil' && inWorld('marvel', ['tv', 'Daredevil: Born Again']) === 'born-again');
+ok('DC: the same name in different years', inWorld('dc', ['movies', 'Superman (1978)']) === 'superman-1978' && inWorld('dc', ['movies', 'Superman']) === 'superman' && inWorld('dc', ['movies', 'The Suicide Squad (2021)']) === 'the-suicide-squad');
+ok('DC: Batman and The Batman are two films', inWorld('dc', ['movies', 'The Batman']) === 'the-batman' && inWorld('dc', ['movies', 'Batman']) === 'batman-1989');
+ok('a series from another year is something else', inWorld('dc', ['tv', 'The Flash (1990)'], ['tv', 'Teen Titans (1960)']) === '' && inWorld('dc', ['tv', 'The Flash (2014)']) === 'flash-tv');
+ok('DC: a film and a series with one name', inWorld('dc', ['tv', 'The Flash']) === 'flash-tv' && inWorld('dc', ['movies', 'The Flash']) === 'the-flash');
+ok('no title belongs to two worlds', FRANCHISES.every((w) => w.titles.every((t) => FRANCHISES.every((o) => o === w || !worldTitles(state([t.category, t.title]), o, DAY).some((x) => x.item)))));
 ok('sequels are not the first film', inWorld('marvel', ['movies', 'Iron Man 2']) === 'iron-man-2' && inWorld('marvel', ['movies', 'Deadpool 2']) === 'deadpool-2');
 ok('a title without a Hebrew name matches nothing by accident', inWorld('cosmere', ['books', 'Dune – Frank Herbert']) === '');
 ok('a collection covers what is in it', inWorld('cosmere', ['books', 'Arcanum Unbounded', 'completed']) === 'emperor,secret-history,arcanum,edgedancer');
@@ -66,6 +71,21 @@ ok('waiting for a film keeps its date', gollum.status === 'future' && normalizeI
 const pic = normalizeState({ items: [], starWars: [], media: { posters: { 'books||the silmarillion – j.r.r. tolkien': { u: 'https://x.org/a.jpg', t: 1 }, 'books||gone': { u: 'https://x.org/b.jpg', t: 1 } } } }).media.posters;
 ok('pictures of a world are kept before its titles are in the list', Object.keys(pic).join() === 'books||the silmarillion – j.r.r. tolkien');
 ok('a fixed picture goes with the item', normalizeItem(gollum).poster?.startsWith('https://image.tmdb.org/'));
+
+// ---- Undoing a status
+{
+  const mem = { data: null, load() { return this.data; }, save(x) { this.data = JSON.parse(JSON.stringify(x)); return true; } };
+  const shop = createStore(mem);
+  shop.applyBackup(normalizeState({ items: [{ id: 'a', category: 'movies', title: 'Alien', status: 'completed', completedAt: '2026-10-01T00:00:00.000Z' }], starWars: [{ id: 's', title: 'Andor', format: 'series', releaseDate: '2022', seasons: [true, true], status: 'watched', completedAt: '2026-09-01T00:00:00.000Z' }] }));
+  const [item] = shop.getState().items; const [sw] = shop.getState().starWars;
+  shop.updateItem('a', { status: 'planned' }); shop.updateItem('a', { notes: 'later' }); shop.revertStatus(item);
+  ok('undo keeps the original date, and newer notes', shop.getState().items[0].completedAt === '2026-10-01T00:00:00.000Z' && shop.getState().items[0].status === 'completed' && shop.getState().items[0].notes === 'later');
+  if (sw) { shop.toggleSwWatched(sw.id); shop.revertStatus(sw); }
+  ok('undo brings the seasons back', shop.getState().starWars.find((t) => t.id === sw?.id)?.seasons.join() === 'true,true' && shop.getState().starWars[0].completedAt === sw.completedAt);
+  shop.removeItem('a'); shop.revertStatus(item);
+  ok('undo does not bring back what was deleted', shop.getState().items.length === 0);
+}
+ok('built-in names are not a category', normalizeItem({ category: 'constructor', title: 'x' }) === null && normalizeItem({ category: 'movies', title: 'x', status: 'toString' }).status === 'planned');
 
 // ---- Saving and syncing
 const blank = () => ({ data: null, load() { return this.data; }, save(x) { this.data = JSON.parse(JSON.stringify(x)); return true; } });

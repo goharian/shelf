@@ -973,3 +973,11 @@ a.tile__cover, span.tile__cover { display: block; }
   .pagehead--solo { grid-template-columns: 1fr; }
   .fr-stage__head h2 { font-size: 19px; }
 }
+
+/* ---------- Category filters on a phone: two selects, then the sort with its buttons ---------- */
+@media (max-width: 600px) {
+  .toolbar .toolbar__filters { display: flex; flex-wrap: wrap; }
+  .toolbar__filters .select-wrap { flex: 1 1 calc(50% - 4px); }
+  .toolbar__filters .select-wrap:has([data-ref="sort"]) { flex: 1 1 0; }
+  .toolbar__filters select { width: 100%; text-overflow: ellipsis; }
+}

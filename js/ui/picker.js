@@ -178,7 +178,6 @@ function start(store, x) {
     toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.toggleSwWatching(x.id) });
     return;
   }
-  const prev = x.status;
   store.updateItem(x.id, { status: 'in_progress' });
-  toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(x.id, { status: prev }) });
+  toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(x) });
 }

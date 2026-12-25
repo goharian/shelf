@@ -9,6 +9,7 @@ import * as S from './sprites.js';
 import { MIDDLE_EARTH_SCENE } from './middle-earth.js';
 import { MARVEL_SCENE } from './marvel.js';
 import { COSMERE_SCENE } from './cosmere.js';
+import { DC_SCENE } from './dc.js';
 
 const centerText = (ctx, W, str, y, c, bg = '#0b0a10') => {
   const w = textWidth(str); const x = Math.round((W - w) / 2);
@@ -28,6 +29,7 @@ export const SCENES = {
   'middle-earth': MIDDLE_EARTH_SCENE,
   marvel: MARVEL_SCENE,
   cosmere: COSMERE_SCENE,
+  dc: DC_SCENE,
 
   // =====================================================================================
   games: {

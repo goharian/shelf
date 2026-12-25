@@ -41,7 +41,7 @@ const select = (ref, label, options, value) => `
 
 function shell(cat, ui) {
   return `
-    ${pagetopHTML(cat.id, { addLabel: `${cat.singular} חדש` })}
+    ${pagetopHTML(cat.id, { addLabel: `${cat.singular} ${cat.feminine ? 'חדשה' : 'חדש'}` })}
 
     <div class="toolbar reveal">
       <label class="search">
@@ -234,6 +234,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
       if (item.status === 'completed') {
         store.updateItem(id, { status: prevStatus.get(id) ?? 'planned' });
         prevStatus.delete(id);
+        toast(`"${displayTitle(item)}" כבר לא מסומן כהושלם`, { actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
       } else {
         prevStatus.set(id, item.status);
         store.updateItem(id, { status: 'completed' });
@@ -288,6 +289,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     },
     openEditor,
     destroy() {
+      onSearch.cancel();
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);

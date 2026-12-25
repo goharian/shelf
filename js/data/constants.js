@@ -5,7 +5,7 @@ export const CATEGORIES = [
   { id: 'games',       label: 'משחקים',        singular: 'משחק',    icon: 'gamepad',    color: '#a78bfa' },
   { id: 'books',       label: 'ספרים',         singular: 'ספר',     icon: 'book',       color: '#f4a261' },
   { id: 'movies',      label: 'סרטים',         singular: 'סרט',     icon: 'film',       color: '#ef6b73' },
-  { id: 'tv',          label: 'סדרות',         singular: 'סדרה',    icon: 'tv',         color: '#60a5fa' },
+  { id: 'tv',          label: 'סדרות',         singular: 'סדרה', feminine: true,    icon: 'tv',         color: '#60a5fa' },
   { id: 'podcasts',    label: 'פודקאסטים',     singular: 'פודקאסט', icon: 'mic',        color: '#2dd4bf' },
   { id: 'albums',      label: 'אלבומים',       singular: 'אלבום',   icon: 'disc',       color: '#e879f9' },
   { id: 'starwars',    label: 'מלחמת הכוכבים', singular: 'כותר',    icon: 'sparkle',    color: '#fcd34d', special: true },

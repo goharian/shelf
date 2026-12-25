@@ -87,6 +87,12 @@ export function createStore(adapter) {
       commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
       return item;
     },
+    /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
+    revertStatus(before) {
+      const list = before.category ? 'items' : 'starWars';
+      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons && { seasons: before.seasons }), updatedAt: now() });
+      if (state[list].some((x) => x.id === before.id)) commit({ ...state, [list]: state[list].map((x) => (x.id === before.id ? back(x) : x)) }, { undo: true });
+    },
     removeItem(id) {
       const index = state.items.findIndex((i) => i.id === id);
       if (index < 0) return null;

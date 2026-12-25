@@ -34,18 +34,20 @@ export function normalizePoster(v) {
   return /^https?:\/\/\S+$/i.test(s) && s.length <= 2000 && !retiredPoster(s) ? s : null;
 }
 
+const has = (map, key) => typeof key === 'string' && Object.hasOwn(map, key);
+
 export function normalizeItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = str(raw.title, 300);
-  const category = CATEGORY_MAP[raw.category] && !CATEGORY_MAP[raw.category].special ? raw.category : null;
+  const category = has(CATEGORY_MAP, raw.category) && !CATEGORY_MAP[raw.category].special ? raw.category : null;
   if (!title || !category) return null;
   const now = new Date().toISOString();
   return {
     id: str(raw.id, 100) || uid('item'),
     title,
     category,
-    status: STATUS_MAP[raw.status] ? raw.status : DEFAULT_STATUS,
-    priority: PRIORITY_MAP[raw.priority] ? raw.priority : DEFAULT_PRIORITY,
+    status: has(STATUS_MAP, raw.status) ? raw.status : DEFAULT_STATUS,
+    priority: has(PRIORITY_MAP, raw.priority) ? raw.priority : DEFAULT_PRIORITY,
     notes: str(raw.notes),
     rating: normalizeRating(raw.rating),
     progress: normalizeProgress(raw.progress, category),

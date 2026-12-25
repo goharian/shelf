@@ -193,6 +193,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
   return {
     update: render,
     destroy() {
+      onSearch.cancel();
       root.removeEventListener('click', onClick);
       root.removeEventListener('input', onInput);
       unsubscribe(); stopBanner(); stopEmpty();

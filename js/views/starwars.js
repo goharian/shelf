@@ -151,7 +151,12 @@ export function mountStarWars(root, { store, openEntity }) {
     const { action, id } = el.dataset;
     switch (action) {
       case 'tab': ui.tab = el.dataset.tab; render(store.getState()); break;
-      case 'watched': store.toggleSwWatched(id); break;
+      case 'watched': {
+        const before = store.getState().starWars.find((t) => t.id === id);
+        store.toggleSwWatched(id);
+        if (before?.status === 'watched') toast(`"${before.title}" סומן כלא נצפה`, { actionLabel: 'ביטול', onAction: () => store.revertStatus(before) });
+        break;
+      }
       case 'watching': store.toggleSwWatching(id); break;
       case 'season': store.toggleSwSeason(id, Number(el.dataset.index)); break;
       case 'add': {
@@ -198,6 +203,7 @@ export function mountStarWars(root, { store, openEntity }) {
     update: render,
     openEditor,
     destroy() {
+      onSearch.cancel();
       stopEmpty();
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);

@@ -12,6 +12,7 @@ import { progressBar, setBar, animateIn, poster, hydratePosters, ratingBadge } f
 import { progressLine } from '../ui/progressDialog.js';
 import { toast } from '../ui/toast.js';
 import { mountDioramas } from '../pixel/dioramas.js';
+import { resolvePoster } from '../data/posters.js';
 import { TINT, pixelIcon, segBar } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
@@ -133,12 +134,13 @@ export function mountFranchise(root, { store, params, progress }) {
       t.via ? `<span class="tag fr-via" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item).replace(/ – [^–]+$/, ''))}</bdi></span>` : '',
       item ? ratingBadge(item.rating) : '',
     ].join('');
-    const name = `<bdi>${esc(t.title.replace(/ – [^–]+$/, '').replace(/ \(\d{4}\)$/, '').replace(/^Marvel's /, ''))}</bdi>`;
-    const art = poster(item && !t.via ? item : { category: t.category, title: t.title, poster: t.poster });
+    const name = `<bdi>${esc(t.title.replace(/ – [^–]+$/, '').replace(/ \(\d{4}\)$/, '').replace(/^(Marvel|DC)'s /, ''))}</bdi>`;
+    const own = item && !t.via && resolvePoster(item) ? item : null; // an entry without a picture borrows the title's
+    const art = poster(own ?? { category: t.category, title: t.title, poster: item?.poster === 'none' && !t.via ? 'none' : t.poster });
     const btn = (action, on, ic, label) => `<button type="button" class="sw-btn sw-btn--${action === 'done' ? 'watched' : 'watching'}" data-action="${action}" data-id="${id}" data-focus-key="${action}-${id}" aria-pressed="${on}" aria-label="${label}: ${esc(t.title)}">${icon(ic, { size: 14 })}<span>${label}</span></button>`;
     const add = item ? '' : `<button type="button" class="sw-btn" data-action="list" data-id="${id}" data-focus-key="list-${id}" aria-label="${waiting ? 'מחכים לזה' : 'לרשימה'}: ${esc(t.title)}">${icon(waiting ? 'hourglass' : 'bookmark', { size: 14 })}<span>${waiting ? 'מחכים לזה' : 'לרשימה'}</span></button>`;
     return `
-      <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" style="--i:${Math.min(n, 14)};--tone:${toneOf(t)}">
+      <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" data-title="${id}" style="--i:${Math.min(n, 14)};--tone:${toneOf(t)}">
         <div class="sw-item__rail"><span class="sw-item__n">${n + 1}</span><span class="sw-item__year">${ui.order === 'story' ? storyYear.get(t.id) || '—' : t.date.slice(0, 4)}</span></div>
         ${item ? `<a class="sw-item__poster" href="#/i/${encodeURIComponent(item.id)}" tabindex="-1" aria-hidden="true">${art}</a>` : `<span class="sw-item__poster">${art}</span>`}
         <div class="sw-item__main">
@@ -194,7 +196,13 @@ export function mountFranchise(root, { store, params, progress }) {
     root.querySelectorAll('.fr-toolbar .tab').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('aria-selected')));
     const list = ref('list');
     list.classList.toggle('is-animating', first);
+    const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
     renderInto(list, listHTML(worldTitles(state, w)));
+    // "Add to list" is gone once pressed: stay on the same row.
+    if (pressed?.startsWith('list-') && !list.contains(document.activeElement)) {
+      const id = pressed.slice(5);
+      (list.querySelector(`[data-focus-key="done-${id}"]`) ?? list.querySelector(`[data-title="${id}"] .sw-item__title a`))?.focus({ preventScroll: true });
+    }
     hydratePosters(list);
     if (first) animateIn(root);
     first = false;
@@ -208,7 +216,9 @@ export function mountFranchise(root, { store, params, progress }) {
       const before = t.item.status;
       const next = before === status ? 'planned' : status;
       store.updateItem(t.item.id, { status: next });
-      if (t.via) toast(`"${displayTitle(t.item)}" עודכן, ואיתו כל הכותרים שבו`, { actionLabel: 'ביטול', onAction: () => store.updateItem(t.item.id, { status: before }) });
+      const undo = { actionLabel: 'ביטול', onAction: () => store.revertStatus(t.item) };
+      if (t.via) toast(`"${displayTitle(t.item)}" עודכן, ואיתו כל הכותרים שבו`, undo);
+      else if (before === 'completed') toast(`"${displayTitle(t.item)}" כבר לא מסומן כהושלם`, undo);
       return;
     }
     const added = store.addItem(toListItem(t, status));

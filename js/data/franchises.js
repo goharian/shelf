@@ -13,8 +13,9 @@ export const franchiseHref = (id) => (id ? `#/worlds/${id}` : '#/worlds');
 const YEAR = /\s*\((\d{4})(?: [^()]*)?\)\s*$/;
 /** "Name (2001)" → its comparable name and the year, when there is one. */
 function nameOf(category, title) {
-  let name = category === 'books' ? splitName(title)[0] : category === 'tv' ? parseSeriesTitle(title).name : title;
-  const year = name.match(YEAR)?.[1] ?? null;
+  const series = category === 'tv' ? parseSeriesTitle(title) : null; // it takes the year out of the name
+  let name = series ? series.name : category === 'books' ? splitName(title)[0] : title;
+  const year = series?.year ?? name.match(YEAR)?.[1] ?? null;
   name = name.replace(/\s*\([^()]*\)\s*$/, '');
   return { key: `${category}|${plain(name)}`, year };
 }

@@ -13,7 +13,7 @@ import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
 import { installPosterListeners } from './ui/components.js';
 import { createPalette, MOD_LABEL } from './ui/palette.js';
-import { shortcutsDialog } from './ui/dialogs.js';
+import { itemDialog, shortcutsDialog } from './ui/dialogs.js';
 import { mountDashboard } from './views/dashboard.js';
 import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
@@ -74,19 +74,20 @@ function parseRoute() {
   if (parts[0] === 'credits') return { key: 'credits', mount: mountCredits, title: 'קרדיטים' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
   if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }
-  if (parts[0] === 'c' && CATEGORY_MAP[parts[1]]) {
+  if (parts[0] === 'c' && Object.hasOwn(CATEGORY_MAP, parts[1] ?? '')) {
     return { key: parts[1], mount: mountCategory, params: { id: parts[1] }, title: CATEGORY_MAP[parts[1]].label };
   }
   if (parts.length) { location.replace('#/'); return null; }
   return { key: 'dashboard', mount: mountDashboard, title: 'נקודת השמירה' };
 }
 
-function navigate() {
+/** `replaced`: the whole data was swapped (reset, backup), so the old view must not save anything. */
+function navigate({ replaced = false } = {}) {
   const route = parseRoute();
   if (!route) return;
   const from = current?.key;
   if (from) scrolls.set(from, window.scrollY);
-  current?.view.destroy?.();
+  current?.view.destroy?.({ replaced });
   hideDialogue();
   el.view.classList.remove('view--enter');
   void el.view.offsetWidth; // restart the enter animation
@@ -108,7 +109,7 @@ const progressOf = (state) => ({
 let lastProgress = progressOf(store.getState());
 function celebrate(state, meta) {
   const next = progressOf(state);
-  if (!meta?.replaced && !meta?.external) {
+  if (!meta?.replaced && !meta?.external && !meta?.undo) {
     if (next.level > lastProgress.level) levelUp(next.level, next.done);
     for (const [id, a] of next.ach) if (a.unlocked && !lastProgress.ach.get(id)?.unlocked) achievementUnlocked(a);
   }
@@ -148,15 +149,23 @@ function pick(scope = 'all') {
 store.subscribe((state, meta) => {
   if (meta?.media) { current?.view.updateMedia?.(state); return; } // found online: only the time estimate changes
   celebrate(state, meta);
-  if (meta?.replaced) { navigate(); return; } // full data swap: remount cleanly
+  if (meta?.replaced) { navigate({ replaced: true }); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
+  const open = current?.key.startsWith('i:') && findEntity(state, current.key.slice(2));
+  if (open) document.title = `${displayTitle(open)} · מדף`; // it may have been renamed
   renderSidebar(el.sidebar, state, current?.nav, sync.getStatus());
 });
 
 // ---- Mobile navigation drawer ----
 function setNavOpen(open) {
+  if (open === el.app.classList.contains('nav-open')) return;
+  const button = document.querySelector('[data-action="open-nav"]');
+  const hadFocus = el.sidebar.contains(document.activeElement);
   el.app.classList.toggle('nav-open', open);
-  document.querySelector('[data-action="open-nav"]')?.setAttribute('aria-expanded', String(open));
+  document.querySelector('.main').inert = open; // Tab stays in the menu
+  button?.setAttribute('aria-expanded', String(open));
+  if (open) setTimeout(() => el.sidebar.querySelector('[data-action="close-nav"]')?.focus(), 60); // once it is visible
+  else if (hadFocus) button?.focus({ preventScroll: true });
 }
 
 // ---- Global actions (sidebar, top bar) ----
@@ -188,11 +197,10 @@ function toggleDone(kind, id) {
   if (kind === 'item') {
     const item = state.items.find((i) => i.id === id);
     if (!item) return;
-    const prev = item.status;
-    const next = prev === 'completed' ? 'planned' : 'completed';
+    const next = item.status === 'completed' ? 'planned' : 'completed';
     store.updateItem(id, { status: next });
     toast(next === 'completed' ? `"${displayTitle(item)}" סומן כהושלם` : `"${displayTitle(item)}" הוחזר לתכנון`,
-      { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: prev }) });
+      { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
   } else {
     const before = state.starWars.find((t) => t.id === id);
     if (!before) return;
@@ -200,15 +208,26 @@ function toggleDone(kind, id) {
     const watched = store.getState().starWars.find((t) => t.id === id)?.status === 'watched';
     toast(watched ? `"${before.title}" סומן כנצפה` : `"${before.title}" סומן כלא נצפה`, {
       tone: 'success', actionLabel: 'ביטול',
-      onAction: () => { const out = store.removeSwTitle(id); if (out) store.restoreSwTitle(before, out.index); },
+      onAction: () => store.revertStatus(before),
     });
   }
+}
+
+/** "New item" from anywhere: the page's own button, or the dialog itself where there is none. */
+async function addNew() {
+  const button = el.view.querySelector('[data-action="add"]');
+  if (button) { button.click(); return; }
+  const here = CATEGORY_MAP[current?.nav];
+  const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, releases: releases.list() });
+  if (res?.action !== 'save') return;
+  const item = store.addItem(res.data);
+  toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
 }
 
 const palette = createPalette({
   store,
   actions: {
-    add: () => el.view.querySelector('[data-action="add"]')?.click(),
+    add: addNew,
     openEntity,
     toggleDone,
     showShortcuts: () => shortcutsDialog(MOD_LABEL),
@@ -241,7 +260,7 @@ document.addEventListener('keydown', (e) => {
   const search = el.view.querySelector('[data-ref="q"]');
   if (e.key === '?' || (e.code === 'Slash' && e.shiftKey)) { e.preventDefault(); shortcutsDialog(MOD_LABEL); }
   else if (e.code === 'Slash' || e.key === '/') { e.preventDefault(); if (search) { search.focus(); search.select(); } else palette.open(); }
-  else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); el.view.querySelector('[data-action="add"]')?.click(); }
+  else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); addNew(); }
   else if (e.code === 'KeyR' && !e.shiftKey) { e.preventDefault(); pick(current?.key && CATEGORY_MAP[current.nav] ? current.nav : 'all'); }
   else if (e.code === 'Digit8' && !e.shiftKey) location.hash = '#/worlds';
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
@@ -269,7 +288,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('hashchange', navigate);
+window.addEventListener('hashchange', () => {
+  // Going back closes what is open over the page.
+  document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
+  navigate();
+});
 navigate();
 
 // ---- Installable app + offline ----

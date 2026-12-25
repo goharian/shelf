@@ -137,6 +137,30 @@ async function wikipediaExact(main, kind) {
   return [];
 }
 
+/** A name in Hebrew → the English article about it ("איש הפלדה" → "Man of Steel (film)"), through Hebrew Wikipedia. */
+async function englishTitle(name, kind) {
+  if (!/[\u05d0-\u05ea]/.test(name)) return null;
+  const j = await getJSON('https://he.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6'
+    + `&gsrsearch=${encodeURIComponent(`${name} ${kind}`)}&prop=langlinks&lllang=en&lllimit=20`);
+  const bare = (s) => s.replace(/\s*\([^()]*\)$/, '').trim().replace(/^ה/, ''); // מטריקס is המטריקס there
+  const same = Object.values(j.query?.pages ?? {}).sort((a, b) => a.index - b.index).filter((p) => p.langlinks?.[0] && !p.title.includes('(פירושונים)') && bare(p.title) === bare(name));
+  // Of the pages with this name, the one about a film (series, book) before the one about the character.
+  return (same.find((p) => p.title.includes(`(${kind}`)) ?? same[0])?.langlinks[0]['*'] ?? null;
+}
+
+/** The picture found under the English name of something written in Hebrew. */
+async function viaHebrew(name, kind, search) {
+  const en = await englishTitle(name, kind);
+  return en ? search(en) : [];
+}
+
+async function pageImage(title) {
+  const j = await getJSON(`https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=500&pilicense=any&titles=${encodeURIComponent(title)}`);
+  return Object.values(j.query?.pages ?? {}).filter((p) => p.thumbnail?.source && !/\.svg/i.test(p.thumbnail.source))
+    .map((p) => ({ url: p.thumbnail.source.split('?')[0], label: p.title, source: 'Wikipedia' }));
+}
+const bareName = (s) => s.replace(/\s*\([^()]*\)$/, '');
+
 async function tvmaze(query) {
   const j = await getJSON(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`);
   return j.filter((x) => x.show?.image)
@@ -190,16 +214,16 @@ export async function searchPosters({ category, title, format }, limit = 8) {
   const L = limit;
   switch (category) {
     case 'games':
-      list = await collect(L, () => wikipediaExact(main, 'video game'), () => wikipedia(`${plain} video game`, L));
+      list = await collect(L, () => viaHebrew(main, 'משחק', pageImage), () => wikipediaExact(main, 'video game'), () => wikipedia(`${plain} video game`, L));
       break;
     case 'movies':
-      list = await collect(L, () => wikipediaExact(main, 'film'), () => wikipedia(`${plain} film`, L));
+      list = await collect(L, () => viaHebrew(main, 'סרט', pageImage), () => wikipediaExact(main, 'film'), () => wikipedia(`${plain} film`, L));
       break;
     case 'tv':
-      list = await collect(L, () => tvmaze(plain), () => wikipediaExact(main, 'TV series'), () => wikipedia(`${plain} TV series`, L));
+      list = await collect(L, () => viaHebrew(main, 'סדרת טלוויזיה', (en) => tvmaze(bareName(en))), () => tvmaze(plain), () => wikipediaExact(main, 'TV series'), () => wikipedia(`${plain} TV series`, L));
       break;
     case 'books':
-      list = await collect(L, () => openLibrary(plain, extra), () => wikipediaExact(main, 'novel'), () => openLibrary(plain), () => wikipedia(`${plain} novel`, L));
+      list = await collect(L, () => openLibrary(plain, extra), () => viaHebrew(main, 'ספר', (en) => openLibrary(bareName(en))), () => wikipediaExact(main, 'novel'), () => openLibrary(plain), () => wikipedia(`${plain} novel`, L));
       break;
     case 'albums':
       list = await collect(L, ...albumSources(plain, extra, L));

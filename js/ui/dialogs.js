@@ -14,11 +14,24 @@ import { suggestAuthors, suggestBooksOf } from '../data/authors.js';
 import { wireSuggestions } from './suggestField.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
 
+let serial = 0;
+
+/** Where the focus goes after closing when the button that opened the dialog was redrawn meanwhile. */
+function refocus(opener) {
+  if (!opener || opener.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+  const { focusKey, action, id } = opener.dataset ?? {};
+  const same = focusKey ? `[data-focus-key="${CSS.escape(focusKey)}"]` : action ? `[data-action="${CSS.escape(action)}"]${id ? `[data-id="${CSS.escape(id)}"]` : ''}` : null;
+  ((same && document.querySelector(same)) ?? document.getElementById('view'))?.focus({ preventScroll: true });
+}
+
 export function openDialog(html, { onReady, onSubmit } = {}) {
   return new Promise((resolve) => {
+    const opener = document.activeElement;
     const dialog = document.createElement('dialog');
     dialog.className = 'modal';
     dialog.innerHTML = html;
+    const title = dialog.querySelector('.modal__title');
+    if (title) { title.id ||= `modal-title-${serial += 1}`; dialog.setAttribute('aria-labelledby', title.id); }
     document.body.appendChild(dialog);
     let done = false;
 
@@ -31,7 +44,7 @@ export function openDialog(html, { onReady, onSubmit } = {}) {
       setTimeout(() => dialog.close(), 140);
     };
 
-    dialog.addEventListener('close', () => { dialog.remove(); if (!done) { done = true; resolve(null); } });
+    dialog.addEventListener('close', () => { dialog.remove(); if (!done) { done = true; resolve(null); } refocus(opener); });
     dialog.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
     dialog.addEventListener('mousedown', (e) => { if (e.target === dialog) finish(null); });
     dialog.addEventListener('click', (e) => {
@@ -294,6 +307,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
         d.querySelector('[data-artist-label]').textContent = now?.by ?? '';
         d.querySelector('[data-title-label]').textContent = nameLabel(category.value);
         name.placeholder = nameHint(category.value);
+        if (!isEdit) d.querySelector('.modal__title').textContent = `הוספת ${CATEGORY_MAP[category.value].singular}`;
       });
       // Entering progress on something not started yet means it has started.
       progress = wireProgressFields(slot, { getCategory: () => category.value, getTitle: () => fullTitle(d), seasons: v.progress?.seasons, onChange: (p) => {

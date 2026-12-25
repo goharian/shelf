@@ -93,7 +93,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
         <h1 class="ipage__title"><bdi>${esc(displayTitle(e))}</bdi></h1>
-        ${world ? `<a class="ipage__world" href="${franchiseHref(world.id)}" style="--tint:${TINT[world.id]}"><img src="${pixelIcon(world.id)}" alt="" width="18" height="18">חלק מ${world.label}</a>` : ''}
+        ${world ? `<a class="ipage__world" href="${franchiseHref(world.id)}" style="--tint:${TINT[world.id]}"><img src="${pixelIcon(world.id)}" alt="" width="18" height="18">חלק מ${/^[a-z]/i.test(world.label) ? '-' : ''}${world.label}</a>` : ''}
         <div class="ipage__status">${controls}</div>
         ${facts.length ? `<dl class="ipage__facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${seasons}
@@ -280,7 +280,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (action === 'add-album') addAlbum(el.dataset.name);
     else if (action === 'more-all') { more.all = true; renderMore(); }
     else if (action === 'tracks') { tracksState = ''; render(); }
-    else if (action === 'rewatch') { store.updateItem(id, { status: 'to_watch' }); toast(`"${entity().title}" חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'completed' }) }); }
+    else if (action === 'rewatch') { const before = entity(); store.updateItem(id, { status: 'to_watch' }); toast(`"${entity().title}" חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(before) }); }
   }
   const onChange = (ev) => {
     if (ev.target.dataset.action === 'quick-status') store.updateItem(id, { status: ev.target.value });
@@ -296,8 +296,9 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     update: render,
     updateMedia: render,
     openEditor: edit,
-    destroy() {
-      if (!gone) saveNotes();
+    /** `replaced`: the data was reset or restored, so what is typed here belongs to the old list. */
+    destroy({ replaced = false } = {}) {
+      if (!gone && !replaced) saveNotes();
       gone = true;
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
