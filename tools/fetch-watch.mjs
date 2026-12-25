@@ -41,7 +41,7 @@ export async function collectWatch() {
     const known = await mapLimit(results, 4, async (p) => {
       const kind = services[p.provider_id]?.[1] ?? await kindOf(type, p.provider_id);
       if (!kind) return null;
-      services[p.provider_id] ??= [p.provider_name, kind];
+      services[p.provider_id] ??= [p.provider_name, kind, p.logo_path ?? null];
       const pages = Math.min((await discover(type, p.provider_id, kind, 1, 'he-IL')).total_pages, MAX_PAGES[kind]);
       return Array.from({ length: pages }, (_, i) => ['he-IL', 'en-US'].map((language) => ({ service: p.provider_id, kind, page: i + 1, language }))).flat();
     });

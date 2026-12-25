@@ -17,8 +17,8 @@ let files = {};
 globalThis.fetch = async (u) => {
   const { host, pathname: p, searchParams: q } = new URL(u);
   if (host === 'raw.githubusercontent.com') return json(files[p.match(/(\d\d)\.json$/)[1]]);
-  if (p === '/3/watch/providers/movie') return json({ results: [[8, 'Streamy'], [2, 'Shop'], [99, 'Tiny']].map(([provider_id, provider_name]) => ({ provider_id, provider_name })) });
-  if (p === '/3/watch/providers/tv') return json({ results: [{ provider_id: 8, provider_name: 'Streamy' }] });
+  if (p === '/3/watch/providers/movie') return json({ results: [[8, 'Streamy', '/a1.jpg'], [2, 'Shop', '/x"y.jpg'], [99, 'Tiny']].map(([provider_id, provider_name, logo_path]) => ({ provider_id, provider_name, logo_path })) });
+  if (p === '/3/watch/providers/tv') return json({ results: [{ provider_id: 8, provider_name: 'Streamy', logo_path: '/a1.jpg' }] });
   if (p === '/3/discover/movie') return json({ total_pages: 1, results: on[q.get('with_watch_providers')].map((f) => (q.get('language') === 'he-IL' && HE[f.id] ? { ...f, title: HE[f.id] } : f)) });
   if (p === '/3/discover/tv') return json({ total_pages: 1, results: [{ id: 7, name: 'Dune', original_name: 'Dune', first_air_date: '2000-12-03', vote_count: 5 }, ...filler.map((f) => ({ id: f.id, name: f.title, original_name: f.title, first_air_date: '2000-01-01', vote_count: 1 }))] });
   if (/^\/3\/(movie|tv)\/\d+\/watch\/providers$/.test(p)) return json({ results: { IL: { flatrate: [{ provider_id: 8 }], rent: [{ provider_id: 2 }] } } });
@@ -27,11 +27,13 @@ globalThis.fetch = async (u) => {
 
 const data = await collectWatch();
 files = toFiles(data);
-ok('subscription and store told apart, tiny service left out', JSON.stringify(data.services) === '{"2":["Shop","store"],"8":["Streamy","stream"]}', JSON.stringify(data.services));
+ok('subscription and store told apart, tiny service left out', Object.values(data.services).map((x) => x.slice(0, 2).join()).join('|') === 'Shop,store|Streamy,stream', JSON.stringify(data.services));
 ok('no key in the files', !JSON.stringify(files).includes('SECRET'));
 const at = (title, o = {}) => whereToWatch({ category: 'movies', title, ...o });
+const names = (list) => list.map((x) => x.name).join();
 const dune = await at('Dune');
-ok('without a year: the best known, with both kinds', dune.year === 2021 && dune.stream.join() === 'Streamy' && dune.store.join() === 'Shop' && dune.url.includes('/movie/1/'), JSON.stringify(dune));
+ok('without a year: the best known, with both kinds', dune.year === 2021 && names(dune.stream) === 'Streamy' && names(dune.store) === 'Shop' && dune.url.includes('/movie/1/'), JSON.stringify(dune));
+ok('icon address, and none when the path looks odd', dune.stream[0].logo === 'https://image.tmdb.org/t/p/w92/a1.jpg' && dune.store[0].logo === null, JSON.stringify(dune));
 const old = await at('Dune (1984)');
 ok('with a year: that film only', old.year === 1984 && !old.stream.length && old.store.length === 1, JSON.stringify(old));
 ok('a year nobody has: nothing', await at('Dune (1950)') === null);

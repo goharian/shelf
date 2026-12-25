@@ -166,7 +166,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function renderWatch() {
     const e = entity();
     if (!e || !hasWatch(e)) return;
-    const chips = (label, names) => (names.length ? `<div class="watch__row"><span class="watch__kind">${label}</span><ul class="watch__list">${names.map((n) => `<li><bdi>${esc(n)}</bdi></li>`).join('')}</ul></div>` : '');
+    const chips = (label, names) => (names.length ? `<div class="watch__row"><span class="watch__kind">${label}</span><ul class="watch__list">${names.map((n) => `<li>${n.logo ? `<img src="${esc(n.logo)}" alt="" width="26" height="26" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<bdi>${esc(n.name)}</bdi></li>`).join('')}</ul></div>` : '');
     const f = watch?.found;
     // Nothing to say about a film that isn't out yet, or when the data can't be reached.
     ref('watch').hidden = !watch || watch.state === 'failed' || (watch.state === 'done' && !f && e.status === 'future');

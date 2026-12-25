@@ -1,6 +1,6 @@
 // Where a film or a series can be watched in Israel. A daily job (tools/fetch-watch.mjs) saves what every service has,
 // split into small files by title, so only the file with the wanted title is read. The data is JustWatch's, through TMDB.
-//   file: { services: { [id]: [name, 'stream' | 'store'] }, titles: { [plain title]: [[tmdb id, 'm' | 't', year, [service ids]], …best known first] } }
+//   file: { services: { [id]: [name, 'stream' | 'store', logo path] }, titles: { [plain title]: [[tmdb id, 'm' | 't', year, [service ids]], …best known first] } }
 
 import { getJSON, plain } from './wiki.js';
 import { parseSeriesTitle } from './episodes.js';
@@ -36,13 +36,16 @@ export function pickTitle(entries, { type, year }) {
   return (year ? same.filter((x) => Math.abs(x[2] - year) <= 1).sort((a, b) => Math.abs(a[2] - year) - Math.abs(b[2] - year))[0] : same[0]) ?? null;
 }
 
+const LOGOS = 'https://image.tmdb.org/t/p/w92';
+const logoUrl = (path) => (/^\/[\w-]+\.(jpg|png|webp)$/.test(path ?? '') ? LOGOS + path : null);
+
 const files = new Map();
 function load(shard) {
   if (!files.has(shard)) files.set(shard, getJSON(`${BASE}${shard}.json`).catch((err) => { files.delete(shard); throw err; }));
   return files.get(shard);
 }
 
-/** { year, url, stream: [names], store: [names] }, or null when no service in Israel has it. Rejects when there is no answer. */
+/** { year, url, stream, store: [{ name, logo }] }, or null when no service in Israel has it. Rejects when there is no answer. */
 export async function whereToWatch(e) {
   const q = watchQuery(e);
   const found = await Promise.all(q.names.map(async (name) => {
@@ -50,7 +53,7 @@ export async function whereToWatch(e) {
     const hit = pickTitle(Object.hasOwn(titles, name) ? titles[name] : null, q);
     if (!hit) return null;
     const [id, type, year, ids] = hit;
-    const of = (kind) => ids.filter((x) => services[x]?.[1] === kind).map((x) => services[x][0]);
+    const of = (kind) => ids.filter((x) => services[x]?.[1] === kind).map((x) => ({ name: services[x][0], logo: logoUrl(services[x][2]) }));
     return { year, url: `https://www.themoviedb.org/${type === 't' ? 'tv' : 'movie'}/${Number(id)}/watch?locale=${REGION}`, stream: of('stream'), store: of('store') };
   }));
   return found.find(Boolean) ?? null;

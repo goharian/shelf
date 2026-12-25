@@ -873,7 +873,8 @@ a.tile__cover, span.tile__cover { display: block; }
 .watch__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .watch__kind { min-width: 104px; font-size: 13.5px; color: var(--text-2); }
 .watch__list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.watch__list li { padding: 7px 12px; font-weight: 700; border: 2px solid var(--tint); }
+.watch__list img { width: 26px; height: 26px; }
+.watch__list li { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 12px; font-weight: 700; border: 2px solid var(--tint); }
 .ipage__box .watch__src { margin: 0; font-size: 13.5px; color: var(--text-2); }
 
 /* ---------- More by the same artist ---------- */
