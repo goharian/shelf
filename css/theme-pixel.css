@@ -862,13 +862,7 @@ a.tile__cover, span.tile__cover { display: block; }
   .ipage__stars { width: 100%; }
 }
 
-/* ---------- Pairing another device ---------- */
-.pair { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
-.pair__code { flex: none; width: 220px; margin: 0 auto; }
-.qr { display: block; width: 100%; height: auto; }
-.pair__text { flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; font-size: 14px; color: var(--text-2); }
-.pair__text p { margin: 0; line-height: 1.55; }
-.pair__text b { color: var(--text); }
+/* ---------- Not connected note ---------- */
 .syncnote { display: flex; align-items: center; gap: 14px; margin-top: 24px; padding: 12px 16px; }
 .syncnote > .icon { flex: none; color: var(--ember); }
 .syncnote p { flex: 1; margin: 0; font-size: 14px; color: var(--text-2); }

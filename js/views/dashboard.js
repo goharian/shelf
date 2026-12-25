@@ -295,9 +295,9 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   const renderSyncNote = () => {
     let hidden = false;
     try { hidden = localStorage.getItem(NOTE_KEY) === '1'; } catch { /* show it */ }
-    ref('syncnote').innerHTML = sync.getStatus().connected || hidden ? '' : `<aside class="syncnote px-frame">${icon('phone', { size: 20 })}
-      <p><b>הרשימה הזו נשמרת רק במכשיר הזה.</b> אפשר לחבר את הטלפון והמחשב לרשימה אחת.</p>
-      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="sync">חיבור</button>
+    ref('syncnote').innerHTML = !sync.getStatus().available || sync.getStatus().connected || hidden ? '' : `<aside class="syncnote px-frame">${icon('phone', { size: 20 })}
+      <p><b>הרשימה הזו נשמרת רק במכשיר הזה.</b> מתחברים עם Google, והטלפון והמחשב יראו את אותה רשימה.</p>
+      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="sync">התחברות</button>
       <button type="button" class="icon-btn" data-action="hide-syncnote" aria-label="להסתיר את ההודעה">${icon('x', { size: 15 })}</button></aside>`;
   };
   renderSyncNote();

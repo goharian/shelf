@@ -3,8 +3,10 @@
 import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
-import { createGistSync } from './data/sync.js';
-import { syncDialog, joinDialog } from './ui/syncDialog.js';
+import { createSync } from './data/sync.js';
+import { createCloud } from './data/cloud.js';
+import { FIREBASE_CONFIG } from './data/firebase-config.js';
+import { syncDialog } from './ui/syncDialog.js';
 import { renderSidebar } from './ui/sidebar.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
@@ -19,7 +21,6 @@ import { mountTrophies } from './views/trophies.js';
 import { mountSoon } from './views/soon.js';
 import { mountItem, findEntity, categoryHref } from './views/item.js';
 import { calendarDialog } from './ui/calendar.js';
-import { readToken } from './data/sync.js';
 import { createReleases } from './data/releases.js';
 import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
@@ -36,7 +37,7 @@ const store = createStore(createLocalStorageAdapter());
 const releases = createReleases(store);
 connectPosters(store);
 connectEpisodes(store);
-const sync = createGistSync({ store });
+const sync = createSync({ store, cloud: createCloud(FIREBASE_CONFIG) });
 installPosterListeners();
 
 const el = {
@@ -52,12 +53,6 @@ const href = categoryHref;
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (parts[0] === 'connect' && parts[1]) {
-    const token = readToken(location.hash);
-    history.replaceState(null, '', '#/'); // the access key must not stay in the address bar
-    setTimeout(() => joinDialog(sync, token), 300);
-    return parseRoute();
-  }
   if (parts[0] === 'i') {
     let id = parts[1] ?? '';
     try { id = decodeURIComponent(id); } catch { /* not one of ours */ }

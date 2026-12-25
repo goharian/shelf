@@ -52,12 +52,11 @@ does **not** work, because browsers block ES modules on `file://`.
   with a Hebrew keyboard layout.
 - **Activity map:** the dashboard shows the last six months, one square per day you finished something.
   Completion dates are recorded from now on (items completed before this feature have no date).
-- **Sync between devices:** in the sidebar, "חיבור בין מכשירים" asks for a GitHub token with only the
-  `gist` scope. The data is kept in one secret gist (`shelf-data.json`) in that account; every device connected
-  with a token from the same account reads and writes it. A connected device can show a QR code that connects a phone
-  (the code contains the token). On the first connection both lists are joined and nothing is replaced. Changes are merged per item (the newer edit wins),
-  deletions are remembered so they don't come back, and a reset or backup import replaces the data on every
-  device. Sync runs after each change, when the page comes back into view, and every 90 seconds.
+- **Sync between devices:** each device signs in once with Google. The list is kept in the owner's Firebase project
+  (Firestore) and changes appear on the other devices within seconds. Changes are merged per item (the newer edit
+  wins), deletions are remembered, and the first time a device signs in its list is joined with the shared one.
+  To use your own project: put its web config in `js/data/firebase-config.js`, enable Google sign-in, add the site's
+  address to the authorized domains, and publish `firestore.rules` with your address in it.
 - **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import
   and a reset to the starting data (it asks for confirmation first).
 
@@ -89,7 +88,7 @@ js/data/              Data layer (no DOM)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)
-  sync.js               Sync with a secret GitHub Gist
+  sync.js               Sync engine; cloud.js is its Firebase storage and Google sign-in
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
                         picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks,
@@ -101,12 +100,6 @@ js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animati
                         (world cards), scenes.js + banner.js (per-page banners and easter eggs),
                         empties.js (empty-page scenes), theme.js (world tints and icons), hall.js (trophy-room hall)
 ```
-
-### Adding cloud sync later
-
-The store only talks to an adapter with `load()`, `save(state)` and `subscribe(cb)` (see `js/data/storage.js`).
-To sync, write an adapter with the same interface (for example API-backed, with localStorage as an
-offline cache) and pass it to `createStore()` in `js/main.js`. The UI doesn't need to change.
 
 ### Adding a category
 

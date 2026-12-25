@@ -15,8 +15,9 @@ const CHEST = spriteURL(HUD.chest.rows, HUD.chest.pal, 3);
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 
 function syncButton(s) {
+  if (!s?.available) return '';
   if (!s?.connected) {
-    return `<button type="button" class="nav__link nav__btn" data-action="sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">חיבור בין מכשירים</span><span class="sync-btn__meta">לא מחובר</span></button>`;
+    return `<button type="button" class="nav__link nav__btn" data-action="sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">התחברות עם Google</span><span class="sync-btn__meta">לא מחובר</span></button>`;
   }
   const problem = ['auth', 'error', 'offline'].includes(s.state);
   const label = s.state === 'syncing' || s.state === 'pending' ? 'מסנכרן…'
@@ -59,7 +60,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       ${link('marvel', MARVEL_URL, 'מארוול', '', null, true)}
     </nav>
     <div class="sidebar__foot">
-      <p class="nav__section">סנכרון</p>
+      ${sync?.available ? '<p class="nav__section">סנכרון</p>' : ''}
       ${syncButton(sync)}
       ${canInstall() ? `<button type="button" class="nav__link nav__btn" data-action="install"><span class="nav__icon">${icon('download', { size: 17 })}</span><span class="nav__label">התקנה כאפליקציה</span></button>` : ''}
       <p class="nav__section">גיבוי ונתונים</p>
