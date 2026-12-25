@@ -4,6 +4,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, STATUS_MAP, MARVEL_URL } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
+import { FRANCHISES, franchiseHref } from '../data/franchises.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
@@ -42,6 +43,8 @@ export function createPalette({ store, actions }) {
         iconHtml: `<span style="color:${c.color}">${icon(c.icon, { size: 16 })}</span>`,
         run: () => { location.hash = href(c.id); },
       })),
+      { group: 'ניווט', label: 'פרנצ׳ייזים', keywords: 'franchises worlds עולמות פרנצייז', iconHtml: icon('layers', { size: 16 }), kbd: '8', run: () => { location.hash = franchiseHref(); } },
+      ...FRANCHISES.map((w) => ({ group: 'ניווט', label: w.label, keywords: w.keywords, iconHtml: icon('layers', { size: 16 }), run: () => { location.hash = franchiseHref(w.id); } })),
       { group: 'ניווט', label: 'חדר הגביעים', keywords: 'trophies achievements הישגים גביעים', iconHtml: icon('star', { size: 16 }), kbd: '9', run: () => { location.hash = '#/trophies'; } },
       { group: 'ניווט', label: 'בקרוב: סרטים, סדרות ומשחקים שעומדים לצאת', keywords: 'soon upcoming releases בקרוב לוח', iconHtml: icon('hourglass', { size: 16 }), kbd: 'S', run: () => { location.hash = '#/soon'; } },
       { group: 'ניווט', label: 'קרדיטים וזכויות', keywords: 'credits sources copyright מקורות', iconHtml: icon('help', { size: 16 }), run: () => { location.hash = '#/credits'; } },

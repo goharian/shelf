@@ -113,6 +113,8 @@ export const NOTE = ['..cc', '..c.', '..c.', 'ccc.', 'cc..'];
 
 // ---- 9×9 category icons (c = category color, l = light, d = dark, m = metal) ----
 export const ICONS = {
+  franchises: ['..ccccc..', '.cllcccc.', 'cllllcclc', 'cclllccll', 'ccclcccll', 'cclccclll', 'ccllccclc', '.clcccll.', '..ccccc..'],
+  'middle-earth': ['..mmmmm..', '.mccdccm.', 'mcccdcccm', 'mcccdcccm', 'mcccdlccm', 'mcccdcccm', 'mcccdcccm', 'mcccdcccm', 'mmmmmmmmm'],
   games: ['.......ll', '......lcl', '.....lcl.', '....lcl..', 'd..lcl...', '.dlcl....', '..dd.....', '.d.dd....', 'd...d....'],
   books: ['.........', '.ddddddd.', 'dcccccccd', 'dcllllccd', 'dcccccccd', 'dcllllccd', 'dcccccccd', 'ddddddddd', '.........'],
   movies: ['dldldldl.', 'ldldldld.', 'ccccccccc', 'c.......c', 'c.lllll.c', 'c.......c', 'c.lll...c', 'ccccccccc', '.........'],

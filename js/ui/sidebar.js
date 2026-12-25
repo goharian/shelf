@@ -8,6 +8,7 @@ import { pixelIcon, TINT } from '../pixel/theme.js';
 import { spriteURL, setup, animate } from '../pixel/pixel.js';
 import { HUD } from '../pixel/sprites.js';
 import { waitingCount } from '../data/releases.js';
+import { worldsOn } from '../data/franchises.js';
 import { evaluate, summary } from '../data/achievements.js';
 
 const CHEST = spriteURL(HUD.chest.rows, HUD.chest.pal, 3);
@@ -57,6 +58,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       ${link('trophies', '#/trophies', 'חדר הגביעים', `${trophySum.unlocked}/${trophySum.total}`, 9)}
       ${link('soon', '#/soon', 'בקרוב', `x${waitingCount(state)}`, 'S')}
       ${CATEGORIES.map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
+      ${link('franchises', '#/worlds', 'פרנצ׳ייזים', `x${worldsOn(state).length + 1}`, 8)}
       ${link('marvel', MARVEL_URL, 'מארוול', '', null, true)}
     </nav>
     <div class="sidebar__foot">

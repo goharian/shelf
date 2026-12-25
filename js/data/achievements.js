@@ -3,6 +3,7 @@
 
 import { CATEGORIES, ITEM_CATEGORIES } from './constants.js';
 import { swSection, overallStats } from './selectors.js';
+import { FRANCHISE_MAP, isWorldOn, worldTitles } from './franchises.js';
 
 export const TIERS = {
   bronze:    { label: 'ארד',  points: 10,  color: '#d08a4e' },
@@ -112,6 +113,9 @@ export const ACHIEVEMENTS = [
   // ---- Special ----
   setAch('witcher', 'special', 'gold', 'צייד מפלצות', 'סיימת את כל משחקי The Witcher ברשימה', (s) => s.items.filter((i) => i.category === 'games' && /witcher/i.test(i.title)), itemDone, { world: 'games' }),
   setAch('tolkien', 'special', 'gold', 'אחוות הטבעת', 'קראת את כל ספרי טולקין ברשימה', (s) => s.items.filter((i) => i.category === 'books' && /tolkien|hobbit|ring/i.test(i.title)), itemDone, { world: 'books' }),
+  // Only for those who turned the world on.
+  setAch('middle-earth', 'special', 'legendary', 'לשם ובחזרה', 'השלמת את כל הארץ התיכונה: ספרים, סרטים וסדרה',
+    (s) => (isWorldOn(s, 'middle-earth') ? worldTitles(s, FRANCHISE_MAP['middle-earth']).filter((t) => !t.bonus && !t.upcoming) : []).map((t) => ({ done: t.done, completedAt: t.item?.completedAt })), (t) => t.done),
   countAch('priority', 'special', 'silver', 'קודם כל העיקר', 'השלמת 5 פריטים בעדיפות גבוהה', 5, (s) => doneItems(s).filter((i) => i.priority === 'high')),
   {
     id: 'marathon', section: 'special', tier: 'silver', name: 'מרתון', desc: '3 השלמות באותו יום', goal: 3,

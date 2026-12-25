@@ -28,6 +28,9 @@ does **not** work, because browsers block ES modules on `file://`.
   (upcoming list, Wikipedia, TVmaze, Open Library, MusicBrainz, gpodder.net; no keys). Picking one fills in the poster and the release date.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
+- **Franchises:** a page per world (Middle-earth so far) with its books, films and series in a recommended order or by
+  release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in; the ones turned on
+  also get a card on the dashboard. The lists are in `js/data/franchise-lists.js`.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
   MusicBrainz, gpodder.net; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
@@ -47,7 +50,7 @@ does **not** work, because browsers block ES modules on `file://`.
   and opened offline. It opens from the saved copy; a new deploy is fetched in the background and the page offers to refresh.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
-- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`8` categories,
+- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories, `8` franchises,
   `G` toggle poster grid / list, `?` list of shortcuts. They match the physical key, so they also work
   with a Hebrew keyboard layout.
 - **Activity map:** the dashboard shows the last six months, one square per day you finished something.

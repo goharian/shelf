@@ -1,9 +1,10 @@
 // One small living diorama per category card. Each is a pure draw(ctx, W, H, frame) function.
 // Static parts use a fixed seed so they don't shimmer; only the "alive" details change per frame.
 
-import { makeRng, rect, px, sprite, ditherSky, circle, ring, text, textWidth, bayer } from './pixel.js';
+import { animate, setup, makeRng, rect, px, sprite, ditherSky, circle, ring, text, textWidth, bayer } from './pixel.js';
 import * as S from './sprites.js';
 import { haloArc, cruiser, lightning } from './art.js';
+import { middleEarthDiorama } from './middle-earth.js';
 
 function flame(ctx, x, y, f, seed = 0) {
   const k = (f + seed) % 3;
@@ -15,6 +16,8 @@ function flame(ctx, x, y, f, seed = 0) {
 }
 
 export const DIORAMAS = {
+  'middle-earth': middleEarthDiorama,
+
   // Ringworld: the ring arcs up into the sky, an armoured soldier keeps watch from a rock,
   // an alien cruiser drifts past and a nav marker bobs over the objective.
   games(ctx, W, H, f) {
@@ -281,3 +284,26 @@ export const DIORAMAS = {
     }
   },
 };
+
+/** Animated card scenes; returns a disposer. */
+export function mountDioramas(root) {
+  const scenes = [...root.querySelectorAll('canvas[data-diorama]')].map((cv) => ({ cv, draw: DIORAMAS[cv.dataset.diorama], ctx: null, W: 0 }));
+  const H = 44;
+  function size() {
+    const scale = innerWidth < 700 ? 2 : 3;
+    // All measuring first, then all the changes: mixing them makes the browser lay out the page again for every card.
+    const widths = scenes.map((s) => Math.ceil(s.cv.parentElement.clientWidth / scale));
+    scenes.forEach((s, i) => {
+      const w = widths[i];
+      if (!w || (w === s.W && s.scale === scale)) return;
+      s.W = w; s.scale = scale; s.ctx = setup(s.cv, w, H, scale);
+      s.cv.parentElement.style.height = `${H * scale + 3}px`;
+    });
+  }
+  size();
+  const ro = new ResizeObserver(size);
+  ro.observe(root);
+  // One task per card, so cards scrolled out of view stop drawing.
+  const stops = scenes.map((s) => animate((f) => s.ctx && s.draw(s.ctx, s.W, H, f), s.cv.parentElement));
+  return () => { stops.forEach((stop) => stop()); ro.disconnect(); };
+}

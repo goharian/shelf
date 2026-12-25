@@ -6,6 +6,7 @@
 import { makeRng, rect, px, sprite, circle, ring, text, textWidth, bayer } from './pixel.js';
 import { fr, skyZones, groundZones, stars, ridge, dome, pine, flame, haloArc, blackHole, burst, lightning, cruiser } from './art.js';
 import * as S from './sprites.js';
+import { MIDDLE_EARTH_SCENE } from './middle-earth.js';
 
 const centerText = (ctx, W, str, y, c, bg = '#0b0a10') => {
   const w = textWidth(str); const x = Math.round((W - w) / 2);
@@ -22,6 +23,8 @@ function snow(ctx, x0, x1, G, f, n, heavy = false) {
 }
 
 export const SCENES = {
+  'middle-earth': MIDDLE_EARTH_SCENE,
+
   // =====================================================================================
   games: {
     place: 'עולם הטבעת · אזור משחק פתוח',

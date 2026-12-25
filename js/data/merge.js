@@ -9,6 +9,7 @@
 //  - `media` (posters and episode counts found online) is combined from both sides, always.
 
 import { mergeMedia, normalizeMedia } from './media.js';
+import { mergeWorlds } from './franchises.js';
 
 const newer = (a, b) => ((a ?? '') > (b ?? '') ? a : b);
 
@@ -38,6 +39,7 @@ export function mergeStates(local, remote) {
     ...local,
     items: mergeList(local.items, remote.items, deleted),
     starWars: mergeList(local.starWars, remote.starWars, deleted),
+    worlds: mergeWorlds(local.worlds, remote.worlds),
     deleted,
     updatedAt: newer(local.updatedAt, remote.updatedAt),
   }, local, remote);
@@ -95,6 +97,7 @@ export function fingerprint(state) {
   return JSON.stringify({
     items: [...state.items].sort(byId).map(sortKeys),
     starWars: [...state.starWars].sort(byId).map(sortKeys),
+    worlds: Object.entries(state.worlds ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, w]) => [id, w.on, w.updatedAt]),
     deleted: sortKeys(state.deleted ?? {}),
     epoch: state.epoch ?? '',
     media: normalizeMedia(state.media, state),

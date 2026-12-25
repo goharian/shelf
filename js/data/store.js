@@ -100,6 +100,11 @@ export function createStore(adapter) {
       commit({ ...state, items, deleted: withoutKey(state.deleted, item.id) });
     },
 
+    // ---------- Franchises ----------
+    setWorld(id, on) {
+      commit({ ...state, worlds: { ...state.worlds, [id]: { on, updatedAt: now() } } });
+    },
+
     // ---------- Star Wars ----------
     addSwTitle(data) {
       const order = Math.max(-1, ...state.starWars.map((t) => t.order)) + 1;

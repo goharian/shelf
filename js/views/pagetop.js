@@ -7,8 +7,8 @@ import { SCENES } from '../pixel/scenes.js';
 import { mountBanner } from '../pixel/banner.js';
 import { TINT, pixelIcon, segBar, setSeg } from '../pixel/theme.js';
 
-export function pagetopHTML(id, { addLabel }) {
-  const cat = CATEGORY_MAP[id];
+/** `button` replaces the add button. */
+export function pagetopHTML(id, { addLabel, label = CATEGORY_MAP[id]?.label, button }) {
   const scene = SCENES[id];
   return `
     <div class="pagetop reveal" style="--tint:${TINT[id]}">
@@ -20,13 +20,13 @@ export function pagetopHTML(id, { addLabel }) {
       <section class="pagehead">
         <div class="pagehead__id">
           <span class="pagehead__icon" aria-hidden="true"><img src="${pixelIcon(id, 4)}" alt=""></span>
-          <div><p class="eyebrow">${scene.place}</p><h1 class="page-title">${cat.label}</h1></div>
+          <div><p class="eyebrow">${scene.place}</p><h1 class="page-title">${label}</h1></div>
         </div>
         <div class="pagehead__prog">
           <div class="pagehead__nums" data-ref="head-nums"></div>
           ${segBar(0, 30)}
         </div>
-        <button type="button" class="px-btn px-btn--primary" data-action="add">+ ${addLabel}</button>
+        ${button ?? `<button type="button" class="px-btn px-btn--primary" data-action="add">+ ${addLabel}</button>`}
       </section>
     </div>`;
 }

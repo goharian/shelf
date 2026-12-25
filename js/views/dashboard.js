@@ -11,14 +11,16 @@ import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { say } from '../ui/dialogue.js';
-import { setup, spriteURL, animate } from '../pixel/pixel.js';
+import { spriteURL } from '../pixel/pixel.js';
 import * as S from '../pixel/sprites.js';
-import { DIORAMAS } from '../pixel/dioramas.js';
+import { mountDioramas } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
 import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
 import { backlogTime, formatTime } from '../data/time.js';
 import { soonBlock, moveOut } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
+import { worldsOn } from '../data/franchises.js';
+import { franchiseCard } from './franchises.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 const SW_LABEL = Object.fromEntries(SW_STATUSES.map((s) => [s.id, s.label]));
@@ -123,36 +125,13 @@ function worldCards(state) {
       ${c.id === 'books' ? `<span class="critter critter--owl" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 3)}" alt=""></span>` : ''}
     </a>`;
   }).join('');
-  return `${cards}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
+  return `${cards}${worldsOn(state).map((w) => franchiseCard(state, w)).join('')}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
     <span class="wcard__scene"><canvas data-diorama="marvel" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME.marvel}</span></span>
     <span class="wcard__body">
       <span class="wcard__head"><img src="${pixelIcon('marvel')}" alt="" width="18" height="18"><span class="wcard__title">מארוול</span><span class="wcard__pct">↗</span></span>
       <span class="wcard__ext">רשימת הצפייה המלאה נפתחת באתר חיצוני</span>
     </span>
   </a>`;
-}
-
-/** Animated card scenes; returns a disposer. */
-function mountDioramas(root) {
-  const scenes = [...root.querySelectorAll('canvas[data-diorama]')].map((cv) => ({ cv, draw: DIORAMAS[cv.dataset.diorama], ctx: null, W: 0 }));
-  const H = 44;
-  function size() {
-    const scale = innerWidth < 700 ? 2 : 3;
-    // All measuring first, then all the changes: mixing them makes the browser lay out the page again for every card.
-    const widths = scenes.map((s) => Math.ceil(s.cv.parentElement.clientWidth / scale));
-    scenes.forEach((s, i) => {
-      const w = widths[i];
-      if (!w || (w === s.W && s.scale === scale)) return;
-      s.W = w; s.scale = scale; s.ctx = setup(s.cv, w, H, scale);
-      s.cv.parentElement.style.height = `${H * scale + 3}px`;
-    });
-  }
-  size();
-  const ro = new ResizeObserver(size);
-  ro.observe(root);
-  // One task per card, so cards scrolled out of view stop drawing.
-  const stops = scenes.map((s) => animate((f) => s.ctx && s.draw(s.ctx, s.W, H, f), s.cv.parentElement));
-  return () => { stops.forEach((stop) => stop()); ro.disconnect(); };
 }
 
 const WEEKS = 26;
@@ -243,7 +222,7 @@ function template(state, releases) {
     <section class="block" data-ref="soon">${soonBlock(state, releases)}</section>
     <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
     <section class="block">
-      <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + 1}</span></div>
+      <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + worldsOn(state).length + 1}</span><a class="block__more" href="#/worlds">עוד פרנצ׳ייזים</a></div>
       <div class="worlds" data-ref="worlds">${worldCards(state)}</div>
     </section>
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
@@ -254,7 +233,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
 
-  const stopDioramas = mountDioramas(ref('worlds'));
+  let stopDioramas = mountDioramas(ref('worlds'));
   const days = Math.max(1, Math.round((Date.now() - new Date('2026-01-01').getTime()) / 864e5));
   const world = mountWorld(ref('world'), {
     onEgg(kind) {
@@ -307,6 +286,19 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   renderSyncNote();
   const stopSync = sync.onStatus(renderSyncNote);
 
+  /** The franchise cards; one that was added or removed needs the whole grid again. */
+  const shownWorlds = () => [...root.querySelectorAll('.wcard[data-world]')].map((c) => c.dataset.world).join();
+  function updateFranchises(state) {
+    const on = worldsOn(state);
+    if (on.map((w) => w.id).join() !== shownWorlds()) { ref('worlds').innerHTML = worldCards(state); stopDioramas(); stopDioramas = mountDioramas(ref('worlds')); ref('worlds').previousElementSibling.querySelector('.block__count').textContent = CATEGORIES.length + on.length + 1; return; }
+    for (const w of on) {
+      const card = root.querySelector(`.wcard[data-world="${w.id}"]`);
+      const next = document.createElement('template');
+      next.innerHTML = franchiseCard(state, w);
+      card.querySelector('.wcard__body').replaceWith(next.content.querySelector('.wcard__body'));
+    }
+  }
+
   return {
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
@@ -320,6 +312,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
         ref('meta', card).innerHTML = cardMeta(s, c.id);
         setSeg(card.querySelector('.seg'), s.percent);
       });
+      updateFranchises(state);
       ref('activity-wrap').innerHTML = activitySection(state).replace('section reveal', 'section');
       hydratePosters(root);
     },

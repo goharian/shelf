@@ -21,6 +21,8 @@ import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
 import { mountCredits } from './views/credits.js';
 import { mountSoon } from './views/soon.js';
+import { mountFranchises, mountFranchise } from './views/franchises.js';
+import { FRANCHISE_MAP } from './data/franchises.js';
 import { mountItem, findEntity, categoryHref } from './views/item.js';
 import { calendarDialog } from './ui/calendar.js';
 import { createReleases } from './data/releases.js';
@@ -63,6 +65,12 @@ function parseRoute() {
   }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
+  if (parts[0] === 'worlds') {
+    const w = Object.hasOwn(FRANCHISE_MAP, parts[1] ?? '') ? FRANCHISE_MAP[parts[1]] : null;
+    if (w) return { key: `worlds:${w.id}`, nav: 'franchises', mount: mountFranchise, params: { id: w.id }, title: w.label };
+    if (parts[1]) { location.replace('#/worlds'); return null; }
+    return { key: 'franchises', mount: mountFranchises, title: 'פרנצ׳ייזים' };
+  }
   if (parts[0] === 'credits') return { key: 'credits', mount: mountCredits, title: 'קרדיטים' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
   if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }
@@ -235,6 +243,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'Slash' || e.key === '/') { e.preventDefault(); if (search) { search.focus(); search.select(); } else palette.open(); }
   else if (e.code === 'KeyN' && !e.shiftKey) { e.preventDefault(); el.view.querySelector('[data-action="add"]')?.click(); }
   else if (e.code === 'KeyR' && !e.shiftKey) { e.preventDefault(); pick(current?.key && CATEGORY_MAP[current.nav] ? current.nav : 'all'); }
+  else if (e.code === 'Digit8' && !e.shiftKey) location.hash = '#/worlds';
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
   else if (e.code === 'KeyS' && !e.shiftKey) location.hash = '#/soon';
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();

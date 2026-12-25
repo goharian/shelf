@@ -936,3 +936,31 @@ a.tile__cover, span.tile__cover { display: block; }
 .credits__tmdb img { display: block; height: 16px; width: auto; image-rendering: auto; }
 .credits__tmdb p { font-size: 13px; text-align: left; }
 @media (max-width: 600px) { .credits__list li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+/* ---------- Franchises ---------- */
+.pagehead--solo { grid-template-columns: auto minmax(0, 1fr); box-shadow: var(--frame3), 6px 6px 0 var(--hard); }
+.pagehead__about { margin: 0; color: var(--text-2); font-size: 14.5px; line-height: 1.6; max-width: 62ch; }
+.block__more { margin-inline-start: auto; color: var(--text-2); font-size: 13.5px; text-decoration: underline; text-underline-offset: 4px; }
+.block__more:hover { color: var(--text); }
+.wcard--off .wcard__pct { font-size: 12.5px; color: var(--text-3); }
+.sw-progress:has(.fr-bonus) { flex-direction: column; align-items: stretch; gap: 14px; }
+.sw-progress__meters--fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.sw-meter .sw-meter__label .icon { color: var(--mc); }
+.fr-bonus { margin: 0; font-size: 13px; color: var(--text-3); }
+.fr-bonus b { font-weight: 400; color: var(--text-2); }
+.fr-toolbar { justify-content: space-between; }
+.fr-list { display: flex; flex-direction: column; gap: 34px; }
+.fr-list .sw-item__title a { color: inherit; }
+.fr-stage__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; }
+.fr-stage__head h2 { margin: 0; font: 800 21px/1.3 var(--f-display); }
+.fr-stage__head .num { font-size: 13px; color: var(--done); }
+.fr-stage__head p { flex-basis: 100%; margin: 0; color: var(--text-2); font-size: 14px; }
+.fr-he { margin: -6px 0 0; color: var(--text-2); font-size: 14.5px; }
+.fr-type { color: var(--tone); }
+.ipage__world { display: inline-flex; align-items: center; gap: 8px; align-self: start; font-size: 13.5px; color: var(--tint); }
+.ipage__world:hover { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1080px) { .sw-progress__meters--fit { grid-template-columns: 1fr 1fr; gap: 16px 20px; } }
+@media (max-width: 700px) {
+  .pagehead--solo { grid-template-columns: 1fr; }
+  .fr-stage__head h2 { font-size: 19px; }
+}

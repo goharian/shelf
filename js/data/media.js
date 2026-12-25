@@ -8,6 +8,8 @@
 //   about:   { [posterKey]: { text: summary | '', url, src, t } }
 // Pure functions, no I/O.
 
+import { FRANCHISES } from './franchise-lists.js';
+
 const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // look again for things that weren't found after 3 days
 
 const lower = (s) => String(s ?? '').trim().toLowerCase();
@@ -46,12 +48,14 @@ export function normalizeEntry(kind, raw) {
   return raw && typeof raw === 'object' && Number.isFinite(raw.t) ? NORMALIZE[kind](raw) : null;
 }
 
+const worldKeys = FRANCHISES.flatMap((w) => w.titles.map(posterKey)); // shown on their page before they are in the list
+
 /** Clean copy that keeps only entries belonging to an existing item (keys sorted, so it compares stably). */
 export function normalizeMedia(raw, { items, starWars }) {
   const all = [...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))];
   const isSeries = (i) => i.category === 'tv' || i.format === 'series';
   const wanted = {
-    posters: new Set(all.map(posterKey)),
+    posters: new Set([...all.map(posterKey), ...worldKeys]),
     lengths: new Set(all.filter((i) => ['books', 'movies', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
     tracks: new Set(all.filter((i) => i.category === 'albums').map(posterKey)),
     about: new Set(all.map(posterKey)),
