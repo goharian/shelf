@@ -867,3 +867,27 @@ a.tile__cover, span.tile__cover { display: block; }
 .syncnote > .icon { flex: none; color: var(--ember); }
 .syncnote p { flex: 1; margin: 0; font-size: 14px; color: var(--text-2); }
 .syncnote b { color: var(--text); }
+
+/* ---------- Star Wars rows: posters large enough to enjoy ---------- */
+.sw-list { gap: 14px; }
+.sw-item { gap: 24px; padding: 16px 22px; }
+.sw-item__poster .poster { width: 136px; }
+.sw-item__poster .poster__ph .icon { width: 34px; height: 34px; }
+.sw-item__poster:hover .poster { box-shadow: 0 0 0 2px var(--tone); }
+.sw-item__main { gap: 12px; }
+.sw-item__title { font-size: 20px; }
+.sw-item__rail { width: 52px; }
+.sw-item__year { font-size: 18px; }
+@media (max-width: 1000px) {
+  .sw-item { gap: 16px; }
+  .sw-item__poster .poster { width: 112px; }
+  .sw-item__title { font-size: 18px; }
+}
+@media (max-width: 720px) {
+  .sw-item { gap: 14px; padding: 14px 12px 14px 14px; }
+  .sw-item__poster .poster { width: 104px; }
+  .sw-item__title { font-size: 16.5px; }
+  .sw-item__rail { width: 38px; }
+  .sw-item__year { font-size: 15px; }
+  .sw-item__actions { padding-inline-start: 0; }
+}
