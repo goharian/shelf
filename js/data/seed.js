@@ -1,59 +1,4 @@
-// Initial dataset. Nothing is marked as watched/completed unless explicitly specified.
-
-const P = 'planned', IP = 'in_progress', TW = 'to_watch', C = 'considering';
-const H = 'high', M = 'medium', L = 'low';
-
-const SEED_ITEMS = {
-  games: [
-    ['The Witcher 1: Enhanced Edition', IP, H],
-    ['The Witcher 2: Assassins of Kings', P, H],
-    ['The Witcher 3: Wild Hunt', P, H],
-    ["Baldur's Gate 3", P, H],
-    ['God of War (2018)', P, H],
-    ['Hades', P, M],
-    ['Outer Wilds', P, M],
-    ["Assassin's Creed Origins", C, M],
-  ],
-  books: [
-    ['The Hobbit – J.R.R. Tolkien', P, H],
-    ['The Fellowship of the Ring – J.R.R. Tolkien', P, H],
-    ['Mistborn: The Final Empire – Brandon Sanderson', P, H],
-    ['The Way of Kings – Brandon Sanderson', P, M],
-    ['The Name of the Wind – Patrick Rothfuss', P, M],
-    ['Dune – Frank Herbert', P, M],
-  ],
-  movies: [],
-  tv: [
-    ['Ted Lasso – Season 4', TW, H],
-    ['Shrinking – New Season', TW, H],
-    ['Brooklyn Nine-Nine', P, H],
-    ['The Good Place', P, M],
-    ['Severance', P, H],
-    ['Dark', P, M],
-    ['Chernobyl', P, M],
-    ['Arcane', P, M],
-  ],
-  podcasts: [
-    ['התשובה', P, H],
-    ['עושים היסטוריה', P, H],
-    ['Darknet Diaries', P, M],
-    ['99% Invisible', P, L],
-  ],
-  albums: [
-    ['Random Access Memories – Daft Punk', P, H],
-    ['The Dark Side of the Moon – Pink Floyd', P, H],
-    ['Interstellar OST – Hans Zimmer', P, H],
-    ['OK Computer – Radiohead', P, M],
-    ['After Hours – The Weeknd', P, M],
-  ],
-  experiences: [
-    ['לראות סרט ב-IMAX', P, H],
-    ['ללכת להופעה חיה', P, H],
-    ['ללכת להצגת תיאטרון', P, M],
-    ['לנסות משחק לוח אסטרטגי חדש', P, M],
-    ['לבקר במוזיאון או בתערוכה', P, M],
-  ],
-};
+// What a new visitor starts with: an empty backlog and the Star Wars checklist, with nothing watched.
 
 // Star Wars, release order. `released` is YYYY-MM and drives ordering.
 // format: 'film' | 'series'. Live-action films form the "films" section; everything else is
@@ -96,18 +41,6 @@ const SEED_TIME = '2026-01-01T00:00:00.000Z';
 
 export function createSeedState() {
   const now = SEED_TIME;
-  const items = [];
-  for (const [category, rows] of Object.entries(SEED_ITEMS)) {
-    rows.forEach(([title, status, priority], i) => {
-      items.push({
-        id: `seed-${category}-${i + 1}`,
-        title, category, status, priority,
-        notes: '', rating: null,
-        createdAt: now, updatedAt: now,
-      });
-    });
-  }
-
   const starWars = SEED_STAR_WARS.map(([id, title, format, animated, released, seasons = 1], i) => ({
     id: `sw-${id}`,
     title, format, animated, released,
@@ -118,5 +51,5 @@ export function createSeedState() {
     createdAt: now, updatedAt: now,
   }));
 
-  return { version: 1, items, starWars, updatedAt: now };
+  return { version: 1, items: [], starWars, updatedAt: now };
 }

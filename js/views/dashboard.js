@@ -79,7 +79,7 @@ function questHTML(state) {
   return `<div class="quest__frame">
       <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
-      ${list.length ? `<ul class="quest__list">${rows}</ul>` : '<p class="quest__empty">אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.</p>'}
+      ${list.length ? `<ul class="quest__list">${rows}</ul>` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
     </div>`;
 }
 

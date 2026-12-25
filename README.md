@@ -74,7 +74,7 @@ tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVma
                         Repository secrets: TMDB_KEY, RAWG_KEY and optionally IGDB_ID + IGDB_SECRET
 js/data/              Data layer (no DOM)
   constants.js          Categories, statuses, priorities (labels/colors/icons)
-  seed.js               Initial data
+  seed.js               Starting state: an empty list and the Star Wars checklist
   schema.js             Validation & normalization (used for storage and imports)
   storage.js            Persistence adapter (localStorage)
   store.js              State + actions + subscriptions
@@ -103,5 +103,5 @@ js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animati
 
 ### Adding a category
 
-Add an entry to `CATEGORIES` in `js/data/constants.js`, plus seed items in `seed.js` if you want them.
+Add an entry to `CATEGORIES` in `js/data/constants.js`.
 To give it posters, add a case in `searchPosters()` in `js/data/posters.js`.

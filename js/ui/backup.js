@@ -1,4 +1,4 @@
-// Backup flows: JSON export / import and reset-to-seed.
+// Backup flows: JSON export / import and reset.
 
 import { confirmDialog } from './dialogs.js';
 import { toast } from './toast.js';
@@ -43,11 +43,11 @@ export function importBackup(store, input) {
 export async function resetData(store) {
   const ok = await confirmDialog({
     title: 'לאפס את כל הנתונים?',
-    message: 'כל השינויים, הפריטים שהוספת וההתקדמות יימחקו, והרשימה תחזור לנתוני ההתחלה. מומלץ לייצא גיבוי לפני כן.',
+    message: 'כל הפריטים וההתקדמות יימחקו, והרשימה תהיה ריקה. במכשירים מסונכרנים זה יקרה בכולם. מומלץ לייצא גיבוי לפני כן.',
     confirmLabel: 'איפוס',
     danger: true,
   });
   if (!ok) return;
   store.reset();
-  toast('הנתונים אופסו לנתוני ההתחלה');
+  toast('הרשימה אופסה');
 }
