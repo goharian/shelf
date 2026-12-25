@@ -12,7 +12,6 @@ const SOURCES = [
   ['IGDB', 'https://www.igdb.com', 'משחקים שעומדים לצאת, תאריכים ועטיפות.'],
   ['RAWG', 'https://rawg.io', 'מידע ותמונות של משחקים שעומדים לצאת.'],
   ['Wikipedia', 'https://www.wikipedia.org', `תקצירים ותמונות. הטקסטים ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
-  ['Wikimedia Commons', 'https://commons.wikimedia.org', 'תמונות לחוויות. לכל תמונה רישיון ויוצר משלה, שמופיעים בעמוד שלה באתר.'],
   ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה ומזהים.'],
   ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
   ['Apple iTunes', 'https://www.apple.com/itunes/', 'עטיפות של אלבומים ופודקאסטים.'],

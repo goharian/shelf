@@ -105,19 +105,6 @@ const DRAW = {
     rect(ctx, 4, 24, 9, 14, '#3a2648'); rect(ctx, 6, 24, 1, 14, '#d98ae6'); rect(ctx, 9, 24, 1, 14, '#74a7e6');
   },
 
-  // A crossroads whose sign has nothing written on it yet.
-  experiences(ctx, f) {
-    for (let y = 0; y < 32; y += 1) for (let x = 0; x < W; x += 1) px(ctx, x, y, y / 32 > bayer(x, y) * 0.9 + 0.1 ? '#f0a868' : '#5a4a86');
-    circle(ctx, 70, 25, 6, '#ffe2a0');
-    for (let x = 0; x < W; x += 1) { const a = Math.round(27 - Math.sin(x * 0.07) * 4); rect(ctx, x, a, 1, H - a, '#4a6a3a'); const b = Math.round(33 - Math.sin(x * 0.05 + 2) * 2); rect(ctx, x, b, 1, H - b, '#35522c'); }
-    for (let y = 32; y < H; y += 1) { const w = 2 + (y - 32) * 0.9; rect(ctx, 50 - (y - 32) * 0.5 - w / 2, y, w, 1, '#c9a870'); }
-    rect(ctx, 31, 12, 2, 26, '#6b4430');
-    rect(ctx, 33, 14, 15, 5, '#a8764a'); rect(ctx, 48, 15, 2, 3, '#a8764a'); rect(ctx, 16, 21, 15, 5, '#946440'); rect(ctx, 14, 22, 2, 3, '#946440');
-    text(ctx, Math.floor(f / 12) % 2 ? '?' : '...', 37, 14, '#3a2418');
-    const x = (f * 0.5) % (W + 20) - 10; const up = Math.floor(f / 3) % 2;
-    for (const [dx, dy] of [[0, 6], [7, 9]]) { px(ctx, x + dx, dy, '#2a2040'); px(ctx, x + dx - 1, dy - up, '#2a2040'); px(ctx, x + dx + 1, dy - up, '#2a2040'); }
-  },
-
   // An empty stretch of space with two moons.
   starwars(ctx, f) {
     rect(ctx, 0, 0, W, H, '#07060f');
@@ -147,7 +134,6 @@ export const EMPTY_TEXT = {
   tv: ['אין שידור', 'רק שלג על המסך. מה רואים קודם?'],
   podcasts: ['שקט באולפן', 'נורת ON AIR כבויה. את מי שומעים?'],
   albums: ['חסר תקליט', 'הפטיפון מסתובב על ריק. מה שמים?'],
-  experiences: ['לאן יוצאים?', 'השלט בצומת עוד ריק. אפשר לכתוב עליו את היעד הראשון.'],
   starwars: ['אין כאן כלום', 'הרבה חול, אפס כותרים.'],
   search: ['לא נמצא כלום', 'הפנס חיפש בכל המערה. אפשר לנסות מילה אחרת או לנקות את הסינון.'],
 };

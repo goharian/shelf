@@ -24,8 +24,6 @@ export function normalizeHours(v) {
   return Number.isFinite(n) && n > 0 && n <= 9999 ? n : null;
 }
 
-export const hasDuration = (category) => category !== 'experiences';
-
 const get = (map, key) => (map && Object.hasOwn(map, key) ? map[key] : undefined);
 const show = (media, title) => { const s = get(media?.shows, showKey(title)); return s && !s.miss ? s : null; };
 
@@ -51,7 +49,7 @@ function itemTotal(item, media) {
   return TYPICAL[category] ? [TYPICAL[category], true] : null;
 }
 
-/** { total, left, rough } in minutes, or null when a length makes no sense (experiences, open-ended podcasts). */
+/** { total, left, rough } in minutes, or null when a length makes no sense (open-ended podcasts). */
 export function itemTime(item, media) {
   const t = itemTotal(item, media);
   if (!t) return null;

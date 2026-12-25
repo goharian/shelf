@@ -8,7 +8,6 @@ export const CATEGORIES = [
   { id: 'tv',          label: 'סדרות',         singular: 'סדרה',    icon: 'tv',         color: '#60a5fa' },
   { id: 'podcasts',    label: 'פודקאסטים',     singular: 'פודקאסט', icon: 'mic',        color: '#2dd4bf' },
   { id: 'albums',      label: 'אלבומים',       singular: 'אלבום',   icon: 'disc',       color: '#e879f9' },
-  { id: 'experiences', label: 'חוויות',        singular: 'חוויה',   icon: 'ticket',     color: '#a3e635' },
   { id: 'starwars',    label: 'מלחמת הכוכבים', singular: 'כותר',    icon: 'sparkle',    color: '#fcd34d', special: true },
 ];
 

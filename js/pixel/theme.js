@@ -7,13 +7,13 @@ import { TIERS } from '../data/achievements.js';
 // Restrained per-world colours (desaturated versions of the category colours).
 export const TINT = {
   games: '#b39af0', books: '#e8a36a', movies: '#e0727a', tv: '#74a7e6', podcasts: '#4fc8b5',
-  albums: '#d98ae6', experiences: '#a9d460', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
+  albums: '#d98ae6', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
   trophies: '#f2c14e', soon: '#5fc7d8',
 };
 
 export const WORLD_NAME = {
   games: 'עולם הטבעת', books: 'הספרייה הקסומה', movies: 'הקולנוע הישן', tv: 'הסלון', podcasts: 'מגדל השידור',
-  albums: 'עמדת התקליטים', experiences: 'הגבעות', starwars: 'גלקסיה רחוקה', marvel: 'עיר הגיבורים',
+  albums: 'עמדת התקליטים', starwars: 'גלקסיה רחוקה', marvel: 'עיר הגיבורים',
 };
 
 export const ST_COLOR = {

@@ -47,7 +47,7 @@ export function normalizeMedia(raw, { items, starWars }) {
   const wanted = {
     posters: new Set(all.map(posterKey)),
     lengths: new Set(all.filter((i) => ['books', 'movies', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
-    about: new Set(all.filter((i) => i.category !== 'experiences').map(posterKey)),
+    about: new Set(all.map(posterKey)),
     shows: new Set(all.filter(isSeries).map((i) => showKey(i.title))),
   };
   const out = {};

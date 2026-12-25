@@ -3,8 +3,6 @@
 //   TV series, Star Wars series    → TVmaze (Wikipedia fallback)
 //   books                          → Open Library covers (Wikipedia fallback)
 //   albums, podcasts               → iTunes Search
-//   experiences                    → Wikimedia Commons photos (Hebrew keyword → English query),
-//                                    Hebrew Wikipedia fallback for named places/events
 //
 // Lookups run automatically the first time an item is shown, and again whenever its title changes.
 // Automatic results are saved with the app's data (`state.media`), so they are synced and backed up and
@@ -17,59 +15,8 @@ const LEGACY_CACHE_KEY = 'shelf.posters.v1';
 const CONCURRENCY = 3;
 
 export const SQUARE_CATEGORIES = new Set(['albums', 'podcasts']);
-export const LANDSCAPE_CATEGORIES = new Set(['experiences']);
 export const NO_LOOKUP_CATEGORIES = new Set();
-export const posterShape = (category) =>
-  (SQUARE_CATEGORIES.has(category) ? 'square' : LANDSCAPE_CATEGORIES.has(category) ? 'landscape' : 'portrait');
-
-// Experiences are free-form Hebrew phrases ("ללכת להופעה חיה"), so map common words to an
-// English photo search. Extend freely: [pattern, Commons query].
-const EXPERIENCE_KEYWORDS = [
-  [/IMAX|איימקס/i, 'IMAX theatre screen'],
-  [/קולנוע|סרט/, 'cinema auditorium'],
-  [/סטנד.?אפ|קומדי/, 'stand-up comedy show'],
-  [/מחזמר/, 'musical theatre stage'],
-  [/אופרה/, 'opera house performance'],
-  [/בלט/, 'ballet performance stage'],
-  [/תיאטרון|הצגה|הצגת/, 'theatre stage audience'],
-  [/פסטיבל/, 'music festival crowd'],
-  [/הופעה|קונצרט|הופעת/, 'concert crowd stage lights'],
-  [/משחק לוח|משחקי לוח|משחק קופסה/, 'board game table'],
-  [/חדר בריחה/, 'escape room'],
-  [/מוזיאון|תערוכה|גלריה/, 'art museum gallery visitors'],
-  [/גן חיות|ספארי/, 'zoo animals'],
-  [/פארק שעשועים|לונה פארק|רכבת הרים/, 'amusement park roller coaster'],
-  [/כדורגל/, 'football stadium crowd'],
-  [/כדורסל/, 'basketball arena game'],
-  [/צלילה|שנורקל/, 'scuba diving coral reef'],
-  [/סקי|שלג/, 'skiing mountain snow'],
-  [/קמפינג|אוהל/, 'camping tent night'],
-  [/כוכבים|מצפה/, 'night sky stars milky way'],
-  [/כדור פורח|בלון/, 'hot air balloons sky'],
-  [/מפל/, 'waterfall'],
-  [/מערה/, 'cave interior'],
-  [/מדבר/, 'desert dunes'],
-  [/חוף|(^|\s)ים(\s|$)/, 'beach sunset'],
-  [/טיול|מסלול|(^|\s)הר(\s|$)/, 'hiking trail mountains'],
-  [/יקב|יין/, 'vineyard winery'],
-  [/מסעדה|ארוחה|שף/, 'restaurant fine dining'],
-  [/בישול|סדנ/, 'cooking class kitchen'],
-  [/ריקוד|לרקוד/, 'dance floor'],
-  [/קיאק|שיט|סירה/, 'kayaking river'],
-  [/אופניים/, 'cycling road'],
-  [/טיסה|לטוס|חו"ל/, 'airplane window clouds'],
-  [/רכבת/, 'scenic train journey'],
-  [/ספא|עיסוי/, 'spa relaxation'],
-  [/שקיעה|זריחה/, 'sunset landscape'],
-];
-
-/** "ללכת להופעה חיה" → "הופעה חיה": drop the leading infinitive and a prefix preposition. */
-function hebrewCore(title) {
-  let words = String(title).trim().split(/\s+/);
-  if (words.length > 1 && /^ל[א-ת]{2,}$/.test(words[0])) words = words.slice(1);
-  if (words[0] && /^[לב][א-ת]{3,}$/.test(words[0])) words[0] = words[0].slice(1);
-  return words.join(' ').split(/\s+או\s+/)[0].replace(/\s+(חדש|חדשה|חדשים)$/, '').trim();
-}
+export const posterShape = (category) => (SQUARE_CATEGORIES.has(category) ? 'square' : 'portrait');
 
 // Results live in the app's data (state.media, see media.js), so a poster is looked up once for all devices.
 let store = null;
@@ -188,43 +135,6 @@ async function wikipediaExact(main, kind) {
   return [];
 }
 
-/** Photos from Wikimedia Commons (free-licensed), resized to 800px wide. */
-async function commons(query, limit) {
-  const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*'
-    + `&generator=search&gsrnamespace=6&gsrlimit=${Math.max(limit + 4, 6)}`
-    + `&gsrsearch=${encodeURIComponent(`${query} filetype:bitmap`)}`
-    + '&prop=imageinfo&iiprop=url|mime|size&iiurlwidth=800';
-  const j = await getJSON(url);
-  return Object.values(j.query?.pages ?? {})
-    .sort((a, b) => a.index - b.index)
-    .map((p) => ({ p, info: p.imageinfo?.[0] }))
-    .filter(({ info }) => info?.thumburl && /jpe?g|png|webp/.test(info.mime) && info.width >= 600 && info.width >= info.height * 0.9)
-    .map(({ p, info }) => ({ url: info.thumburl, label: p.title.replace(/^File:/, '').replace(/\.\w+$/, ''), source: 'Wikimedia Commons' }));
-}
-
-/** Exact Hebrew Wikipedia page (e.g. "מוזיאון ישראל"), following redirects, skipping disambiguations. */
-async function wikipediaHeExact(title) {
-  const url = 'https://he.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1'
-    + '&prop=pageimages|pageprops&ppprop=disambiguation&piprop=thumbnail&pithumbsize=800&pilicense=any'
-    + `&titles=${encodeURIComponent(title)}`;
-  const j = await getJSON(url);
-  return Object.values(j.query?.pages ?? {})
-    .filter((p) => p.missing === undefined && !p.pageprops && p.thumbnail?.source && !/\.svg/i.test(p.thumbnail.source))
-    .map((p) => ({ url: p.thumbnail.source.split('?')[0], label: p.title, source: 'ויקיפדיה' }));
-}
-
-/** Hebrew Wikipedia full-text search (good for named places, events and venues). */
-async function wikipediaHe(query, limit) {
-  const url = 'https://he.wikipedia.org/w/api.php?action=query&format=json&origin=*'
-    + `&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=${Math.max(limit + 2, 5)}`
-    + '&prop=pageimages&piprop=thumbnail&pithumbsize=800&pilicense=any';
-  const j = await getJSON(url);
-  return Object.values(j.query?.pages ?? {})
-    .sort((a, b) => a.index - b.index)
-    .filter((p) => p.thumbnail?.source && !/\.svg/i.test(p.thumbnail.source))
-    .map((p) => ({ url: p.thumbnail.source.split('?')[0], label: p.title, source: 'ויקיפדיה' }));
-}
-
 async function tvmaze(query) {
   const j = await getJSON(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(query)}`);
   return j.filter((x) => x.show?.image)
@@ -308,20 +218,6 @@ export async function searchPosters({ category, title, format }, limit = 8) {
     case 'podcasts':
       list = await collect(L, () => itunes(plain, 'podcast'));
       break;
-    case 'experiences': {
-      // Search with the original title so " – " inside a phrase isn't lost.
-      const core = hebrewCore(title);
-      const queries = EXPERIENCE_KEYWORDS.filter(([re]) => re.test(` ${title} `)).map(([, q]) => q);
-      const latin = /[a-z]{3,}/i.test(title) ? [title.replace(/[^\w\s'-]/g, ' ').trim()] : [];
-      // A specific named place/event wins; otherwise a mood photo for the keyword; then free search.
-      const specific = core.split(/\s+/).length > 1;
-      list = await collect(L,
-        ...(specific ? [() => wikipediaHeExact(core)] : []),
-        ...queries.slice(0, 2).map((q) => () => commons(q, L)),
-        () => wikipediaHe(core, L),
-        ...latin.map((q) => () => commons(q, L)));
-      break;
-    }
     case 'starwars':
       list = format === 'series'
         ? await collect(L, () => tvmaze(plain), () => wikipediaExact(main, 'TV series'), () => wikipedia(`${plain} TV series`, L))

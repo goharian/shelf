@@ -98,7 +98,7 @@ function timeHTML(state) {
       </div>
       <ul class="timebox__worlds">${t.worlds.map((w) => `<li><a href="${href(w.id)}" style="--tint:${TINT[w.id]}">
         <img src="${pixelIcon(w.id)}" alt="" width="18" height="18"><span>${CATEGORY_MAP[w.id].label}</span>${segBar(Math.max(4, (w.left / max) * 100), 24)}<span class="timebox__h">${formatTime(w.left)}</span></a></li>`).join('')}</ul>
-      <p class="timebox__note">הערכה בלבד. חוויות לא נספרות, ופודקאסט נספר רק כשידוע כמה פרקים יש בו. אפשר לדייק כל פריט בעריכה שלו.</p>
+      <p class="timebox__note">הערכה בלבד. פודקאסט נספר רק כשידוע כמה פרקים יש בו. אפשר לדייק כל פריט בעריכה שלו.</p>
     </div>`;
 }
 

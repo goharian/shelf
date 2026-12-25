@@ -237,7 +237,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
   else if (e.code === 'KeyS' && !e.shiftKey) location.hash = '#/soon';
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
-  else if (/^Digit[0-8]$/.test(e.code) && !e.shiftKey) {
+  else if (/^Digit[0-7]$/.test(e.code) && !e.shiftKey) {
     const n = Number(e.code.slice(5));
     location.hash = n === 0 ? '#/' : href(CATEGORIES[n - 1].id);
   }

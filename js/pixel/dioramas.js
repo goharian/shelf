@@ -208,31 +208,6 @@ export const DIORAMAS = {
     }
   },
 
-  // Sunset over hills: a hot-air balloon, a tent with a lantern, birds.
-  experiences(ctx, W, H, f) {
-    ditherSky(ctx, 0, 0, W, H - 8, [[0, '#2b1f4f'], [0.45, '#6b3a6b'], [0.78, '#c4566b'], [1, '#f2a541']]);
-    circle(ctx, Math.round(W * 0.7), H - 12, 6, '#ffd27a');
-    for (let x = 0; x < W; x += 1) { const y = Math.round(H - 14 - Math.sin(x * 0.06 + 2) * 4); rect(ctx, x, y, 1, H - y, '#3a2448'); }
-    for (let x = 0; x < W; x += 1) { const y = Math.round(H - 9 - Math.sin(x * 0.09) * 3); rect(ctx, x, y, 1, H - y, '#24172f'); }
-    for (let y = H - 9; y < H; y += 1) { const cxr = Math.round(W * 0.55 + Math.sin(y * 0.6) * 4 + (y - H) * 1.5); rect(ctx, cxr, y, 3, 1, '#4a3a42'); }
-    const bx = Math.round(W * 0.42); const by = 11 + (Math.floor(f / 6) % 4 === 1 ? 1 : Math.floor(f / 6) % 4 === 3 ? -1 : 0);
-    circle(ctx, bx, by, 6, '#e0525b');
-    for (let k = -6; k <= 6; k += 4) for (let y = -6; y <= 6; y += 1) if (Math.abs(k) * Math.abs(k) + y * y <= 40) { px(ctx, bx + k, by + y, '#f2c14e'); px(ctx, bx + k + 1, by + y, '#f2c14e'); }
-    rect(ctx, bx - 3, by + 6, 7, 1, '#e0525b');
-    px(ctx, bx - 2, by + 7, '#5b3a1e'); px(ctx, bx + 2, by + 7, '#5b3a1e');
-    rect(ctx, bx - 2, by + 9, 5, 3, '#8a5a2e');
-    const tx = Math.round(W * 0.18);
-    for (let k = 0; k < 7; k += 1) rect(ctx, tx - k, H - 16 + k, k * 2 + 1, 1, '#c2414b');
-    rect(ctx, tx, H - 13, 1, 4, '#3a1520');
-    px(ctx, tx + 7, H - 12, f % 16 < 12 ? '#ffe08a' : '#a8873b'); px(ctx, tx + 7, H - 13, '#5b3a24');
-    for (let k = 0; k < 3; k += 1) {
-      const x = W - ((f * 0.8 + k * 9) % (W + 20)) + 10;
-      const y = 8 + k * 3 + (k === 1 ? 1 : 0);
-      const up = (f + k) % 4 < 2;
-      px(ctx, x, y, '#1d1328'); px(ctx, x - 1, y + (up ? -1 : 0), '#1d1328'); px(ctx, x + 1, y + (up ? -1 : 0), '#1d1328');
-    }
-  },
-
   // Space over a desert world: drifting stars, ringed planet, twin suns, a starfighter and a droid.
   starwars(ctx, W, H, f) {
     rect(ctx, 0, 0, W, H, '#07070f');

@@ -1,6 +1,6 @@
 # מדף — Personal Entertainment Dashboard
 
-A personal backlog for games, books, movies, TV series, podcasts, albums, experiences and a Star Wars
+A personal backlog for games, books, movies, TV series, podcasts, albums and a Star Wars
 release-order checklist. Hebrew, RTL, dark theme. No backend, no build step, no dependencies.
 
 ## Run locally
@@ -29,7 +29,7 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
-  iTunes; experiences get photos from Wikimedia Commons or Hebrew Wikipedia; no API keys).
+  iTunes; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of

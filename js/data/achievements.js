@@ -69,7 +69,6 @@ const WORLD_ACH = {
   tv: ['מלך הבינג׳', 'סיימת 3 סדרות', 3],
   podcasts: ['על התדר', 'שמעת 2 פודקאסטים', 2],
   albums: ['צד א׳, צד ב׳', 'האזנת ל־3 אלבומים', 3],
-  experiences: ['יצאת מהבית', 'עשית 3 חוויות', 3],
 };
 
 const itemDone = (i) => i.status === 'completed';
@@ -82,7 +81,7 @@ export const ACHIEVEMENTS = [
   countAch('twentyfive', 'journey', 'gold', 'גיבור הממלכה', '25 השלמות', 25, allDone),
   countAch('fifty', 'journey', 'legendary', 'אגדה חיה', '50 השלמות', 50, allDone),
   {
-    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחד משמונת העולמות', goal: CATEGORIES.length,
+    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחד משבעת העולמות', goal: CATEGORIES.length,
     eval: (s) => {
       const firsts = CATEGORIES.map((c) => sorted(c.id === 'starwars' ? watched(s) : doneItems(s, c.id))[0]).filter(Boolean);
       return { progress: firsts.length, at: firsts.length === CATEGORIES.length ? firsts.sort().pop() : null };

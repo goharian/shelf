@@ -119,7 +119,6 @@ export const ICONS = {
   tv: ['.d.....d.', '..d...d..', 'ccccccccc', 'clllll..c', 'cllll...c', 'clll....c', 'ccccccccc', '.c.....c.', '.........'],
   podcasts: ['...ccc...', '..clclc..', '..ccccc..', '..clclc..', 'd.ccccc.d', 'd..ccc..d', '.dd.d.dd.', '....d....', '..ddddd..'],
   albums: ['..ccccc..', '.cclcccc.', 'cclcccccc', 'ccccdcccc', 'cccdldccc', 'ccccdcccc', 'cccccclcc', '.ccccclc.', '..ccccc..'],
-  experiences: ['.........', 'cccc.cccc', 'cllcdcllc', '.llcdcll.', '.llcdcll.', 'cllcdcllc', 'cccc.cccc', '.........', '.........'],
   starwars: ['........l', '.......ll', '......lc.', '.....lc..', '....lc...', '...lc....', '..mm.....', '.mdm.....', 'mm.......'],
   marvel: ['..ccccc..', '.cllllcc.', 'clcccclcc', 'clcllclcc', 'clclllclc', 'clcllclcc', 'clcccclcc', '.cllllcc.', '..ccccc..'],
   trophies: ['ccccccccc', 'c.clccc.c', 'c.clccc.c', '.cclcccc.', '..ccccc..', '...ccc...', '....c....', '..ddddd..', '.ddddddd.'],

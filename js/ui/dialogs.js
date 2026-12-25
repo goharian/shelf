@@ -6,7 +6,7 @@ import { searchPosters, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
-import { itemTime, formatTime, hasDuration } from '../data/time.js';
+import { itemTime, formatTime } from '../data/time.js';
 import { dateLabel } from '../data/releases.js';
 import { wireSuggestions } from './suggestField.js';
 import { progressFields, wireProgressFields } from './progressDialog.js';
@@ -273,7 +273,6 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       paintRelease();
       const hoursField = d.querySelector('[data-hours-field]');
       const paintHours = () => {
-        hoursField.hidden = !hasDuration(category.value);
         const t = itemTime({ category: category.value, title: d.querySelector('[name=title]').value, progress: progress.read() }, media);
         hoursField.querySelector('[data-hours-auto]').textContent = t ? `· ריק = הערכה אוטומטית (${t.rough ? '~' : ''}${formatTime(t.total)})` : '· אופציונלי';
       };
@@ -445,7 +444,7 @@ export function shortcutsDialog(modLabel) {
     [k('N'), 'פריט חדש'],
     [k('R'), 'מה עכשיו? (הגרלה)'],
     [k('0'), 'נקודת השמירה'],
-    [k('1') + '–' + k('8'), 'מעבר לעולם'],
+    [k('1') + '–' + k('7'), 'מעבר לעולם'],
     [k('9'), 'חדר הגביעים'],
     [k('S'), 'בקרוב'],
     [k('G'), 'מעבר בין פוסטרים לרשימה'],
