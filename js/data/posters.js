@@ -10,6 +10,7 @@
 // item itself (`poster`: null = automatic, 'none' = no poster, or an image URL).
 
 import { posterKey, readMedia } from './media.js';
+import { splitName } from './wiki.js';
 import { albumSources, podcastSources } from './covers.js';
 
 const LEGACY_CACHE_KEY = 'shelf.posters.v1';
@@ -160,8 +161,8 @@ async function openLibrary(title, author) {
 
 /** Split "Title – Author" and drop parenthetical hints such as "(Film)". */
 function parseTitle(title) {
-  const [main, extra = ''] = String(title).split(/\s+[–—-]\s+/);
-  return { main: main.trim(), extra: extra.trim() };
+  const [main, extra] = splitName(title);
+  return { main, extra };
 }
 
 /**

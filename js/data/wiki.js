@@ -34,5 +34,15 @@ export function titleSearch(lang, category, text, { partial = false } = {}) {
   return `hastemplate:"${WIKI[category][lang]}" ${words.map((w, i) => `intitle:${w}${partial && i === words.length - 1 ? '*' : ''}`).join(' ')}`;
 }
 
+/**
+ * "Discovery – Daft Punk" → ["Discovery", "Daft Punk"]. The names saved here use a long dash, so the last one counts and
+ * dashes inside the name stay ("Daft Punk - Unchained – Daft Punk"). Typed by hand with short dashes: the first one.
+ */
+export function splitName(title) {
+  const t = String(title ?? '').trim();
+  const [, name, by] = t.match(/^(.+)\s+[–—]\s+(.+)$/) ?? t.match(/^(.+?)\s+-\s+(.+)$/) ?? [];
+  return name ? [name.trim(), by.trim()] : [t, ''];
+}
+
 /** Does every typed word begin some word of the text? */
 export const startsWords = (text, q) => { const have = plain(text).split(' '); return plain(q).split(' ').every((w) => have.some((x) => x.startsWith(w))); };

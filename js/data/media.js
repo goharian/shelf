@@ -26,7 +26,7 @@ const NORMALIZE = {
   about(raw) {
     const text = typeof raw.text === 'string' ? raw.text.slice(0, 1000) : '';
     const url = /^https:\/\/[^\s"<>]+$/i.test(raw.url ?? '') ? raw.url.slice(0, 1000) : null;
-    return { text, url, src: String(raw.src ?? '').slice(0, 40), t: raw.t };
+    return { text, url, src: String(raw.src ?? '').slice(0, 40), ...(raw.v === 2 ? { v: 2 } : {}), t: raw.t };
   },
   shows(raw) {
     const total = count(raw.total);
@@ -62,6 +62,7 @@ export function normalizeMedia(raw, { items, starWars }) {
     out[kind] = {};
     for (const key of [...wanted[kind]].sort()) {
       const entry = Object.hasOwn(raw?.[kind] ?? {}, key) ? normalizeEntry(kind, raw[kind][key]) : null;
+      if (kind === 'about' && key.startsWith('albums|') && entry?.v !== 2) continue; // found by the album's name alone, often another artist's
       if (entry) out[kind][key] = entry;
     }
   }

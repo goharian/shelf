@@ -2,6 +2,7 @@
 // Higher priority = more tickets in the draw. For Star Wars only the next unwatched title in release
 // order is a candidate (the order matters there).
 
+import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, PRIORITY_MAP } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
 import { openDialog } from './dialogs.js';
@@ -39,7 +40,7 @@ function draw(list) {
 const cell = (x) => `
   <div class="reel__cell" style="--tint:${TINT[x.category]}">
     ${poster(x)}
-    <span class="reel__text"><span class="reel__title"><bdi>${esc(x.title)}</bdi></span>
+    <span class="reel__text"><span class="reel__title"><bdi>${esc(displayTitle(x))}</bdi></span>
       <span class="reel__cat"><img src="${pixelIcon(x.category, 1)}" alt="" width="9" height="9"> ${CATEGORY_MAP[x.category].label}</span></span>
   </div>`;
 
@@ -138,7 +139,7 @@ export function openPicker({ store, scope = 'all', onOpen }) {
           reel.children[N - 2]?.classList.add('is-picked');
           ding();
           const p = PRIORITY_MAP[picked.priority];
-          result.innerHTML = `הגורל בחר: <b><bdi>${esc(picked.title)}</bdi></b> · ${CATEGORY_MAP[picked.category].label}${picked.kind === 'item' && p ? ` · עדיפות ${p.label}` : ''}`;
+          result.innerHTML = `הגורל בחר: <b><bdi>${esc(displayTitle(picked))}</bdi></b> · ${CATEGORY_MAP[picked.category].label}${picked.kind === 'item' && p ? ` · עדיפות ${p.label}` : ''}`;
           ['open', 'start', 'spin'].forEach((k) => { btn(k).disabled = false; });
           btn('spin').querySelector('span').textContent = 'עוד סיבוב';
           btn('start').focus();
@@ -174,10 +175,10 @@ export function openPicker({ store, scope = 'all', onOpen }) {
 function start(store, x) {
   if (x.kind === 'sw') {
     store.toggleSwWatching(x.id);
-    toast(`יצאת להרפתקה: "${x.title}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.toggleSwWatching(x.id) });
+    toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.toggleSwWatching(x.id) });
     return;
   }
   const prev = x.status;
   store.updateItem(x.id, { status: 'in_progress' });
-  toast(`יצאת להרפתקה: "${x.title}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(x.id, { status: prev }) });
+  toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(x.id, { status: prev }) });
 }

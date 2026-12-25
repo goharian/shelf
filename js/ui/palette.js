@@ -1,6 +1,7 @@
 // Command palette (Ctrl/⌘+K): jump to any page or item, or run any action, from the keyboard.
 // It only reads state and calls the callbacks it's given, so it holds no app logic of its own.
 
+import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, STATUS_MAP, MARVEL_URL } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
 import { esc } from './dom.js';
@@ -61,7 +62,7 @@ export function createPalette({ store, actions }) {
 
   function itemEntries(state) {
     const items = state.items.map((i) => ({
-      group: 'פריטים', entity: i, label: i.title, kind: 'item',
+      group: 'פריטים', entity: i, label: displayTitle(i), kind: 'item',
       meta: `${CATEGORY_MAP[i.category].label} · ${STATUS_MAP[i.status].label}`,
       active: i.status === 'in_progress', done: i.status === 'completed',
       run: () => actions.openEntity(i.category, i.id),

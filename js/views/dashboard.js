@@ -1,6 +1,7 @@
 // Dashboard: the "save point" — a living pixel world, an XP-style HUD, the quest log of what's in
 // progress, one card per world (each with its own animated diorama) and the activity map.
 
+import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
 import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } from '../data/selectors.js';
 import { esc, renderInto } from '../ui/dom.js';
@@ -70,10 +71,10 @@ function questHTML(state) {
       <span class="quest__cursor" aria-hidden="true">▶</span>
       ${poster(e)}
       <div class="quest__main"><a class="quest__text" href="#/i/${encodeURIComponent(e.id)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
-        <span class="quest__title"><bdi>${esc(e.title)}</bdi></span>
+        <span class="quest__title"><bdi>${esc(displayTitle(e))}</bdi></span>
         <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
       </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e)}</div>
-      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(e.title)}">✓ ${doneLabel}</button></span>
+      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">✓ ${doneLabel}</button></span>
     </li>`;
   }).join('');
   return `<div class="quest__frame">
@@ -271,7 +272,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+        toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
     } else if (action === 'pick') {
       pick?.();

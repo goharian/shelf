@@ -1,5 +1,6 @@
 // The page of a single item (or Star Wars title): big poster, summary, trailer, rating, progress and notes.
 
+import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP } from '../data/constants.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -82,7 +83,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <div class="ipage__poster ipage__poster--${posterShape(e.category)}">${poster(e, { cls: 'poster--fill' })}</div>
       <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
-        <h1 class="ipage__title"><bdi>${esc(e.title)}</bdi></h1>
+        <h1 class="ipage__title"><bdi>${esc(displayTitle(e))}</bdi></h1>
         <div class="ipage__status">${controls}</div>
         ${facts.length ? `<dl class="ipage__facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${seasons}
@@ -91,7 +92,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
         <div class="ipage__acts">
           <button type="button" class="px-btn px-btn--primary" data-action="done" data-focus-key="done" aria-pressed="${done}">${icon('check', { size: 15 })}<span>${done ? (isSw ? 'נצפה · ביטול' : 'הושלם · ביטול') : isSw ? 'סמן כנצפה' : 'סמן כהושלם'}</span></button>
           ${trailer}
-          ${!isSw && e.status === 'future' ? remindButton({ title: e.title, release: e.release, id: e.id }, { cls: 'px-btn' }) : ''}
+          ${!isSw && e.status === 'future' ? remindButton({ title: displayTitle(e), release: e.release, id: e.id }, { cls: 'px-btn' }) : ''}
           <button type="button" class="px-btn" data-action="edit" data-focus-key="edit">${icon('pencil', { size: 14 })}<span>עריכה</span></button>
         </div>
       </div>`;
@@ -181,7 +182,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function remove() {
     const out = isSw ? store.removeSwTitle(id) : store.removeItem(id);
     if (!out) return;
-    toast(`"${out.removed.title}" נמחק`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
+    toast(`"${displayTitle(out.removed)}" נמחק`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
   }
 
   async function edit() {

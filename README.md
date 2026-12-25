@@ -86,6 +86,7 @@ js/data/              Data layer (no DOM)
   time.js               Time estimates per item and for the backlog
   lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
+  titles.js             How names are shown (albums: artist first)
   artists.js            Artists and their albums for the album form (MusicBrainz)
   tracks.js             The songs of an album and their lengths (MusicBrainz)
   covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net)

@@ -1,5 +1,6 @@
 // Small presentational building blocks rendered as HTML strings.
 
+import { displayTitle } from '../data/titles.js';
 import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP } from '../data/constants.js';
 import { resolvePoster, lookupPoster, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
@@ -16,7 +17,7 @@ export function statusSelect(item) {
   const options = STATUSES.map((o) => `<option value="${o.id}" ${o.id === item.status ? 'selected' : ''}>${o.label}</option>`).join('');
   return `<label class="status-select" style="--c:${s.color}" title="שינוי סטטוס">
       ${icon(s.icon, { size: 14 })}
-      <select data-action="quick-status" data-id="${esc(item.id)}" data-focus-key="status-${esc(item.id)}" aria-label="סטטוס עבור ${esc(item.title)}">${options}</select>
+      <select data-action="quick-status" data-id="${esc(item.id)}" data-focus-key="status-${esc(item.id)}" aria-label="סטטוס עבור ${esc(displayTitle(item))}">${options}</select>
       ${icon('chevronDown', { size: 12, cls: 'status-select__caret' })}
     </label>`;
 }

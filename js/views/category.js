@@ -1,3 +1,4 @@
+import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES } from '../data/constants.js';
 import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
@@ -65,7 +66,7 @@ function shell(cat, ui) {
 const doneButton = (item, cls = 'item__check') => {
   const done = item.status === 'completed';
   return `<button type="button" class="${cls}" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="${cls}-${esc(item.id)}"
-        aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(item.title)}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
+        aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
         ${icon('check', { size: 14 })}
       </button>`;
 };
@@ -97,14 +98,14 @@ function itemTile(item, i, media, news) {
   const s = STATUS_MAP[item.status];
   return `
     <article class="tile ${done ? 'tile--done' : ''}" style="--i:${Math.min(i, 18)};--sc:${s.color}" data-id="${esc(item.id)}">
-      <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(item.title)}, לעמוד הפריט">
+      <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(displayTitle(item))}, לעמוד הפריט">
         ${poster(item, { cls: 'poster--fill' })}
         <span class="tile__status" title="${s.label}">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>
         ${item.rating ? `<span class="tile__rating">${icon('star', { size: 11, fill: true })}${item.rating}</span>` : ''}
       </button>
       ${doneButton(item, 'tile__check')}
       <div class="tile__body">
-        <p class="tile__title"><bdi>${esc(item.title)}</bdi></p>
+        <p class="tile__title"><bdi>${esc(displayTitle(item))}</bdi></p>
         <div class="tile__meta">${priorityBadge(item.priority)}${releaseBadge(item)}${timeBadge(item, media)}</div>
         ${seasonBadge(item, news)}
         ${progressLine(item, { compact: true })}
@@ -119,7 +120,7 @@ function itemRow(item, i, media, news) {
       ${doneButton(item)}
       <button type="button" class="item__poster" data-action="open" data-id="${esc(item.id)}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
       <div class="item__main">
-        <button type="button" class="item__title" data-action="open" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(item.title)}</bdi></button>
+        <button type="button" class="item__title" data-action="open" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(displayTitle(item))}</bdi></button>
         <div class="item__meta">
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
@@ -132,8 +133,8 @@ function itemRow(item, i, media, news) {
         ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
       </div>
       <div class="item__actions">
-        <button type="button" class="icon-btn" data-action="edit" data-id="${esc(item.id)}" aria-label="עריכה: ${esc(item.title)}" title="עריכה">${icon('pencil', { size: 16 })}</button>
-        <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${esc(item.id)}" aria-label="מחיקה: ${esc(item.title)}" title="מחיקה">${icon('trash', { size: 16 })}</button>
+        <button type="button" class="icon-btn" data-action="edit" data-id="${esc(item.id)}" aria-label="עריכה: ${esc(displayTitle(item))}" title="עריכה">${icon('pencil', { size: 16 })}</button>
+        <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${esc(item.id)}" aria-label="מחיקה: ${esc(displayTitle(item))}" title="מחיקה">${icon('trash', { size: 16 })}</button>
       </div>
     </article>`;
 }
@@ -193,7 +194,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   function remove(id) {
     const out = store.removeItem(id);
     if (!out) return;
-    toast(`"${out.removed.title}" נמחק`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
+    toast(`"${displayTitle(out.removed)}" נמחק`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
   }
 
   async function onClick(e) {
@@ -204,7 +205,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
       const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        if (item.category !== cat.id) toast(`"${item.title}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+        if (item.category !== cat.id) toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
     } else if (action === 'pick') {
       pick?.(cat.id);

@@ -1,15 +1,15 @@
 // Artists and their albums, for the album form. From MusicBrainz; only the typed text is sent.
 
 import { musicbrainz } from './covers.js';
-import { plain, startsWords } from './wiki.js';
+import { plain, splitName, startsWords } from './wiki.js';
 import { suggest } from './suggest.js';
 
 const quoted = (s) => `"${s.replace(/["\\]/g, ' ').trim()}"`;
 
 /** "OK Computer – Radiohead" → { album, artist } and back. */
 export function splitAlbum(title) {
-  const [album, ...rest] = String(title ?? '').split(/\s+[–—-]\s+/);
-  return { album: album.trim(), artist: rest.join(' – ').trim() };
+  const [album, artist] = splitName(title);
+  return { album, artist };
 }
 export const joinAlbum = (album, artist) => (album.trim() && artist.trim() ? `${album.trim()} – ${artist.trim()}` : album.trim());
 

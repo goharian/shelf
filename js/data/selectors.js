@@ -1,5 +1,6 @@
 // Pure, derived-data functions. No DOM, no storage.
 
+import { displayTitle } from './titles.js';
 import { PRIORITY_MAP, STATUS_ORDER } from './constants.js';
 
 const collator = new Intl.Collator('he', { sensitivity: 'base', numeric: true });
@@ -56,7 +57,7 @@ export const SORTS = {
   recent:   { label: 'נוסף לאחרונה',   cmp: (a, b) => b.createdAt.localeCompare(a.createdAt) || title(a, b) },
 };
 function prio(i) { return PRIORITY_MAP[i.priority]?.rank ?? 0; }
-function title(a, b) { return collator.compare(a.title, b.title); }
+function title(a, b) { return collator.compare(displayTitle(a), displayTitle(b)); }
 
 export function matchesQuery(text, query) {
   const q = query.trim().toLocaleLowerCase();
@@ -68,7 +69,7 @@ export function filterItems(items, { category, query = '', status = 'all', prior
     .filter((i) => (!category || i.category === category)
       && (status === 'all' || i.status === status)
       && (priority === 'all' || i.priority === priority)
-      && matchesQuery(i.title, query))
+      && (matchesQuery(displayTitle(i), query) || matchesQuery(i.title, query)))
     .sort((SORTS[sort] ?? SORTS.status).cmp);
 }
 
@@ -92,7 +93,7 @@ export function completionsByDay(state) {
     if (!map.has(key)) map.set(key, []);
     map.get(key).push({ title, category });
   };
-  state.items.forEach((i) => { if (i.status === 'completed') add(i.completedAt, i.title, i.category); });
+  state.items.forEach((i) => { if (i.status === 'completed') add(i.completedAt, displayTitle(i), i.category); });
   state.starWars.forEach((t) => { if (t.status === 'watched') add(t.completedAt, t.title, 'starwars'); });
   return map;
 }

@@ -4,6 +4,7 @@
 import { posterKey, readMedia, showKey } from './media.js';
 import { lookupEpisodes } from './episodes.js';
 import { lookupTracks } from './tracks.js';
+import { splitName } from './wiki.js';
 
 const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
 const GAP = 1200; // TVmaze allows 20 requests per 10 seconds
@@ -39,7 +40,7 @@ export async function filmMinutes(title) {
 }
 
 export async function bookPages(title) {
-  const [main, author = ''] = title.split(/\s+[–—-]\s+/);
+  const [main, author] = splitName(title);
   const search = async (query) => {
     const { docs = [] } = await getJSON(`https://openlibrary.org/search.json?${new URLSearchParams({ ...query, fields: 'title,number_of_pages_median', limit: '5' })}`);
     return docs.find((d) => d.number_of_pages_median >= 20)?.number_of_pages_median ?? null;

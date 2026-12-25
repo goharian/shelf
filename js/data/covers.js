@@ -2,12 +2,12 @@
 //   albums   → Wikipedia, then MusicBrainz with the Cover Art Archive (the less known ones)
 //   podcasts → gpodder.net, then Wikipedia
 
-import { bareTitle, getJSON, isHebrew, plain, titleSearch, wikiQuery } from './wiki.js';
+import { bareTitle, getJSON, isHebrew, plain, splitName, titleSearch, wikiQuery } from './wiki.js';
 
 const words = (s) => plain(s).split(' ').filter(Boolean);
 const hasAll = (text, part) => { const t = ` ${plain(text)} `; return words(part).every((w) => t.includes(` ${w} `)); };
 /** "Interstellar OST" → "Interstellar" */
-const withoutOst = (t) => t.replace(/\s*[([]?\b(OST|original (motion picture |game )?soundtrack|soundtrack|פסקול)\b[)\]]?\s*/i, ' ').trim() || t;
+export const withoutOst = (t) => t.replace(/\s*[([]?\b(OST|original (motion picture |game )?soundtrack|soundtrack|פסקול)\b[)\]]?\s*/i, ' ').trim() || t;
 
 /** Is there really a picture at this address? */
 export function loads(url) {
@@ -59,8 +59,8 @@ async function albumsNamed(title, artist) {
   return (j['release-groups'] ?? []).map(group).filter((g) => g.score >= 80 && hasAll(g.name, title)).sort((a, b) => rank(a) - rank(b));
 }
 export function findAlbums(fullTitle) {
-  const [name, artist = ''] = String(fullTitle).split(/\s+[–—-]\s+/);
-  return albumsNamed(withoutOst(name.trim()), artist.trim());
+  const [name, artist] = splitName(fullTitle);
+  return albumsNamed(withoutOst(name), artist);
 }
 
 async function fromMusicBrainz(title, artist, limit) {

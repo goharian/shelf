@@ -3,7 +3,8 @@
 
 import { posterKey, readMedia } from './media.js';
 import { parseSeriesTitle } from './episodes.js';
-import { WIKI, bareTitle, getJSON, isHebrew, plain, titleSearch, wikiQuery } from './wiki.js';
+import { withoutOst } from './covers.js';
+import { WIKI, bareTitle, getJSON, isHebrew, plain, splitName, titleSearch, wikiQuery } from './wiki.js';
 
 const TEXT = { prop: 'extracts|langlinks|description|pageprops', ppprop: 'disambiguation', exintro: '1', explaintext: '1', exlimit: '10', lllang: 'he', lllimit: '20' };
 const articleURL = (lang, title) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
@@ -16,13 +17,20 @@ export function shorten(text, max = 700) {
   return end > max * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
 }
 
-async function article(lang, category, name, year) {
+const bare = (s) => plain(String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, ''));
+/** Many albums share a name, so the article has to mention the artist where it introduces the album. */
+function isBy(page, artist) {
+  const intro = ` ${bare(`${page.title} ${page.description ?? ''} ${page.extract.slice(0, 500)}`)} `;
+  return bare(artist).split(' ').filter((w) => w !== 'the').every((w) => intro.includes(` ${w} `) || (isHebrew(w) && intro.includes(`${w} `))); // "של" and "ו" may be attached
+}
+
+async function article(lang, category, name, year, artist = '') {
   const w = WIKI[category];
   const kinds = lang === 'he' ? [w.heKind] : w.kinds;
-  const names = [...(year ? kinds.map((k) => (lang === 'he' ? `${name} (${k}, ${year})` : `${name} (${year} ${k})`)) : []), ...kinds.map((k) => `${name} (${k})`), name];
+  const names = [...(artist ? [lang === 'he' ? `${name} (אלבום של ${artist})` : `${name} (${artist} album)`] : []), ...(year ? kinds.map((k) => (lang === 'he' ? `${name} (${k}, ${year})` : `${name} (${year} ${k})`)) : []), ...kinds.map((k) => `${name} (${k})`), name];
   const q = await wikiQuery(lang, { ...TEXT, redirects: '1', titles: names.join('|') });
   const follow = (t) => [q.normalized, q.redirects].reduce((x, list) => list?.find((r) => r.from === x)?.to ?? x, t);
-  const good = (p) => p?.extract && p.pageprops?.disambiguation === undefined;
+  const good = (p) => p?.extract && p.pageprops?.disambiguation === undefined && (!artist || isBy(p, artist));
   for (const n of names) {
     const p = Object.values(q.pages ?? {}).find((x) => x.title === follow(n));
     // A plain title may be about something else entirely ("Dark"), so its description has to fit.
@@ -30,22 +38,24 @@ async function article(lang, category, name, year) {
   }
   const search = titleSearch(lang, category, name);
   if (!search) return null;
-  const { pages = {} } = await wikiQuery(lang, { ...TEXT, generator: 'search', gsrsearch: search, gsrlimit: '5' });
+  const { pages = {} } = await wikiQuery(lang, { ...TEXT, generator: 'search', gsrsearch: artist ? `${search} "${artist.replace(/"/g, ' ')}"` : search, gsrlimit: artist ? '10' : '5' });
   return Object.values(pages).sort((a, b) => a.index - b.index).find((p) => good(p) && plain(bareTitle(p.title)) === plain(name) && (!year || `${p.title} ${p.description} ${p.extract.slice(0, 300)}`.includes(year))) ?? null;
 }
 
 async function find({ category, title, format }) {
   const series = category === 'tv' || format === 'series';
   const type = category === 'starwars' ? (series ? 'tv' : 'movies') : category;
-  let name; let year = null;
+  let name; let year = null; let artist = '';
   if (series) ({ name, year } = parseSeriesTitle(title));
   else {
-    name = category === 'starwars' || type === 'movies' || type === 'games' ? title : title.split(/\s+[–—-]\s+/)[0];
+    name = category === 'starwars' || type === 'movies' || type === 'games' ? title : splitName(title)[0];
     year = name.match(/\((\d{4})\)\s*$/)?.[1] ?? null;
     name = bareTitle(name) || name;
+    if (type === 'albums') { artist = splitName(title)[1]; name = withoutOst(name); }
+    if (artist && isHebrew(name) !== isHebrew(artist)) artist = ''; // the article spells it in the other alphabet
   }
   const lang = isHebrew(name) ? 'he' : 'en';
-  const page = await article(lang, type, name, year);
+  const page = await article(lang, type, name, year, artist);
   if (page && lang === 'he') return { text: shorten(page.extract), url: articleURL('he', page.title), src: 'ויקיפדיה' };
   const heTitle = page?.langlinks?.find((l) => l.lang === 'he')?.['*'];
   if (heTitle) {
@@ -69,7 +79,7 @@ export const savedAbout = (state, entity) => readMedia(state.media, 'about', pos
 export function lookupAbout(store, entity) {
   const key = posterKey(entity);
   if (!inflight.has(key)) {
-    inflight.set(key, find(entity).then((a) => store.putMedia('about', key, { ...a, t: Date.now() })).finally(() => inflight.delete(key)));
+    inflight.set(key, find(entity).then((a) => store.putMedia('about', key, { ...a, v: 2, t: Date.now() })).finally(() => inflight.delete(key)));
   }
   return inflight.get(key);
 }

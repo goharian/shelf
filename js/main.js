@@ -1,5 +1,6 @@
 // App bootstrap: wires the data layer to the UI and runs a tiny hash router.
 
+import { displayTitle } from './data/titles.js';
 import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
@@ -58,7 +59,7 @@ function parseRoute() {
     let id = parts[1] ?? '';
     try { id = decodeURIComponent(id); } catch { /* not one of ours */ }
     const entity = findEntity(store.getState(), id);
-    if (entity) return { key: `i:${id}`, nav: entity.category, mount: mountItem, params: { id }, title: entity.title };
+    if (entity) return { key: `i:${id}`, nav: entity.category, mount: mountItem, params: { id }, title: displayTitle(entity) };
   }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
@@ -182,7 +183,7 @@ function toggleDone(kind, id) {
     const prev = item.status;
     const next = prev === 'completed' ? 'planned' : 'completed';
     store.updateItem(id, { status: next });
-    toast(next === 'completed' ? `"${item.title}" סומן כהושלם` : `"${item.title}" הוחזר לתכנון`,
+    toast(next === 'completed' ? `"${displayTitle(item)}" סומן כהושלם` : `"${displayTitle(item)}" הוחזר לתכנון`,
       { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: prev }) });
   } else {
     const before = state.starWars.find((t) => t.id === id);
