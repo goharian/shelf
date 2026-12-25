@@ -59,10 +59,10 @@ export function ditherSky(ctx, x0, y0, W, H, stops) {
     const [t0, c0] = stops[k];
     const [t1, c1] = stops[k + 1];
     const f = (t - t0) / (t1 - t0 || 1);
-    for (let x = 0; x < W; x += 1) {
-      ctx.fillStyle = bayer(x, y) < f ? c1 : c0;
-      ctx.fillRect(x0 + x, y0 + y, 1, 1);
-    }
+    ctx.fillStyle = c0;
+    ctx.fillRect(x0, y0 + y, W, 1);
+    ctx.fillStyle = c1;
+    for (let i = 0; i < Math.min(4, W); i += 1) if (bayer(i, y) < f) for (let x = i; x < W; x += 4) ctx.fillRect(x0 + x, y0 + y, 1, 1);
   }
 }
 

@@ -68,6 +68,7 @@ server.js             Zero-dependency static server
 css/styles.css        Base layout and component styles
 css/theme-pixel.css   The pixel-art "save point" look (overrides styles.css)
 manifest.webmanifest, sw.js, icons/   Installable app + offline support
+tools/preload.mjs     Lists the modules in index.html; run it after adding or removing a file
 js/main.js            Bootstrap + hash router
 js/views/credits.js        Sources, rights and image removal requests; add new sources here and in the footer
 tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, IGDB, RAWG, Wikidata). Run daily by

@@ -2,12 +2,14 @@
 //  - The site's own files and fonts: saved copy first. After the page is up, one request checks for a new
 //    deploy; its files are fetched together and replace the saved ones only when all of them arrived.
 //    The page then offers to refresh. On localhost: network first, so edits show up.
-//  - Poster images: saved copy first.
+//  - Poster images: saved copy first. Very large ones (some are 3000 pixels tall) are saved scaled down.
 //  - Everything else (GitHub sync, poster searches) is never touched or stored.
 
 const SHELL = 'shelf-shell-v2';
 const POSTERS = 'shelf-posters-v1';
 const MAX_POSTERS = 600;
+const POSTER_WIDTH = 640; // enough for the largest poster on a sharp screen
+const POSTER_BYTES = 200 * 1024; // smaller files stay as they are
 const CHECK_MS = 3000; // the check for a new version waits until the page is up
 const DEV = ['localhost', '127.0.0.1'].includes(self.location.hostname);
 const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
@@ -83,12 +85,38 @@ async function checkForUpdate() {
   } catch { /* no connection: next time */ } finally { checking = false; }
 }
 
+let resizing = Promise.resolve(); // one at a time: a large poster takes tens of megabytes while it is open
+const sized = new Set(); // already looked at since this worker started
+/** Replaces a saved poster with a smaller version of itself. */
+function shrink(url) {
+  if (sized.has(url) || typeof OffscreenCanvas === 'undefined') return Promise.resolve();
+  sized.add(url);
+  resizing = resizing.then(async () => {
+    const cache = await caches.open(POSTERS);
+    const saved = await cache.match(url);
+    if (!saved || saved.type === 'opaque' || saved.headers.has('x-shelf-width')) return;
+    const blob = await saved.blob();
+    if (blob.size < POSTER_BYTES) return;
+    const img = await createImageBitmap(blob);
+    const k = Math.min(1, POSTER_WIDTH / img.width);
+    const canvas = new OffscreenCanvas(Math.round(img.width * k), Math.round(img.height * k));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.close();
+    let out = await canvas.convertToBlob({ type: 'image/webp', quality: 0.86 });
+    if (out.type !== 'image/webp') out = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 }); // Safari
+    if (out.size < blob.size) await cache.put(url, new Response(out, { headers: { 'content-type': out.type, 'x-shelf-width': String(canvas.width) } }));
+  }).catch(() => {});
+  return resizing;
+}
+
 async function posterImage(event) {
   const { url } = event.request;
   const { hostname } = new URL(url);
   const cache = await caches.open(POSTERS);
   const hit = await cache.match(url);
-  if (hit) return hit;
+  if (hit) { event.waitUntil(shrink(url)); return hit; }
   if (!noCors.has(hostname)) {
     try {
       const res = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -97,6 +125,7 @@ async function posterImage(event) {
         event.waitUntil(cache.put(url, copy).then(async () => {
           const keys = await cache.keys();
           for (const k of keys.slice(0, Math.max(0, keys.length - MAX_POSTERS))) await cache.delete(k);
+          await shrink(url);
         }).catch(() => {}));
       }
       return res;

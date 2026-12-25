@@ -138,8 +138,10 @@ function mountDioramas(root) {
   const H = 44;
   function size() {
     const scale = innerWidth < 700 ? 2 : 3;
-    scenes.forEach((s) => {
-      const w = Math.ceil(s.cv.parentElement.clientWidth / scale);
+    // All measuring first, then all the changes: mixing them makes the browser lay out the page again for every card.
+    const widths = scenes.map((s) => Math.ceil(s.cv.parentElement.clientWidth / scale));
+    scenes.forEach((s, i) => {
+      const w = widths[i];
       if (!w || (w === s.W && s.scale === scale)) return;
       s.W = w; s.scale = scale; s.ctx = setup(s.cv, w, H, scale);
       s.cv.parentElement.style.height = `${H * scale + 3}px`;
@@ -157,6 +159,7 @@ const WEEKS = 26;
 const MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
 const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 
+const DAY_LABEL = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' });
 /** Six months of completions, one square per day (weeks start on Sunday). */
 function activitySection(state) {
   const byDay = completionsByDay(state);
@@ -183,7 +186,7 @@ function activitySection(state) {
       if (date >= weekAgo) week += list.length;
       if (list.length) last = { date, title: list[list.length - 1].title };
       const level = Math.min(list.length, 4);
-      const dateLabel = date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+      const dateLabel = DAY_LABEL.format(date);
       const tip = list.length ? `${dateLabel}: ${list.map((x) => x.title).join(', ')}` : `${dateLabel}: אין השלמות`;
       cells.push(`<i class="heat__cell" data-level="${level}" title="${esc(tip)}"></i>`);
     }
