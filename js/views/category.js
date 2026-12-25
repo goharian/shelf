@@ -1,4 +1,5 @@
 import { displayTitle } from '../data/titles.js';
+import { TINT } from '../pixel/theme.js';
 import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES } from '../data/constants.js';
 import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
@@ -63,7 +64,7 @@ function shell(cat, ui) {
     <div class="item-list" data-ref="list"></div>`;
 }
 
-const doneButton = (item, cls = 'item__check') => {
+const doneButton = (item, cls) => {
   const done = item.status === 'completed';
   return `<button type="button" class="${cls}" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="${cls}-${esc(item.id)}"
         aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
@@ -113,14 +114,17 @@ function itemTile(item, i, media, news) {
     </article>`;
 }
 
+/** The same row as in the Star Wars list, with the poster large enough to enjoy. */
 function itemRow(item, i, media, news) {
   const done = item.status === 'completed';
+  const id = esc(item.id);
+  const name = esc(displayTitle(item));
   return `
-    <article class="item ${done ? 'item--done' : ''}" style="--i:${Math.min(i, 12)}" data-id="${esc(item.id)}">
-      ${doneButton(item)}
-      <button type="button" class="item__poster" data-action="open" data-id="${esc(item.id)}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
-      <div class="item__main">
-        <button type="button" class="item__title" data-action="open" data-id="${esc(item.id)}" data-focus-key="edit-${esc(item.id)}"><bdi>${esc(displayTitle(item))}</bdi></button>
+    <article class="sw-item ${done ? 'sw-item--watched' : ''} ${item.status === 'in_progress' ? 'sw-item--watching' : ''}" style="--i:${Math.min(i, 14)};--tone:${TINT[item.category]}" data-id="${id}">
+      <div class="sw-item__rail"><span class="sw-item__year">${i + 1}</span></div>
+      <button type="button" class="sw-item__poster" data-action="open" data-id="${id}" tabindex="-1" aria-hidden="true">${poster(item)}</button>
+      <div class="sw-item__main">
+        <h3 class="sw-item__title"><a href="#/i/${encodeURIComponent(item.id)}" data-focus-key="edit-${id}"><bdi>${name}</bdi></a></h3>
         <div class="item__meta">
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
@@ -132,9 +136,14 @@ function itemRow(item, i, media, news) {
         ${progressLine(item)}
         ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
       </div>
-      <div class="item__actions">
-        <button type="button" class="icon-btn" data-action="edit" data-id="${esc(item.id)}" aria-label="עריכה: ${esc(displayTitle(item))}" title="עריכה">${icon('pencil', { size: 16 })}</button>
-        <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${esc(item.id)}" aria-label="מחיקה: ${esc(displayTitle(item))}" title="מחיקה">${icon('trash', { size: 16 })}</button>
+      <div class="sw-item__actions">
+        <button type="button" class="sw-btn sw-btn--watched" data-action="toggle-done" data-id="${id}" data-focus-key="done-${id}" aria-pressed="${done}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
+          ${icon('check', { size: 14 })}<span>הושלם</span>
+        </button>
+        <span class="sw-item__tools">
+          <button type="button" class="icon-btn" data-action="edit" data-id="${id}" aria-label="עריכה: ${name}" title="עריכה">${icon('pencil', { size: 15 })}</button>
+          <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${id}" aria-label="מחיקה: ${name}" title="מחיקה">${icon('trash', { size: 15 })}</button>
+        </span>
       </div>
     </article>`;
 }
@@ -170,7 +179,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     }
     const listEl = ref('list');
     const asGrid = ui.view === 'grid' && list.length > 0;
-    listEl.className = `${asGrid ? 'tile-grid' : 'item-list'} ${asGrid ? `tile-grid--${posterShape(cat.id)}` : ''} ${firstRender ? 'is-animating' : ''}`;
+    listEl.className = `${asGrid ? 'tile-grid' : 'sw-list'} ${asGrid ? `tile-grid--${posterShape(cat.id)}` : ''} ${firstRender ? 'is-animating' : ''}`;
     stopEmpty();
     renderInto(listEl, html);
     stopEmpty = mountEmpty(listEl);

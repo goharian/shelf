@@ -875,7 +875,7 @@ a.tile__cover, span.tile__cover { display: block; }
 .syncnote p { flex: 1; margin: 0; font-size: 14px; color: var(--text-2); }
 .syncnote b { color: var(--text); }
 
-/* ---------- Star Wars rows: posters large enough to enjoy ---------- */
+/* ---------- List rows (all worlds): posters large enough to enjoy ---------- */
 .sw-list { gap: 14px; }
 .sw-item { gap: 24px; padding: 16px 22px; }
 .sw-item__poster .poster { width: 136px; }
