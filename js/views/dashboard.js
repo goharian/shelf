@@ -19,7 +19,7 @@ import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } fro
 import { backlogTime, formatTime } from '../data/time.js';
 import { soonBlock, moveOut } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
-import { worldsOn } from '../data/franchises.js';
+import { isWorldOn, worldsOn } from '../data/franchises.js';
 import { franchiseCard } from './franchises.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -112,6 +112,8 @@ function cardMeta(s, id) {
     ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> ${id === 'starwars' ? 'בצפייה' : 'בתהליך'}</span>` : ''}`;
 }
 
+const worldCount = (state) => CATEGORIES.length + worldsOn(state).length + (isWorldOn(state, 'marvel') ? 0 : 1);
+
 function worldCards(state) {
   const cards = CATEGORIES.map((c) => {
     const s = categoryStats(state, c.id);
@@ -125,7 +127,9 @@ function worldCards(state) {
       ${c.id === 'books' ? `<span class="critter critter--owl" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 3)}" alt=""></span>` : ''}
     </a>`;
   }).join('');
-  return `${cards}${worldsOn(state).map((w) => franchiseCard(state, w)).join('')}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
+  const on = worldsOn(state).map((w) => franchiseCard(state, w)).join('');
+  if (isWorldOn(state, 'marvel')) return cards + on; // its own page instead of the link
+  return `${cards}${on}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
     <span class="wcard__scene"><canvas data-diorama="marvel" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME.marvel}</span></span>
     <span class="wcard__body">
       <span class="wcard__head"><img src="${pixelIcon('marvel')}" alt="" width="18" height="18"><span class="wcard__title">מארוול</span><span class="wcard__pct">↗</span></span>
@@ -222,7 +226,7 @@ function template(state, releases) {
     <section class="block" data-ref="soon">${soonBlock(state, releases)}</section>
     <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
     <section class="block">
-      <div class="block__head"><h2>העולמות</h2><span class="block__count num">${CATEGORIES.length + worldsOn(state).length + 1}</span><a class="block__more" href="#/worlds">עוד פרנצ׳ייזים</a></div>
+      <div class="block__head"><h2>העולמות</h2><span class="block__count num">${worldCount(state)}</span><a class="block__more" href="#/worlds">עוד פרנצ׳ייזים</a></div>
       <div class="worlds" data-ref="worlds">${worldCards(state)}</div>
     </section>
     <div data-ref="activity-wrap">${activitySection(state)}</div>`;
@@ -290,7 +294,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   const shownWorlds = () => [...root.querySelectorAll('.wcard[data-world]')].map((c) => c.dataset.world).join();
   function updateFranchises(state) {
     const on = worldsOn(state);
-    if (on.map((w) => w.id).join() !== shownWorlds()) { ref('worlds').innerHTML = worldCards(state); stopDioramas(); stopDioramas = mountDioramas(ref('worlds')); ref('worlds').previousElementSibling.querySelector('.block__count').textContent = CATEGORIES.length + on.length + 1; return; }
+    if (on.map((w) => w.id).join() !== shownWorlds()) { ref('worlds').innerHTML = worldCards(state); stopDioramas(); stopDioramas = mountDioramas(ref('worlds')); ref('worlds').previousElementSibling.querySelector('.block__count').textContent = worldCount(state); return; }
     for (const w of on) {
       const card = root.querySelector(`.wcard[data-world="${w.id}"]`);
       const next = document.createElement('template');

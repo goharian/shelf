@@ -26,7 +26,7 @@ const lookup = new Map(FRANCHISES.map((w) => {
     const { key } = nameOf(category, title);
     names.set(key, [...(names.get(key) ?? []), entry]);
   };
-  for (const t of w.titles) for (const n of [t.title, t.he, ...(t.also ?? [])]) add(t.category, n, { ids: [t.id], year: t.date.slice(0, 4), needsYear: YEAR.test(t.title) });
+  for (const t of w.titles) for (const n of [t.title, t.he, ...(t.also ?? [])].filter(Boolean)) add(t.category, n, { ids: [t.id], year: t.date.slice(0, 4), needsYear: t.exact, includes: t.includes });
   for (const s of w.sets ?? []) for (const n of s.names) add(s.category, n, { ids: s.ids, set: true });
   return [w.id, names];
 }));
@@ -53,6 +53,7 @@ export function worldTitles(state, world, day = today()) {
   for (const item of state.items) {
     const hit = titlesOf(world, item);
     hit?.ids.forEach((id) => put(hit.set ? shared : own, id, item));
+    hit?.includes?.forEach((id) => put(shared, id, item));
   }
   return world.titles.map((t) => {
     const item = own.get(t.id) ?? shared.get(t.id) ?? null;
@@ -63,9 +64,12 @@ export function worldTitles(state, world, day = today()) {
   });
 }
 
-/** Progress over the main titles that are out; the bonus ones are counted apart. */
-export function worldStats(state, world, category = null, day) {
-  const all = worldTitles(state, world, day).filter((t) => !t.upcoming && (!category || t.category === category));
+/** What a world's page is split by: its own groups, or books / films / series. */
+export const partOf = (world, t) => (world.groups ? t.group : t.category);
+
+/** Progress over the main titles that are out; the bonus ones are counted apart. `part` = only that group or type. */
+export function worldStats(state, world, part = null, day) {
+  const all = worldTitles(state, world, day).filter((t) => !t.upcoming && (!part || partOf(world, t) === part));
   const main = all.filter((t) => !t.bonus);
   const bonus = all.filter((t) => t.bonus);
   const completed = main.filter((t) => t.done).length;

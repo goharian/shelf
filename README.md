@@ -28,7 +28,7 @@ does **not** work, because browsers block ES modules on `file://`.
   (upcoming list, Wikipedia, TVmaze, Open Library, MusicBrainz, gpodder.net; no keys). Picking one fills in the poster and the release date.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
-- **Franchises:** a page per world (Middle-earth so far) with its books, films and series in a recommended order or by
+- **Franchises:** a page per world (Middle-earth, Marvel and the Cosmere so far) with its books, films and series in a recommended order or by
   release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in; the ones turned on
   also get a card on the dashboard. The lists are in `js/data/franchise-lists.js`.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,

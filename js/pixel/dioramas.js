@@ -5,6 +5,7 @@ import { animate, setup, makeRng, rect, px, sprite, ditherSky, circle, ring, tex
 import * as S from './sprites.js';
 import { haloArc, cruiser, lightning } from './art.js';
 import { middleEarthDiorama } from './middle-earth.js';
+import { cosmereDiorama } from './cosmere.js';
 
 function flame(ctx, x, y, f, seed = 0) {
   const k = (f + seed) % 3;
@@ -17,6 +18,7 @@ function flame(ctx, x, y, f, seed = 0) {
 
 export const DIORAMAS = {
   'middle-earth': middleEarthDiorama,
+  cosmere: cosmereDiorama,
 
   // Ringworld: the ring arcs up into the sky, an armoured soldier keeps watch from a rock,
   // an alien cruiser drifts past and a nav marker bobs over the objective.

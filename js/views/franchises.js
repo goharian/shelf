@@ -4,7 +4,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
-import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, toListItem, worldStats, worldTitles } from '../data/franchises.js';
+import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, partOf, toListItem, worldStats, worldTitles } from '../data/franchises.js';
 import { countdown, dateLabel } from '../data/releases.js';
 import { esc, renderInto } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -78,7 +78,14 @@ const views = {}; // world id → { type, order }, survives navigation within th
 export function mountFranchise(root, { store, params, progress }) {
   const w = FRANCHISE_MAP[params.id];
   const ui = (views[w.id] ??= { type: 'all', order: w.path ? 'path' : 'release' });
-  const types = TYPES.filter((c) => w.titles.some((t) => t.category === c));
+  // The parts of the world: its own groups, or the types it has.
+  const parts = w.groups
+    ? w.groups.map(([id, label, color]) => ({ id, label, color, icon: 'book' }))
+    : TYPES.filter((c) => w.titles.some((t) => t.category === c)).map((c) => ({ id: c, label: CATEGORY_MAP[c].label, color: TINT[c], icon: CATEGORY_MAP[c].icon }));
+  const toneOf = (t) => parts.find((p) => p.id === partOf(w, t)).color;
+  const storyYear = new Map(w.story ?? []);
+  const orders = [w.path && ['path', w.pathLabel ?? 'סדר מומלץ'], w.story && ['story', 'סדר הסיפור'], ['release', 'סדר יציאה']].filter(Boolean);
+  const inOrder = (t) => ui.order !== 'story' || storyYear.has(t.id);
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let first = true;
 
@@ -94,19 +101,18 @@ export function mountFranchise(root, { store, params, progress }) {
   root.innerHTML = `
     ${pagetopHTML(w.id, { label: w.label, button: '<button type="button" class="px-btn" data-action="world" data-ref="world" data-focus-key="world"></button>' })}
     <section class="sw-progress card reveal">
-      <div class="sw-progress__meters sw-progress__meters--fit" style="--n:${types.length + 1}">
-        ${types.map((c) => meter(c, CATEGORY_MAP[c].label, CATEGORY_MAP[c].icon, TINT[c])).join('')}
+      <div class="sw-progress__meters sw-progress__meters--fit${w.groups ? ' sw-progress__meters--named' : ''}" style="--n:${parts.length + 1}">
+        ${parts.map((p) => meter(p.id, p.label, p.icon, p.color)).join('')}
         ${meter('all', 'כל העולם', 'sparkle', TINT[w.id])}
       </div>
-      <p class="fr-bonus" data-ref="bonus"></p>
+      <p class="fr-bonus"><span data-ref="bonus"></span>${w.link ? `<a class="link-btn" href="${w.link[1]}" target="_blank" rel="noopener noreferrer">${w.link[0]} ${icon('external', { size: 12 })}</a>` : ''}</p>
     </section>
     <div class="toolbar fr-toolbar reveal">
-      <div class="tabs" role="group" aria-label="סוג">
-        ${['all', ...types].map((c) => `<button type="button" class="tab" data-action="type" data-type="${c}">${c === 'all' ? 'הכל' : CATEGORY_MAP[c].label}<span class="tab__count">${c === 'all' ? w.titles.length : w.titles.filter((t) => t.category === c).length}</span></button>`).join('')}
+      <div class="tabs${w.groups ? ' fr-tabs--named' : ''}" role="group" aria-label="סוג">
+        ${[{ id: 'all', label: 'הכל' }, ...parts].map((p) => `<button type="button" class="tab" data-action="type" data-type="${p.id}">${p.label}<span class="tab__count"></span></button>`).join('')}
       </div>
-      ${w.path ? `<div class="tabs" role="group" aria-label="סדר">
-        <button type="button" class="tab" data-action="order" data-order="path">סדר מומלץ</button>
-        <button type="button" class="tab" data-action="order" data-order="release">סדר יציאה</button>
+      ${orders.length > 1 ? `<div class="tabs" role="group" aria-label="סדר">
+        ${orders.map(([id, label]) => `<button type="button" class="tab" data-action="order" data-order="${id}">${label}</button>`).join('')}
       </div>` : ''}
     </div>
     <div class="fr-list" data-ref="list"></div>`;
@@ -124,20 +130,20 @@ export function mountFranchise(root, { store, params, progress }) {
       waiting ? `<span class="tag">${dateLabel(release)}${countdown(release) ? ` · ${countdown(release)}` : ''}</span>` : '',
       t.active ? `<span class="tag tag--live"><i></i>${DOING[t.category]}</span>` : '',
       item && !t.done && !t.active ? `<span class="tag">${icon('bookmark', { size: 12 })}ברשימה · ${STATUS_MAP[item.status].label}</span>` : '',
-      t.via ? `<span class="tag" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item))}</bdi></span>` : '',
+      t.via ? `<span class="tag fr-via" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item).replace(/ – [^–]+$/, ''))}</bdi></span>` : '',
       item ? ratingBadge(item.rating) : '',
     ].join('');
-    const name = `<bdi>${esc(t.title.replace(/ – [^–]+$/, ''))}</bdi>`;
+    const name = `<bdi>${esc(t.title.replace(/ – [^–]+$/, '').replace(/ \(\d{4}\)$/, '').replace(/^Marvel's /, ''))}</bdi>`;
     const art = poster(item && !t.via ? item : { category: t.category, title: t.title, poster: t.poster });
     const btn = (action, on, ic, label) => `<button type="button" class="sw-btn sw-btn--${action === 'done' ? 'watched' : 'watching'}" data-action="${action}" data-id="${id}" data-focus-key="${action}-${id}" aria-pressed="${on}" aria-label="${label}: ${esc(t.title)}">${icon(ic, { size: 14 })}<span>${label}</span></button>`;
     const add = item ? '' : `<button type="button" class="sw-btn" data-action="list" data-id="${id}" data-focus-key="list-${id}" aria-label="${waiting ? 'מחכים לזה' : 'לרשימה'}: ${esc(t.title)}">${icon(waiting ? 'hourglass' : 'bookmark', { size: 14 })}<span>${waiting ? 'מחכים לזה' : 'לרשימה'}</span></button>`;
     return `
-      <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" style="--i:${Math.min(n, 14)};--tone:${TINT[t.category]}">
-        <div class="sw-item__rail"><span class="sw-item__n">${n + 1}</span><span class="sw-item__year">${t.date.slice(0, 4)}</span></div>
+      <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" style="--i:${Math.min(n, 14)};--tone:${toneOf(t)}">
+        <div class="sw-item__rail"><span class="sw-item__n">${n + 1}</span><span class="sw-item__year">${ui.order === 'story' ? storyYear.get(t.id) || '—' : t.date.slice(0, 4)}</span></div>
         ${item ? `<a class="sw-item__poster" href="#/i/${encodeURIComponent(item.id)}" tabindex="-1" aria-hidden="true">${art}</a>` : `<span class="sw-item__poster">${art}</span>`}
         <div class="sw-item__main">
           <h3 class="sw-item__title">${item ? `<a href="#/i/${encodeURIComponent(item.id)}">${name}</a>` : name}</h3>
-          <p class="fr-he">${t.he}</p>
+          ${t.he ? `<p class="fr-he">${esc(t.he)}</p>` : ''}
           <div class="sw-item__tags">${tags}</div>
           ${item && t.active && !t.via ? progressLine(item) : ''}
         </div>
@@ -146,12 +152,15 @@ export function mountFranchise(root, { store, params, progress }) {
   }
 
   function listHTML(titles) {
-    const show = (t) => ui.type === 'all' || t.category === ui.type;
+    const show = (t) => ui.type === 'all' || partOf(w, t) === ui.type;
     let n = 0;
     if (ui.order === 'release') {
       return `<div class="sw-list">${titles.filter(show).sort((a, b) => a.date.localeCompare(b.date)).map((t) => row(t, n++)).join('')}</div>`;
     }
     const byId = new Map(titles.map((t) => [t.id, t]));
+    if (ui.order === 'story') {
+      return `<p class="fr-note">${w.storyNote}</p><div class="sw-list">${w.story.map(([id]) => byId.get(id)).filter(show).map((t) => row(t, n++)).join('')}</div>`;
+    }
     return w.path.map(([name, why, ids]) => {
       const part = ids.map((id) => byId.get(id)).filter(show);
       if (!part.length) return '';
@@ -165,7 +174,7 @@ export function mountFranchise(root, { store, params, progress }) {
   function render(state) {
     const all = worldStats(state, w);
     updatePagehead(root, all);
-    for (const c of [...types, 'all']) {
+    for (const c of [...parts.map((p) => p.id), 'all']) {
       const s = c === 'all' ? all : worldStats(state, w, c);
       ref(`n-${c}`).textContent = `${s.completed}/${s.total}`;
       ref(`p-${c}`).textContent = ` · ${s.percent}%`;
@@ -177,7 +186,10 @@ export function mountFranchise(root, { store, params, progress }) {
     button.classList.toggle('px-btn--primary', !on);
     button.setAttribute('aria-pressed', String(on));
     button.textContent = on ? '✓ בעולמות שלי' : '+ לעולמות שלי';
-    root.querySelectorAll('[data-type]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.type === ui.type)));
+    root.querySelectorAll('[data-type]').forEach((b) => {
+      b.setAttribute('aria-selected', String(b.dataset.type === ui.type));
+      b.querySelector('.tab__count').textContent = w.titles.filter((t) => inOrder(t) && (b.dataset.type === 'all' || partOf(w, t) === b.dataset.type)).length;
+    });
     root.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.order === ui.order)));
     root.querySelectorAll('.fr-toolbar .tab').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('aria-selected')));
     const list = ref('list');

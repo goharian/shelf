@@ -18,7 +18,8 @@ for (const w of FRANCHISES) {
   ok(`${w.id}: the path has every title once`, w.path.flatMap((p) => p[2]).sort().join() === [...ids].sort().join());
   ok(`${w.id}: every title finds itself, and only itself`, w.titles.every((t) => {
     const hit = worldTitles({ items: [normalizeItem(toListItem({ ...t, upcoming: t.date > DAY }, 'completed'))] }, w, DAY).filter((x) => x.item);
-    return hit.length === 1 && hit[0].id === t.id && !hit[0].via;
+    const own = hit.filter((x) => !x.via);
+    return own.length === 1 && own[0].id === t.id && hit.filter((x) => x.via).map((x) => x.id).join() === w.titles.filter((x) => t.includes?.includes(x.id)).map((x) => x.id).join();
   }));
 }
 
@@ -37,6 +38,22 @@ ok('season in a series name', found(['tv', 'The Rings of Power (עונה 3)']) =
 ok('an item knows its world', worldOf({ category: 'books', title: 'The Silmarillion' })?.id === 'middle-earth' && worldOf({ category: 'books', title: 'Dune' }) === null);
 const two = worldTitles(state(['books', 'The Lord of the Rings', 'completed'], ['books', 'The Two Towers', 'in_progress']), W, DAY);
 ok('its own entry wins over the set', two.find((t) => t.id === 'towers').active && two.find((t) => t.id === 'king').done && two.find((t) => t.id === 'king').via);
+
+// ---- Marvel and the Cosmere
+const inWorld = (id, ...items) => worldTitles(state(...items), FRANCHISE_MAP[id], DAY).filter((t) => t.item).map((t) => t.id).join();
+ok('names without a year', inWorld('marvel', ['movies', 'Iron Man'], ['movies', 'ספיידרמן'], ['movies', 'The Avengers']) === 'iron-man,avengers,spider-1');
+ok('a remake from another year is something else', inWorld('marvel', ['movies', 'Fantastic Four (2015)'], ['movies', 'The Punisher (2004)']) === '');
+ok('old and new series are apart', inWorld('marvel', ['tv', 'Daredevil']) === 'daredevil' && inWorld('marvel', ['tv', 'Daredevil: Born Again']) === 'born-again');
+ok('sequels are not the first film', inWorld('marvel', ['movies', 'Iron Man 2']) === 'iron-man-2' && inWorld('marvel', ['movies', 'Deadpool 2']) === 'deadpool-2');
+ok('a title without a Hebrew name matches nothing by accident', inWorld('cosmere', ['books', 'Dune – Frank Herbert']) === '');
+ok('a collection covers what is in it', inWorld('cosmere', ['books', 'Arcanum Unbounded', 'completed']) === 'emperor,secret-history,arcanum,edgedancer');
+for (const w of FRANCHISES) {
+  const ids = new Set(w.titles.map((t) => t.id));
+  ok(`${w.id}: story order and groups fit the titles`, (w.story ?? []).every(([id]) => ids.has(id)) && new Set((w.story ?? []).map(([id]) => id)).size === (w.story ?? []).length && (!w.groups || w.titles.every((t) => w.groups.some(([g]) => g === t.group))));
+  ok(`${w.id}: has a trophy`, w.trophy?.length === 2);
+}
+const cos = state(['books', 'The Well of Ascension', 'completed'], ['books', 'Elantris', 'completed']);
+ok('progress by group', worldStats(cos, FRANCHISE_MAP.cosmere, 'mistborn', DAY).completed === 1 && worldStats(cos, FRANCHISE_MAP.cosmere, null, DAY).completed === 2);
 
 // ---- Progress
 const s = worldStats(state(['books', 'The Hobbit', 'completed'], ['books', 'Unfinished Tales', 'completed']), W, null, DAY);
