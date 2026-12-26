@@ -17,6 +17,7 @@ const TOP_FAR = 20;
 const MAX_UNDATED = 100; // games that were announced without any date
 const TOP_UNDATED = 40;
 const UNDATED = '9999-12-31'; // sorts after everything; with precision 'none'
+const EROTIC = 42; // IGDB's theme; such games are left out, whichever source knows them
 const STALE_DAYS = 730; // announced once and not touched since: probably forgotten
 const IMG = 'https://image.tmdb.org/t/p/w342';
 const NOT_SERIES = '10763,10764,10766,10767'; // news, reality, soap, talk
@@ -211,21 +212,21 @@ async function igdbGames() {
   // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
   const list = await getJSON('https://api.igdb.com/v4/games', headers, {
     method: 'POST',
-    body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format;
+    body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format,themes;
       where first_release_date >= ${sec(FROM)} & first_release_date <= ${sec(TO, '23:59:59')} & hypes > 0 & game_type = (0,4,8,9,10);
       sort hypes desc; limit 500;`,
   });
   // Announced, with no date at all.
   const undated = await getJSON('https://api.igdb.com/v4/games', headers, {
     method: 'POST',
-    body: `fields name,url,hypes,cover.image_id,platforms.abbreviation,game_status.status,updated_at;
+    body: `fields name,url,hypes,cover.image_id,platforms.abbreviation,game_status.status,updated_at,themes;
       where first_release_date = null & version_parent = null & hypes > 0 & game_type = (0,4,8,9,10);
       sort hypes desc; limit 500;`,
   });
   const entry = (g, date, precise) => ({
     id: `igdb-${g.id}`, type: 'games', title: g.name, original: g.name, date, precision: precise,
     poster: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
-    platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url,
+    platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url, adult: (g.themes ?? []).includes(EROTIC),
   });
   const fresh = sec(day(-STALE_DAYS));
   const dated = list.map((g) => {
@@ -300,13 +301,14 @@ export async function games(previous = []) {
       const same = byKey.get(gameKey(g.title));
       if (!same) { byKey.set(gameKey(g.title), { ...g, score }); continue; }
       same.score += score;
+      same.adult ||= g.adult;
       same.poster ??= g.poster;
       if (!same.platforms.length) same.platforms = g.platforms;
       if (EXACT.indexOf(g.precision) > EXACT.indexOf(same.precision)) Object.assign(same, { date: g.date, precision: g.precision });
       if (g.title.length < same.title.length) Object.assign(same, { title: g.title, original: g.original }); // "Exodus", not "Exodus (Studio)"
     }
   }
-  return [...byKey.values()];
+  return [...byKey.values()].filter((g) => !g.adult).map(({ adult: _, ...g }) => g);
 }
 
 // ---------- Put together ----------
