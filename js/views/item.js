@@ -26,6 +26,7 @@ import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { TINT, pixelIcon, worldLogo } from '../pixel/theme.js';
 
 export const categoryHref = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
+const HEBREW = /[א-ת]/;
 const TRAILER = { movies: 'trailer', tv: 'trailer', games: 'game trailer', starwars: 'trailer' };
 
 /** An item or a Star Wars title by id, with its category. */
@@ -189,7 +190,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function aboutHTML(e, state) {
     const at = spot(e);
     const known = at && details?.key === at.title.id && details.about ? { text: details.about, url: sourcePage(at.title)?.url, src: sourcePage(at.title)?.site } : null;
-    const a = known ?? (e.guest ? (guestAbout === null ? {} : guestAbout) : savedAbout(state, e));
+    const looked = e.guest ? (guestAbout === null ? {} : guestAbout) : savedAbout(state, e);
+    const a = known && (HEBREW.test(known.text) || !HEBREW.test(looked?.text ?? '')) ? known : looked;
     const body = a?.text
       ? `<p dir="auto">${esc(a.text)}</p>${a.url ? `<a class="link-btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">עוד ב-${esc(a.src)} ${icon('external', { size: 12 })}</a>` : ''}`
       : a ? '<p class="muted">לא נמצא תקציר לכותר הזה.</p>'
@@ -200,7 +202,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
 
   async function loadAbout() {
     const e = entity();
-    if (!e || !hasAbout(e) || (spot(e) && (!details || details.wait || details.about)) || aboutState === 'loading') return; // the daily job's summary comes first
+    if (!e || !hasAbout(e) || (spot(e) && (!details || details.wait || HEBREW.test(details.about))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English
     if (e.guest ? guestAbout !== undefined : savedAbout(store.getState(), e)) return;
     aboutState = 'loading';
     try { if (e.guest) guestAbout = await findAbout(e); else await lookupAbout(store, e); aboutState = ''; } catch { aboutState = 'failed'; }
