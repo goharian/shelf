@@ -9,6 +9,7 @@ import { dcDiorama } from './dc.js';
 import { witcherCard, potterCard, westerosCard, zeldaCard, fantasyCard } from './realms.js';
 import { duneCard, trekCard, huntCard, classicsCard, whoCard } from './cosmos.js';
 import { screenCard, creaturesCard, tournamentCard, neonCard } from './arcade.js';
+import { mansionCard, ringCard, galaxyCard, forestCard, rooftopsCard, sneakCard } from './legends.js';
 
 function flame(ctx, x, y, f, seed = 0) {
   const k = (f + seed) % 3;
@@ -36,6 +37,12 @@ export const DIORAMAS = {
   'pokemon': creaturesCard,
   'dragon-ball': tournamentCard,
   'ghost-in-the-shell': neonCard,
+  'resident-evil': mansionCard,
+  'halo': ringCard,
+  'mass-effect': galaxyCard,
+  'ghibli': forestCard,
+  'assassins-creed': rooftopsCard,
+  'metal-gear': sneakCard,
 
   // Ringworld: the ring arcs up into the sky, an armoured soldier keeps watch from a rock,
   // an alien cruiser drifts past and a nav marker bobs over the objective.

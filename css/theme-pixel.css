@@ -357,17 +357,8 @@ select option { background: var(--ink-2); }
 .tile__cover .poster { border-radius: 0; }
 .tile:hover .tile__cover { transform: translate(-2px, -2px); box-shadow: 0 -3px 0 var(--sc), 0 3px 0 var(--sc), -3px 0 0 var(--sc), 3px 0 0 var(--sc), 7px 7px 0 var(--hard); }
 .tile__cover::after { content: none; }
-.tile__status, .tile__rating { border-radius: 0; background: rgba(15, 12, 25, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 0 0 2px var(--edge); }
-/* The status and the rating are in a strip under the poster, which stays whole and in full colour. */
-.tile__strip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 4px 10px; background: var(--ink-3); border-top: 3px solid var(--sc); }
-.tile__strip .tile__status, .tile__strip .tile__rating { position: static; height: auto; padding: 0; background: none; box-shadow: none; font-size: 13px; }
-.tile__strip .tile__status { color: var(--sc); }
-.tile__strip .tile__status { width: auto; }
-.tile__strip .tile__status span { display: inline; }
+.tile__meta .tile__rating { position: static; height: auto; padding: 0; background: none; font-size: 13px; }
 .tile--done .tile__cover .poster__img.is-loaded { opacity: 1; }
-.tile__check { border-radius: 0; background: rgba(15, 12, 25, 0.88); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: 0 0 0 2px var(--edge); }
-.tile__check:hover { background: #2f5a34; }
-.tile__check[aria-pressed="true"] { background: var(--done); color: #0e2a10; box-shadow: 0 0 0 2px #4f9c4c; }
 .tile__title { font-weight: 600; }
 
 /* List rows */
@@ -507,6 +498,26 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .timebox__note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--text-3); }
 .time-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .tile__meta { flex-wrap: wrap; }
+.tile__card { box-shadow: var(--frame3), 5px 5px 0 var(--hard); transition: transform 90ms steps(2), box-shadow 90ms steps(2); }
+.tile:hover .tile__card { transform: translate(-2px, -2px); box-shadow: 0 -3px 0 var(--sc), 0 3px 0 var(--sc), -3px 0 0 var(--sc), 3px 0 0 var(--sc), 7px 7px 0 var(--hard); }
+.tile__card .tile__cover, .tile:hover .tile__card .tile__cover { box-shadow: none; transform: none; }
+/* One row under the poster: the status, which is also the checkbox, and a quiet bin. The poster stays whole. */
+.tile__bar { display: flex; border-top: 3px solid var(--sc); background: var(--ink-3); }
+.tile__done, .tile__remove { display: flex; align-items: center; min-width: 0; height: 34px; min-height: 0 !important; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: none; }
+.tile__done { flex: 1; gap: 8px; padding-inline: 9px 4px; font: 600 13px var(--font); color: var(--sc); white-space: nowrap; }
+.tile__done i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; box-shadow: inset 0 0 0 2px currentColor; }
+.tile__done i .icon { opacity: 0; }
+.tile__done:hover { background: #2d2840; }
+.tile__done:hover i .icon { opacity: 0.6; }
+.tile__done[aria-pressed="true"] i { background: var(--done); color: #0e2a10; box-shadow: none; }
+.tile__done[aria-pressed="true"] i .icon { opacity: 1; }
+.tile__remove { flex: 0 0 34px; width: 34px; justify-content: center; color: var(--text-3); }
+.tile__yes, .tile__no { display: flex; align-items: center; justify-content: center; gap: 5px; height: 40px; min-width: 0; padding: 0; border: 0; cursor: pointer; font: 700 13px var(--font); white-space: nowrap; }
+.tile__yes { flex: 1; background: #a8323d; color: #fff; }
+.tile__no { flex: 0 0 40px; background: var(--ink-3); color: var(--text); }
+.tile__bar .tile__remove:hover { background: #4a2029; color: #ff8d94; }
+.tile__bar button:focus-visible { outline-offset: -3px; }
+.ipage__remove { color: var(--danger); }
 [data-hours-field][hidden] { display: none; }
 
 /* ---------- Coming soon ---------- */
@@ -1137,8 +1148,9 @@ a.tile__cover, span.tile__cover { display: block; }
   .tab, .view-toggle__btn { height: 40px; }
   .season { min-width: 38px; min-height: 38px; }
   .seasons { gap: 7px; }
-  .tile__check { width: 34px; height: 34px; top: 5px; inset-inline-start: 5px; }
-  .tile__check::after { content: ''; position: absolute; inset: -5px; }
+  .tile__done, .tile__remove { height: 40px; }
+  .tile__done { gap: 5px; padding-inline: 5px 0; font-size: 12.5px; }
+  .tile__remove { flex-basis: 30px; width: 30px; min-width: 0 !important; }
   .ipage__world, .link-btn { min-height: 36px; align-items: center; }
   .rate span { min-height: 40px; }
   .fr-stage__head h2 button, .timebox__worlds a { min-height: 44px; }

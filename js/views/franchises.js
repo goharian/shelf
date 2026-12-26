@@ -93,6 +93,7 @@ export function mountFranchise(root, { store, params, progress }) {
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let first = true;
 
+  const counted = parts.filter((p) => w.titles.some((t) => t.category === p.id && !t.bonus)); // no bar for what is only a bonus
   const meter = (id, label, iconName, color) => `
     <div class="sw-meter" style="--mc:${color}">
       <div class="sw-meter__head">
@@ -105,8 +106,8 @@ export function mountFranchise(root, { store, params, progress }) {
   root.innerHTML = `
     ${pagetopHTML(w.id, { label: w.label, button: '<button type="button" class="px-btn" data-action="world" data-ref="world" data-focus-key="world"></button>' })}
     <section class="sw-progress card reveal">
-      <div class="sw-progress__meters sw-progress__meters--fit" style="--n:${parts.length + 1}">
-        ${parts.map((p) => meter(p.id, p.label, p.icon, p.color)).join('')}
+      <div class="sw-progress__meters sw-progress__meters--fit" style="--n:${counted.length + 1}">
+        ${counted.map((p) => meter(p.id, p.label, p.icon, p.color)).join('')}
         ${meter('all', 'כל העולם', 'sparkle', TINT[w.id])}
       </div>
       <p class="fr-bonus"><span data-ref="bonus"></span>${w.link ? `<a class="link-btn" href="${w.link[1]}" target="_blank" rel="noopener noreferrer">${w.link[0]} ${icon('external', { size: 12 })}</a>` : ''}</p>
@@ -130,7 +131,7 @@ export function mountFranchise(root, { store, params, progress }) {
     const cat = CATEGORY_MAP[t.category];
     const id = esc(t.id);
     const waiting = t.upcoming && !t.done;
-    const release = { date: t.date, precision: 'day' };
+    const release = { date: t.date, precision: t.precision ?? 'day' };
     const tags = [
       `<span class="tag fr-type">${icon(cat.icon, { size: 12 })}${cat.singular}</span>`,
       seasonsOf(t) ? `<span class="tag">${seasonsText(seasonsOf(t))}</span>` : '',
@@ -207,7 +208,7 @@ export function mountFranchise(root, { store, params, progress }) {
   function render(state) {
     const all = worldStats(state, w);
     updatePagehead(root, all);
-    for (const c of [...parts.map((p) => p.id), 'all']) {
+    for (const c of [...counted.map((p) => p.id), 'all']) {
       const s = c === 'all' ? all : worldStats(state, w, c);
       ref(`n-${c}`).textContent = `${s.completed}/${s.total}`;
       ref(`p-${c}`).textContent = ` · ${s.percent}%`;

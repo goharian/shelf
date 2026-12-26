@@ -96,7 +96,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const whole = time && time.left >= time.total; // not started: the real length, when known, is better than an estimate
     const makers = { movies: 'בימוי', tv: 'יצירה', games: 'פיתוח' }[e.category];
     const facts = [
-      at ? [e.status === 'future' ? 'יציאה' : e.category === 'tv' ? 'שידור ראשון' : 'יצא', e.status === 'future' ? dateLabel({ date: at.title.date, precision: 'day' }) : at.title.date.slice(0, 4)] : null,
+      at ? [e.status === 'future' ? 'יציאה' : e.category === 'tv' ? 'שידור ראשון' : 'יצא', e.status === 'future' ? dateLabel({ date: at.title.date, precision: at.title.precision ?? 'day' }) : at.title.date.slice(0, 4)] : null,
       d?.minutes ? ['אורך', formatExact(d.minutes)] : null,
       isSw ? ['יצא לראשונה', e.released.slice(0, 4)] : null,
       e.release && e.status === 'future' && !at ? ['יציאה', `${dateLabel(e.release)}${isOut(e.release) ? ' · כבר יצא!' : countdown(e.release) ? ` · ${countdown(e.release)}` : ''}`] : null,
@@ -142,6 +142,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
           ${source}
           ${!isSw && !e.guest && e.status === 'future' ? remindButton({ title: displayTitle(e), release: e.release, id: e.id }, { cls: 'px-btn' }) : ''}
           ${e.guest ? '' : `<button type="button" class="px-btn" data-action="edit" data-focus-key="edit">${icon('pencil', { size: 14 })}<span>עריכה</span></button>`}
+          ${isSw || world ? '' : `<button type="button" class="px-btn ipage__remove" data-action="remove">${icon('trash', { size: 14 })}<span>הסרה מהרשימה</span></button>`}
         </div>
       </div>`;
   }
@@ -324,7 +325,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function remove() {
     const out = isSw ? store.removeSwTitle(id) : store.removeItem(id);
     if (!out) return;
-    toast(`"${displayTitle(out.removed)}" נמחק`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
+    toast(`"${displayTitle(out.removed)}" הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
   }
 
   async function edit() {
@@ -351,6 +352,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (action === 'progress') progress.edit(id);
     else if (action === 'progress-bump') progress.bump(id);
     else if (action === 'edit') edit();
+    else if (action === 'remove') { saveNotes(); remove(); }
     else if (action === 'about') { aboutState = ''; loadAbout(); renderAbout(); }
     else if (action === 'add-album') addAlbum(el.dataset.name);
     else if (action === 'more-all') { more.all = true; renderMore(); }

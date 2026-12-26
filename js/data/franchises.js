@@ -100,7 +100,7 @@ export function worldStats(state, world, part = null, day) {
 /** A new list entry for a title. One that isn't out yet waits for its release date. */
 export function toListItem(t, status) {
   const base = { category: t.category, title: t.title, status, poster: t.poster ?? null };
-  return t.upcoming ? { ...base, status: 'future', release: { id: t.release ?? '', date: t.date, precision: 'day' } } : base;
+  return t.upcoming ? { ...base, status: 'future', release: { id: t.release ?? '', date: t.date, precision: t.precision ?? 'day' } } : base;
 }
 
 // ---------- Worlds the user turned on ----------

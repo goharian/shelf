@@ -65,11 +65,12 @@ function shell(cat, ui) {
     <div class="item-list" data-ref="list"></div>`;
 }
 
-const doneButton = (item, cls) => {
+/** The status is a checkbox: one press and it is completed. */
+const doneButton = (item) => {
   const done = item.status === 'completed';
-  return `<button type="button" class="${cls}" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="${cls}-${esc(item.id)}"
+  return `<button type="button" class="tile__done" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="done-${esc(item.id)}"
         aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
-        ${icon('check', { size: 14 })}
+        <i>${icon('check', { size: 14 })}</i><span>${STATUS_MAP[item.status].label}</span>
       </button>`;
 };
 
@@ -95,19 +96,22 @@ function seasonBadge(item, news) {
   return `<span class="season-badge ${out ? 'season-badge--out' : ''}" title="${dateLabel(n.release)}">${icon('sparkle', { size: 11, fill: true })}עונה ${n.season} ${out ? 'יצאה!' : `· ${countdown(n.release) || dateLabel(n.release)}`}</span>`;
 }
 
+const removeButton = (item, cls = '') => `<button type="button" class="icon-btn icon-btn--danger ${cls}" data-action="delete" data-id="${esc(item.id)}" aria-label="הסרה מהרשימה: ${esc(displayTitle(item))}" title="הסרה מהרשימה">${icon('trash', { size: 15 })}</button>`;
+
 function itemTile(item, i, media, news) {
   const done = item.status === 'completed';
   const s = STATUS_MAP[item.status];
   return `
     <article class="tile ${done ? 'tile--done' : ''}" style="--i:${Math.min(i, 18)};--sc:${s.color}" data-id="${esc(item.id)}">
+      <div class="tile__card">
       <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(displayTitle(item))}, לעמוד הפריט">
         ${poster(item, { cls: 'poster--fill' })}
-        <span class="tile__strip"><span class="tile__status">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>${item.rating ? `<span class="tile__rating">${icon('star', { size: 12, fill: true })}${item.rating}</span>` : ''}</span>
       </button>
-      ${doneButton(item, 'tile__check')}
+      <div class="tile__bar">${doneButton(item)}${removeButton(item, 'tile__remove')}</div>
+      </div>
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(displayTitle(item))}</bdi></p>
-        <div class="tile__meta">${priorityBadge(item.priority)}${seasonsTag(item, media)}${releaseBadge(item)}${timeBadge(item, media)}</div>
+        <div class="tile__meta">${priorityBadge(item.priority)}${item.rating ? `<span class="tile__rating">${icon('star', { size: 12, fill: true })}${item.rating}</span>` : ''}${seasonsTag(item, media)}${releaseBadge(item)}${timeBadge(item, media)}</div>
         ${seasonBadge(item, news)}
         ${progressLine(item, { compact: true })}
       </div>
@@ -143,7 +147,7 @@ function itemRow(item, i, media, news) {
         </button>
         <span class="sw-item__tools">
           <button type="button" class="icon-btn" data-action="edit" data-id="${id}" aria-label="עריכה: ${name}" title="עריכה">${icon('pencil', { size: 15 })}</button>
-          <button type="button" class="icon-btn icon-btn--danger" data-action="delete" data-id="${id}" aria-label="מחיקה: ${name}" title="מחיקה">${icon('trash', { size: 15 })}</button>
+          ${removeButton(item)}
         </span>
       </div>
     </article>`;
@@ -202,16 +206,35 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     }
   }
 
+  /** With a finger the bin is easily hit instead of the status, so the row asks first. "No" is where the bin was: a double tap removes nothing. */
+  let stopAsking = null;
+  function askRemove(bin, id) {
+    stopAsking?.();
+    const bar = bin.closest('.tile__bar');
+    const before = bar.innerHTML;
+    bar.classList.add('is-asking');
+    bar.innerHTML = `<button type="button" class="tile__yes" data-action="delete-yes" data-id="${esc(id)}">${icon('trash', { size: 14 })}<span>להסיר?</span></button><button type="button" class="tile__no" data-action="delete-no">לא</button>`;
+    bar.querySelector('.tile__no').focus({ preventScroll: true });
+    const timer = setTimeout(() => stopAsking?.(), 5000);
+    stopAsking = () => {
+      clearTimeout(timer);
+      stopAsking = null;
+      if (bar.querySelector('.tile__yes')) bar.innerHTML = before;
+      bar.classList.remove('is-asking');
+    };
+  }
+
   function remove(id) {
     const out = store.removeItem(id);
     if (!out) return;
-    toast(`"${displayTitle(out.removed)}" נמחק`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
+    toast(`"${displayTitle(out.removed)}" הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
   }
 
   async function onClick(e) {
     const el = e.target.closest('[data-action]');
     if (!el || el.tagName === 'SELECT') return;
     const { action, id } = el.dataset;
+    if (action !== 'delete-yes') stopAsking?.();
     if (action === 'add') {
       const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
@@ -231,6 +254,10 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     } else if (action === 'edit') {
       openEditor(id);
     } else if (action === 'delete') {
+      if (el.closest('.tile__bar') && window.matchMedia('(max-width: 720px), (hover: none)').matches) askRemove(el, id);
+      else remove(id);
+    } else if (action === 'delete-yes') {
+      stopAsking?.();
       remove(id);
     } else if (action === 'toggle-done') {
       const item = store.getState().items.find((i) => i.id === id);
@@ -295,6 +322,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     openEditor,
     destroy() {
       onSearch.cancel();
+      stopAsking?.();
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);

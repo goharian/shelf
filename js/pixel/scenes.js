@@ -12,6 +12,7 @@ import { DC_SCENE } from './dc.js';
 import { WITCHER_SCENE, POTTER_SCENE, WESTEROS_SCENE, ZELDA_SCENE, FANTASY_SCENE } from './realms.js';
 import { DUNE_SCENE, TREK_SCENE, HUNT_SCENE, CLASSICS_SCENE, WHO_SCENE } from './cosmos.js';
 import { SCREEN_SCENE, CREATURES_SCENE, TOURNAMENT_SCENE, NEON_SCENE } from './arcade.js';
+import { MANSION_SCENE, RING_SCENE, GALAXY_SCENE, FOREST_SCENE, ROOFTOPS_SCENE, SNEAK_SCENE } from './legends.js';
 
 const centerText = (ctx, W, str, y, c, bg = '#0b0a10') => {
   const w = textWidth(str); const x = Math.round((W - w) / 2);
@@ -45,6 +46,12 @@ export const SCENES = {
   'pokemon': CREATURES_SCENE,
   'dragon-ball': TOURNAMENT_SCENE,
   'ghost-in-the-shell': NEON_SCENE,
+  'resident-evil': MANSION_SCENE,
+  'halo': RING_SCENE,
+  'mass-effect': GALAXY_SCENE,
+  'ghibli': FOREST_SCENE,
+  'assassins-creed': ROOFTOPS_SCENE,
+  'metal-gear': SNEAK_SCENE,
 
   // =====================================================================================
   games: {
