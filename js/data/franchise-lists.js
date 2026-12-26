@@ -118,7 +118,7 @@ export const FRANCHISES = [
       ['born-again', 'tv', 'Daredevil: Born Again', 'דרדוויל: נולד מחדש', '2025-03-04'],
       ['thunderbolts', 'movies', 'Thunderbolts*', "ת'אנדרבולטס*", '2025-05-02', { also: ['The New Avengers'] }],
       ['ironheart', 'tv', 'Ironheart', 'איירון הארט', '2025-06-24'],
-      ['first-steps', 'movies', 'The Fantastic Four: First Steps', 'ארבעת המופלאים: צעדים ראשונים', '2025-07-25', { also: ['Fantastic Four: First Steps'] }],
+      ['first-steps', 'movies', 'The Fantastic Four: First Steps', 'ארבעת המופלאים: צעדים ראשונים', '2025-07-25', { also: ['Fantastic Four: First Steps', 'The Fantastic 4: First Steps'] }],
       ['eyes-wakanda', 'tv', 'Eyes of Wakanda', 'העיניים של ואקאנדה', '2025-08-01', { bonus: true, animated: true }],
       ['zombies', 'tv', 'Marvel Zombies', 'הזומבים של מארוול', '2025-09-24', { bonus: true, animated: true }],
       ['wonder-man', 'tv', 'Wonder Man', 'וונדר מן', '2026-01-27'],

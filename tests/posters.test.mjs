@@ -23,7 +23,7 @@ globalThis.fetch = async (u, o) => {
   if (p === '/3/search/movie') return json({ results: q.get('query') === 'Dune' ? [
     { id: 1, title: 'Dune World', release_date: '2021-01-01', poster_path: '/bad.jpg', vote_count: 9999 },
     { id: 2, title: 'Dune', release_date: '2021-09-15', poster_path: '/new.jpg', vote_count: 900 },
-    { id: 3, title: 'Dune', release_date: '1984-12-14', poster_path: '/old.jpg', vote_count: 90 }] : q.get('query') === 'Birds of Prey' ? [{ id: 5, title: 'Birds of Prey (and the Emancipation)', release_date: '2020-02-05', poster_path: '/birds.jpg', vote_count: 5 }, { id: 6, title: 'Birds of a Feather and Prey', release_date: '2019-01-01', poster_path: '/x.jpg', vote_count: 99 }] : [{ id: 4, title: 'Something Else', release_date: '2001-01-01', poster_path: '/no.jpg' }] });
+    { id: 3, title: 'Dune', release_date: '1984-12-14', poster_path: '/old.jpg', vote_count: 90 }] : q.get('query') === 'Birds of Prey' ? [{ id: 5, title: 'Birds of Prey (and the Emancipation)', release_date: '2020-02-05', poster_path: '/birds.jpg', vote_count: 5 }, { id: 7, title: 'Birds of Prey: World Premiere', release_date: '2020-02-01', poster_path: '/red-carpet.jpg', vote_count: 50 }, { id: 6, title: 'Birds of a Feather and Prey', release_date: '2019-01-01', poster_path: '/x.jpg', vote_count: 99 }] : [{ id: 4, title: 'Something Else', release_date: '2001-01-01', poster_path: '/no.jpg' }] });
   if (p === '/3/tv/77') return json({ seasons: [{ season_number: 0, air_date: '2020-01-01' }, { season_number: 1, air_date: '2021-11-06' }, { season_number: 2, air_date: '2024-11-09' }, { season_number: 3, air_date: '2099-01-01' }, { season_number: 4, air_date: null }] });
   if (p === '/3/search/tv') return json({ results: [{ id: 77, name: 'Arcane', first_air_date: '2021-11-06', poster_path: '/arcane.jpg' }] });
   if (p === '/v4/games') return json(o.body.includes('Pokémon Red') ? [{ name: 'Pokémon Red Version', url: 'https://www.igdb.com/games/pokemon-red-version', first_release_date: Date.parse('1996-02-27') / 1000, cover: { image_id: 'co1' } }] : []);
@@ -45,6 +45,8 @@ ok('a refusal keeps what there was', Object.keys(await collectPosters(posters, [
 ok('the site takes the posters', applyPosters(posters, [world]) && world.titles[0].poster === `${T}/new.jpg` && world.titles[3].poster === 'https://a.b/own.jpg');
 ok('nothing new, nothing to draw', !applyPosters(posters, [world]));
 ok('only the two known addresses', !applyPosters({ 'w/new': { p: 'https://evil.example/x.jpg', u: 'https://www.themoviedb.org.evil.example/movie/1' }, 'w/old': { p: 'javascript:alert(1)', u: 'javascript:alert(1)' }, 'w/show': { s: '<b>' } }, [world]));
+ok('a wrong page is searched again', !(await collectPosters({ 'w/new': { p: `${T}/x.jpg`, u: 'https://www.themoviedb.org/movie/1516738' } }, [world]))['w/new']);
+
 const [dune,, show, odd, red,, book] = world.titles;
 ok('page at the source, or a search there', sourcePage(dune).url.endsWith('/movie/2') && sourcePage(red).site === 'IGDB' && sourcePage(odd).url === 'https://www.themoviedb.org/search/movie?query=Nothing%20Like%20It' && sourcePage(book) === null);
 ok('seasons on the title', show.seasons === 2 && dune.seasons === undefined);

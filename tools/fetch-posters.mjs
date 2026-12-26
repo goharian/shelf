@@ -14,6 +14,10 @@ const bare = (s) => s.replace(/\s*\(\d{4}\)$/, '');
 const nameKey = (s) => plain(bare(s)).replace(/ version$/, '');
 const near = (date, year) => Math.abs(Number(String(date ?? '').slice(0, 4)) - year) <= 1;
 
+// Pages about a film that aren't the film; one that was already saved is searched again.
+const ABOUT = /\b(world premiere|making of|behind the scenes)\b/i;
+const WRONG = new Set(['https://www.themoviedb.org/movie/1516738']); // the premiere of "First Steps"
+
 /**
  * The candidate with the same name and about the same year; the exact year and the better known come first.
  * Without one, a longer name with all the same words from exactly that year ("Birds of Prey (and the …)").
@@ -26,7 +30,7 @@ export function pick(title, candidates) {
   const same = best(candidates.filter((c) => near(c.date, year) && c.names.some((n) => n && names.includes(nameKey(n)))));
   if (same) return same;
   const within = (short, long) => { const words = nameKey(long).split(' '); return short.split(' ').every((w) => words.includes(w)); };
-  return best(candidates.filter((c) => exact(c) && c.names.some((n) => n && names.some((own) => within(own, n))))) ?? null;
+  return best(candidates.filter((c) => exact(c) && !c.names.some((n) => ABOUT.test(n)) && c.names.some((n) => n && names.some((own) => within(own, n))))) ?? null;
 }
 
 const found = (c) => (c ? { ...(c.poster && { p: c.poster }), u: c.url } : null);
@@ -61,7 +65,7 @@ async function fromIgdb(title, headers) {
 export async function collectPosters(previous = {}, worlds = FRANCHISES) {
   const all = worlds.flatMap((w) => w.titles.map((t) => ({ ...t, key: posterId(w, t) })));
   // Files of earlier versions had only the poster's address.
-  const out = Object.fromEntries(all.filter((t) => previous[t.key]).map((t) => [t.key, typeof previous[t.key] === 'string' ? { p: previous[t.key] } : previous[t.key]]));
+  const out = Object.fromEntries(all.filter((t) => previous[t.key] && !WRONG.has(previous[t.key].u)).map((t) => [t.key, typeof previous[t.key] === 'string' ? { p: previous[t.key] } : previous[t.key]]));
   const missing = all.filter((t) => !out[t.key]?.u || !out[t.key].p);
   const run = async (label, list, limit, find) => {
     let n = 0;
