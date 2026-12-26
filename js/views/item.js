@@ -89,7 +89,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <span class="ipage__stars">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button type="button" class="${n <= (e.rating ?? 0) ? 'on' : ''}" data-action="rate" data-n="${n}" data-focus-key="rate-${n}" aria-label="${n} מתוך 10" aria-pressed="${n === e.rating}">${icon('star', { size: 20, fill: n <= (e.rating ?? 0) })}</button>`).join('')}</span></div>`;
     const trailer = TRAILER[cat.id] ? `<a class="px-btn" href="https://www.youtube.com/results?${new URLSearchParams({ search_query: `${e.title} ${TRAILER[cat.id]}` })}" target="_blank" rel="noopener noreferrer">${icon('play', { size: 14 })}<span>טריילר ביוטיוב</span></a>` : '';
     return `
-      <div class="ipage__poster ipage__poster--${posterShape(e.category)}">${poster(e, { cls: 'poster--fill' })}</div>
+      <div class="ipage__poster ipage__poster--${posterShape(e.category)}">${poster(e, { cls: 'poster--fill', large: true })}</div>
       <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
         <h1 class="ipage__title"><bdi>${esc(displayTitle(e))}</bdi></h1>

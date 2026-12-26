@@ -78,6 +78,7 @@ tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVma
                         .github/workflows/releases.yml, which saves releases.json on the `data` branch.
                         Repository secrets: TMDB_KEY, RAWG_KEY and optionally IGDB_ID + IGDB_SECRET
 tools/fetch-posters.mjs    Finds posters for the franchise titles (TMDB, IGDB), in the same daily job
+tools/fetch-games.mjs      Saves names and covers of known games (IGDB), for games people add; once a week, in the same job
 tools/fetch-watch.mjs      Collects what streaming services and stores in Israel have (JustWatch data through TMDB), in the
                         same daily job. Saved as small files under watch/ on the `data` branch
 tests/                Run with `npm test`; GitHub runs them on every update (.github/workflows/tests.yml)

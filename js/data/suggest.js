@@ -6,6 +6,7 @@
 import { WIKI, bareTitle, getJSON, isHebrew, plain, titleSearch, wikiQuery } from './wiki.js';
 import { suggestAlbums, suggestPodcasts } from './covers.js';
 import { itemTitle, daysUntil, dateLabel } from './releases.js';
+import { gameCovers } from './games.js';
 
 export const canSuggest = (category) => category in WIKI;
 const MAX = 7;
@@ -35,6 +36,18 @@ async function fromWikipedia(category, q, signal) {
         alt: en ? bareTitle(en) : '', poster: img && !/\.svg/i.test(img) ? img.split('?')[0] : null,
       };
     });
+}
+
+/** Wikipedia knows the names, IGDB has the covers. */
+async function gamesFromWikipedia(q, signal) {
+  const list = await fromWikipedia('games', q, signal);
+  return Promise.all(list.map(async (s) => {
+    for (const name of [s.alt, s.name].filter(Boolean)) {
+      const [cover] = await gameCovers(name, s.year || null).catch(() => []);
+      if (cover) return { ...s, poster: cover.url };
+    }
+    return s;
+  }));
 }
 
 async function fromTvmaze(q, signal) {
@@ -106,6 +119,7 @@ export async function suggest(category, text, { releases = [], signal, onList })
   const jobs = category === 'books' ? [fromOpenLibrary(q, signal)]
     : category === 'podcasts' ? [suggestPodcasts(q, signal), fromWikipedia(category, q, signal)]
     : category === 'albums' ? [albumsFromWikipedia(q, signal), suggestAlbums(q, signal)]
+      : category === 'games' ? [gamesFromWikipedia(q, signal)]
       : category === 'tv' ? [fromWikipedia(category, q, signal), fromTvmaze(q, signal)] : [fromWikipedia(category, q, signal)];
   // Show each source as it answers; the slow ones add to the list.
   const sofar = jobs.map(() => []);

@@ -87,6 +87,11 @@ export function createStore(adapter) {
       commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
       return item;
     },
+    /** A better picture found for an item. Hardly touches its time, so a real change on another device still wins. */
+    improvePoster(id, poster) {
+      const better = (i) => ({ ...i, poster, updatedAt: new Date((Date.parse(i.updatedAt) || 0) + 1).toISOString() });
+      if (state.items.some((i) => i.id === id)) commit({ ...state, items: state.items.map((i) => (i.id === id ? better(i) : i)) }, { media: true });
+    },
     /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
     revertStatus(before) {
       const list = before.category ? 'items' : 'starWars';

@@ -2,7 +2,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP } from '../data/constants.js';
-import { resolvePoster, lookupPoster, posterShape } from '../data/posters.js';
+import { resolvePoster, lookupPoster, largePoster, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 
@@ -100,30 +100,46 @@ export function animateIn(root) {
 /**
  * Poster frame. Shows the category artwork as a placeholder; the image fades in once loaded.
  * Unknown posters are marked pending and filled by hydratePosters() after render.
+ * `large`: the small picture shows at once, and a sharper copy takes its place when it arrives.
  */
-export function poster(entity, { cls = '', shape } = {}) {
+export function poster(entity, { cls = '', shape, large = false } = {}) {
   const cat = CATEGORY_MAP[entity.category];
   const url = resolvePoster(entity);
   const s = shape ?? posterShape(entity.category);
   return `<span class="poster poster--${s} ${url === undefined ? 'poster--pending' : ''} ${cls}" style="--c:${cat.color}"
-      data-pcat="${esc(entity.category)}" data-ptitle="${esc(entity.title)}" data-pformat="${esc(entity.format ?? '')}" aria-hidden="true">
+      data-pcat="${esc(entity.category)}" data-ptitle="${esc(entity.title)}" data-pformat="${esc(entity.format ?? '')}" ${large ? 'data-plarge' : ''} aria-hidden="true">
       <span class="poster__ph">${icon(cat.icon, { size: 20 })}</span>
-      ${url ? posterImg(url) : ''}
+      ${url ? posterImg(url, large) : ''}
     </span>`;
 }
 
-const posterImg = (url) => `<img class="poster__img" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+const sharp = new Set(); // large copies that already arrived
+function posterImg(url, large = false) {
+  const big = large ? largePoster(url) : null;
+  return `<img class="poster__img" src="${esc(sharp.has(big) ? big : url)}" ${big && !sharp.has(big) ? `data-large="${esc(big)}"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+}
+
+function sharpen(img) {
+  const big = img.dataset.large;
+  if (!big) return;
+  delete img.dataset.large;
+  const copy = new Image();
+  copy.referrerPolicy = 'no-referrer';
+  copy.onload = () => { sharp.add(big); if (img.isConnected) img.src = big; }; // on error the small one stays
+  copy.src = big;
+}
 
 /** Mark already-loaded images visible and look up any pending posters inside `root`. */
 export function hydratePosters(root) {
-  root.querySelectorAll('.poster__img').forEach(markIfLoaded);
+  root.querySelectorAll('.poster__img').forEach((img) => { markIfLoaded(img); sharpen(img); });
   root.querySelectorAll('.poster--pending').forEach((el) => {
     const entity = { category: el.dataset.pcat, title: el.dataset.ptitle, format: el.dataset.pformat || undefined };
     lookupPoster(entity).then((url) => {
       el.classList.remove('poster--pending');
       if (url && el.isConnected && !el.querySelector('.poster__img')) {
-        el.insertAdjacentHTML('beforeend', posterImg(url));
+        el.insertAdjacentHTML('beforeend', posterImg(url, 'plarge' in el.dataset));
         markIfLoaded(el.querySelector('.poster__img'));
+        sharpen(el.querySelector('.poster__img'));
       }
     });
   });

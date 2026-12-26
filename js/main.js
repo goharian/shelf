@@ -30,7 +30,7 @@ import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
 import { progressDialog } from './ui/progressDialog.js';
 import { progressView } from './data/progress.js';
-import { connectPosters } from './data/posters.js';
+import { connectPosters, upgradeGamePosters } from './data/posters.js';
 import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
 import { setupUpdates, checkNow } from './ui/updates.js';
@@ -306,6 +306,9 @@ createLengthFinder(store);
 
 // ---- Upcoming releases (after the first paint; the page also asks when opened) ----
 setTimeout(() => releases.refresh(), 4000);
+
+// ---- IGDB covers for games added before the site had them ----
+setTimeout(upgradeGamePosters, 8000);
 
 // ---- Cross-device sync ----
 sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()));

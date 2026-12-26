@@ -1,5 +1,6 @@
 // Poster / cover-art lookup using free, key-less public APIs:
-//   games, movies, Star Wars films → Wikipedia page images
+//   games                          → IGDB covers, from a weekly list (Wikipedia fallback), see games.js
+//   movies, Star Wars films        → Wikipedia page images
 //   TV series, Star Wars series    → TVmaze (Wikipedia fallback)
 //   books                          → Open Library covers (Wikipedia fallback)
 //   albums, podcasts               → see covers.js
@@ -12,6 +13,7 @@
 import { posterKey, readMedia } from './media.js';
 import { splitName } from './wiki.js';
 import { albumSources, podcastSources } from './covers.js';
+import { gameCovers, upgradeCovers } from './games.js';
 
 const LEGACY_CACHE_KEY = 'shelf.posters.v1';
 const CONCURRENCY = 3;
@@ -50,6 +52,21 @@ export function resolvePoster(entity) {
   const hit = readMedia(store?.getState().media, 'posters', key);
   if (hit) return hit.u;
   return failed.has(key) ? null : undefined;
+}
+
+/** Games from before the IGDB covers get theirs, quietly in the background. */
+export const upgradeGamePosters = () => upgradeCovers(store, { resolve: resolvePoster, save: (e, u) => store.putMedia('posters', posterKey(e), { u, t: Date.now() }) });
+
+/**
+ * The same picture, larger, for the page of one item. Null when the source has only the one size.
+ * Lists keep the small one, which is enough there.
+ */
+export function largePoster(url) {
+  const [, igdb] = String(url ?? '').match(/^https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_\w+\/(\w+)\.\w+$/) ?? [];
+  if (igdb) return `https://images.igdb.com/igdb/image/upload/t_1080p/${igdb}.jpg`;
+  const [, tmdb] = String(url ?? '').match(/^https:\/\/image\.tmdb\.org\/t\/p\/w(?:92|154|185|342|500)(\/[\w-]+\.\w+)$/) ?? [];
+  if (tmdb) return `https://image.tmdb.org/t/p/w780${tmdb}`;
+  return /^https:\/\/[\w.]*steamstatic\.com\/.*\/library_600x900\.jpg$/.test(url ?? '') ? url.replace('library_600x900.jpg', 'library_600x900_2x.jpg') : null;
 }
 
 /** Find the best automatic poster for an entity (deduplicated, rate-limited, cached). */
@@ -214,7 +231,7 @@ export async function searchPosters({ category, title, format }, limit = 8) {
   const L = limit;
   switch (category) {
     case 'games':
-      list = await collect(L, () => viaHebrew(main, 'משחק', pageImage), () => wikipediaExact(main, 'video game'), () => wikipedia(`${plain} video game`, L));
+      list = await collect(L, () => gameCovers(main), () => viaHebrew(main, 'משחק', async (en) => { const own = await gameCovers(en).catch(() => []); return own.length ? own : pageImage(en); }), () => wikipediaExact(main, 'video game'), () => wikipedia(`${plain} video game`, L));
       break;
     case 'movies':
       list = await collect(L, () => viaHebrew(main, 'סרט', pageImage), () => wikipediaExact(main, 'film'), () => wikipedia(`${plain} film`, L));

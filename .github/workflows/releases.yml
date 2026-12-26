@@ -19,7 +19,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -58,6 +58,14 @@ jobs:
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-posters.mjs out/posters.json
 
+      - name: Collect game covers # by itself, once a week
+        continue-on-error: true # the previous files stay
+        timeout-minutes: 8
+        env:
+          IGDB_ID: ${{ secrets.IGDB_ID }}
+          IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
+        run: node tools/fetch-games.mjs out/games
+
       - name: Save
         working-directory: out
         run: |
@@ -65,5 +73,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add releases.json watch
           if [ -f posters.json ]; then git add posters.json; fi
+          if ls games/*.json > /dev/null 2>&1; then git add games; fi
           git commit -m "Upcoming releases $(date -u +%F)"
           git push origin data
