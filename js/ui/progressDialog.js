@@ -8,14 +8,14 @@ import { icon } from './icons.js';
 import { openDialog } from './dialogs.js';
 
 /** Progress line for an active item: opens the update dialog; episodes also get a "+1" button. */
-export function progressLine(item, { n = 10, compact = false } = {}) {
+export function progressLine(item, { n = 10, compact = false, words = false } = {}) {
   const unit = PROGRESS_UNITS[item.category];
   if (!unit || item.status === 'completed') return '';
   const p = progressView(item);
   if (!p?.cur && item.status !== 'in_progress') return '';
   const id = esc(item.id);
   const plus = unit.step === 1 && !p?.atEnd
-    ? `<button type="button" class="prog__plus num" data-action="progress-bump" data-id="${id}" data-focus-key="bump-${id}" aria-label="עוד ${unit.label}: ${esc(item.title)}" title="עוד ${unit.label}">+1</button>` : '';
+    ? `<button type="button" class="prog__plus num" data-action="progress-bump" data-id="${id}" data-focus-key="bump-${id}" aria-label="עוד ${unit.label}: ${esc(item.title)}" title="עוד ${unit.label}">${words ? `<bdi dir="ltr">+1</bdi> ${unit.label}` : '+1'}</button>` : '';
   return `<span class="prog">
       <button type="button" class="prog__open" data-action="progress" data-id="${id}" data-focus-key="prog-${id}" title="עדכון התקדמות" aria-label="עדכון התקדמות: ${esc(item.title)}${p ? `, ${p.text}` : ''}">
         ${p ? `${p.percent !== null ? segBar(p.percent, n) : ''}<span class="prog__text" title="${p.text}">${compact ? p.text : p.where}</span>` : '<span class="prog__none">+ איפה עצרתי?</span>'}

@@ -2,6 +2,7 @@
 // the page head (icon, title, progress, add button).
 
 import { CATEGORY_MAP } from '../data/constants.js';
+import { icon } from '../ui/icons.js';
 import { say, chiptune } from '../ui/dialogue.js';
 import { SCENES } from '../pixel/scenes.js';
 import { mountBanner } from '../pixel/banner.js';
@@ -46,4 +47,18 @@ export function updatePagehead(root, s, { sw = false } = {}) {
 /** Start the banner animation; returns a disposer. */
 export function mountPagetop(root, id) {
   return mountBanner(root.querySelector('.banner'), SCENES[id], { say, extras: { chiptune } });
+}
+
+// ---- On a phone the filters wait behind one button (a wide screen shows them all, and no button) ----
+export const filterButton = () => `<button type="button" class="px-btn toolbar__more" data-action="filters" data-ref="filters" aria-expanded="false" aria-controls="filters">${icon('filter', { size: 16 })}<span>סינון</span><b class="num"></b></button>`;
+export function updateFilterButton(root, active) {
+  const b = root.querySelector('[data-ref="filters"]');
+  b.querySelector('b').textContent = active || '';
+  b.classList.toggle('is-on', active > 0);
+}
+export function toggleFilters(root) {
+  const b = root.querySelector('[data-ref="filters"]');
+  const open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', String(open));
+  b.closest('.toolbar').classList.toggle('is-open', open);
 }

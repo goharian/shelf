@@ -44,6 +44,16 @@ async function find(title) {
   return { name: show.name, year: show.premiered?.slice(0, 4) ?? '', season, total, seasons: season ? null : all, runtime: show.averageRuntime ?? show.runtime ?? 0, next: comingSeason(more, show.id) };
 }
 
+/** How many seasons a series has so far, or null when it isn't known (or the entry is one season of it). */
+export function seasonCount(e, media, today = new Date().toISOString().slice(0, 10)) {
+  if (e.format === 'series') return e.seasons.length;
+  if (e.category !== 'tv' || parseSeriesTitle(e.title).season) return null;
+  const { seasons, next } = readMedia(media, 'shows', showKey(e.title)) ?? {};
+  if (!seasons?.length) return null;
+  return seasons.length - (next?.s === seasons.length && next.d > today ? 1 : 0) || null; // announced, not out yet
+}
+export const seasonsText = (n) => (!n ? '' : n === 1 ? 'עונה אחת' : `${n} עונות`);
+
 const RECENT_DAYS = 60;
 /** The next season with a known date, or one that started in the last two months. */
 export function comingSeason({ episodes = [], seasons = [] }, id, today = new Date()) {

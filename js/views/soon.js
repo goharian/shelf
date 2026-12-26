@@ -3,7 +3,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP } from '../data/constants.js';
 import { buildSoon, byDate, countdown, dateLabel, itemTitle, monthName, toItem, RELEASE_TYPES } from '../data/releases.js';
-import { esc, renderInto, debounce } from '../ui/dom.js';
+import { esc, renderInto, debounce, prefersReducedMotion } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
@@ -15,7 +15,7 @@ import { createPort } from '../pixel/port.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { TINT, pixelIcon } from '../pixel/theme.js';
 
-const ui = { type: 'all', year: 'all', top: true, query: '' }; // survives navigation within the session
+const ui = { type: 'all', year: 'all', top: true, mine: false, query: '' }; // survives navigation within the session
 const EN_MONTH = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 const yearOf = (e) => e.release.date.slice(0, 4);
@@ -68,7 +68,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
   let stopEmpty = () => {};
   root.innerHTML = `
     <div class="pagetop reveal" style="--tint:${TINT.soon}">
-      <header class="banner" aria-label="נמל החלל">
+      <header class="banner banner--port" aria-label="נמל החלל">
         <canvas data-layer="bg" aria-hidden="true"></canvas><canvas data-layer="front" aria-hidden="true"></canvas>
         <div class="banner__spots" aria-hidden="true"></div>
       </header>
@@ -81,26 +81,28 @@ export function mountSoon(root, { store, openEntity, releases }) {
         <button type="button" class="px-btn px-btn--primary" data-action="add">+ הוספה ידנית</button>
       </section>
     </div>
-    <div data-ref="mine"></div>
     <div class="toolbar reveal">
       <label class="search">${icon('search', { size: 16 })}<span class="sr-only">חיפוש לפי שם</span>
         <input type="search" class="input" data-ref="q" placeholder="חיפוש בכל מה שעומד לצאת…" value="${esc(ui.query)}" autocomplete="off" dir="auto"></label>
       <div class="chips" data-ref="years" role="group" aria-label="שנה"></div>
       <div class="chips" data-ref="chips" role="group" aria-label="סוג"></div>
     </div>
+    <div data-ref="mine"></div>
+    <div class="jump" data-ref="jump" role="group" aria-label="קפיצה לחודש"></div>
     <div data-ref="list"></div>
     <footer class="soon__credits" data-ref="credits"></footer>`;
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
 
   function renderMine() {
-    const { mine, out } = data;
-    const first = mine.find((e) => e.release.precision === 'day');
+    const { out } = data;
+    const mine = data.mine.filter((e) => !ui.mine || ui.type === 'all' || e.type === ui.type);
+    const first = data.mine.find((e) => e.release.precision === 'day');
     ref('next').innerHTML = first
       ? `<span>ההמראה הבאה שלך</span><b><bdi>${esc(first.title)}</bdi></b><span class="soon__nextleft">${countdown(first.release)} · ${dateLabel(first.release)}</span>`
       : '<span>עוד לא בחרת למה לחכות. "מחכים לזה" מוסיף לבקלוג עם ספירה לאחור.</span>';
     renderInto(ref('mine'), `
       ${out.length ? `<section class="block"><div class="block__head"><h2>כבר יצא!</h2><span class="block__count num">${out.length}</span></div>${outRows(out)}</section>` : ''}
-      ${mine.length ? `<section class="block"><div class="block__head"><h2>הדברים שלי</h2><span class="block__count num">${mine.length}</span><span class="achsec__sub">מה שמחכים לו, ועונות חדשות של סדרות מהבקלוג</span></div>${grid(mine)}</section>` : ''}`);
+      ${mine.length ? `<section class="block"><div class="block__head"><h2>הדברים שלי</h2><span class="block__count num">${mine.length}</span><span class="achsec__sub">מה שמחכים לו, ועונות חדשות של סדרות מהבקלוג</span></div>${grid(mine)}</section>` : ui.mine ? '<p class="soon__msg">עוד לא בחרת למה לחכות. "מחכים לזה" ליד כל כותר מוסיף אותו לכאן.</p>' : ''}`);
     hydratePosters(ref('mine'));
   }
 
@@ -114,30 +116,44 @@ export function mountSoon(root, { store, openEntity, releases }) {
     renderInto(ref('years'), ['all', ...years].map((y) => chip(`data-action="year" data-year="${y}" data-focus-key="year-${y}"`, ui.year === y,
       `${y === 'all' ? 'כל השנים' : `<b class="soon__year">${y}</b>`} <span class="num">${count(ui.type, y)}</span>`)).join(''));
     renderInto(ref('chips'), `
+      ${chip('data-action="only-mine" data-focus-key="only-mine"', ui.mine, `${icon('hourglass', { size: 13 })}רק מה שמחכים לו <span class="num">${data.mine.length}</span>`)}
       ${['all', ...RELEASE_TYPES].map((t) => chip(`style="--tint:${TINT[t] ?? 'var(--ember)'}" data-action="type" data-type="${t}" data-focus-key="type-${t}"`, ui.type === t,
         `${t === 'all' ? '' : `<span class="soon__chipicon">${icon(CATEGORY_MAP[t].icon, { size: 15 })}</span>`}${t === 'all' ? 'הכול' : CATEGORY_MAP[t].label} <span class="num">${count(t)}</span>`)).join('')}
       ${chip('data-action="top" data-focus-key="top" title="רק הכותרים המוכרים ביותר מכל סוג"', ui.top && !q, `${icon('star', { size: 13 })}רק הבולטים`)}`);
+    if (ui.mine) { // only the block above
+      stopEmpty(); stopEmpty = () => {};
+      ref('list').innerHTML = ''; ref('jump').innerHTML = '';
+      return;
+    }
 
     // The coming year is split into months; later years are one section each, exact dates first.
     const near = String(new Date().getFullYear() + 1);
     const isExact = (e) => ['day', 'month'].includes(e.release.precision);
     const groups = new Map();
+    const short = new Map(); // what the jump button says
     const put = (title, e) => { if (!groups.has(title)) groups.set(title, []); groups.get(title).push(e); };
-    for (const e of [...matches].sort(byDate)) if (yearOf(e) <= near && isExact(e)) put(`${monthName(e.release.date)} ${yearOf(e)}`, e);
+    for (const e of [...matches].sort(byDate)) if (yearOf(e) <= near && isExact(e)) {
+      const title = `${monthName(e.release.date)} ${yearOf(e)}`;
+      short.set(title, monthName(e.release.date));
+      put(title, e);
+    }
     for (const y of years) {
       const rest = matches.filter((e) => yearOf(e) === y && (y > near || !isExact(e)));
       const title = y > near ? y : `עוד ב-${y}, בלי תאריך מדויק`;
+      short.set(title, y > near ? y : `${y} בלי תאריך`);
       rest.filter(isExact).sort(byDate).forEach((e) => put(title, e));
       rest.filter((e) => !isExact(e)).sort((x, z) => x.rank - z.rank).forEach((e) => put(title, e));
     }
-    const section = (title, list) => `<section class="block"><div class="block__head"><h2>${title}</h2><span class="block__count num">${list.length}</span></div>${grid(list)}</section>`;
+    const section = (title, list, i) => `<section class="block" data-group="${i}"><div class="block__head"><h2>${title}</h2><span class="block__count num">${list.length}</span></div>${grid(list)}</section>`;
     const { status } = releases.info();
-    let html = [...groups].map(([title, list]) => section(title, list)).join('');
+    let html = [...groups].map(([title, list], i) => section(title, list, i)).join('');
     if (!html) {
       html = data.all.length ? emptyScene('search', '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>')
         : status === 'loading' ? '<p class="soon__msg"><span class="spinner"></span>טוען את לוח ההמראות…</p>'
           : '<p class="soon__msg">לא הצלחתי לטעון את הרשימה. <button type="button" class="link-btn" data-action="retry">לנסות שוב</button></p>';
     }
+    const twice = (name) => [...short.values()].filter((x) => x === name).length > 1; // this December and the next
+    renderInto(ref('jump'), groups.size > 1 ? [...groups.keys()].map((title, i) => `<button type="button" class="chip" data-action="jump" data-to="${i}" data-focus-key="jump-${esc(title)}" aria-label="אל ${esc(title)}">${twice(short.get(title)) ? title : short.get(title)}</button>`).join('') : '');
     stopEmpty();
     renderInto(ref('list'), html);
     ref('list').className = 'soon__months';
@@ -171,7 +187,9 @@ export function mountSoon(root, { store, openEntity, releases }) {
       toast(`"${r.title}" נוסף ל${CATEGORY_MAP[r.type].label} כ"עתידי"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
     } else if (action === 'open') openEntity(el.dataset.cat, id);
     else if (action === 'release-out') moveOut(store, id);
-    else if (action === 'type') { ui.type = el.dataset.type; renderList(); }
+    else if (action === 'jump') root.querySelector(`[data-group="${el.dataset.to}"]`)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    else if (action === 'only-mine') { ui.mine = !ui.mine; renderMine(); renderList(); }
+    else if (action === 'type') { ui.type = el.dataset.type; if (ui.mine) renderMine(); renderList(); }
     else if (action === 'year') { ui.year = el.dataset.year; renderList(); }
     else if (action === 'top') { ui.top = ui.query ? true : !ui.top; ui.query = ''; ref('q').value = ''; renderList(); }
     else if (action === 'clear') { Object.assign(ui, { type: 'all', year: 'all', query: '', top: true }); ref('q').value = ''; renderList(); }

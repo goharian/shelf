@@ -241,7 +241,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
     <form class="modal__card" novalidate>
       ${head(isEdit ? 'עריכת פריט' : `הוספת ${CATEGORY_MAP[v.category]?.singular ?? 'פריט'}`)}
       <div class="modal__body">
-        ${posterField(v.poster)}
+        ${isEdit ? posterField(v.poster) : ''}
         <label class="field" data-artist-field ${MAKERS[v.category] ? '' : 'hidden'}>
           <span class="field__label" data-artist-label>${MAKERS[v.category]?.by ?? ''}</span>
           <input class="input" name="artist" value="${esc(names.artist)}" dir="auto" maxlength="150" autocomplete="off" placeholder="מתחילים להקליד ובוחרים מהרשימה">
@@ -264,6 +264,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           <span class="field__label">תאריך יציאה <span class="muted" data-release-note></span></span>
           <input class="input" name="releaseDate" type="date" value="${releaseDay(v.release)}">
         </label>
+        ${isEdit ? '' : `<details class="more-fields"><summary>${icon('chevronDown', { size: 16 })}<span>עוד פרטים</span><small>פוסטר, התקדמות, עדיפות, דירוג והערות</small></summary><div class="more-fields__in">${posterField(v.poster)}`}
         <div data-progress-slot>${progressFields(v.category, v.progress)}</div>
         <label class="field" data-hours-field>
           <span class="field__label">כמה שעות זה לוקח? <span class="muted" data-hours-auto></span></span>
@@ -281,6 +282,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           <span class="field__label">הערות אישיות</span>
           <textarea class="input" name="notes" rows="3" dir="auto" placeholder="מה חשוב לזכור? מי המליץ? איפה עצרתי?">${esc(v.notes)}</textarea>
         </label>
+        ${isEdit ? '' : '</div></details>'}
       </div>
       ${foot({ isEdit, saveLabel: isEdit ? 'שמירה' : 'הוספה' })}
     </form>`;

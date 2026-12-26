@@ -9,6 +9,7 @@ import { createCloud } from './data/cloud.js';
 import { FIREBASE_CONFIG } from './data/firebase-config.js';
 import { syncDialog } from './ui/syncDialog.js';
 import { renderSidebar } from './ui/sidebar.js';
+import { renderBottomNav, openLists } from './ui/bottomnav.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
 import { installPosterListeners } from './ui/components.js';
@@ -49,12 +50,18 @@ const el = {
   app: document.getElementById('app'),
   sidebar: document.getElementById('sidebar'),
   view: document.getElementById('view'),
+  bottomNav: document.getElementById('botnav'),
   importInput: document.getElementById('import-input'),
 };
 
 let current = null; // { key, view }
 const scrolls = new Map(); // where each page was, for coming back from an item
 const href = categoryHref;
+
+function renderNav(state) {
+  renderSidebar(el.sidebar, state, current?.nav, sync.getStatus());
+  renderBottomNav(el.bottomNav, current?.nav);
+}
 
 function parseRoute() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -96,7 +103,7 @@ function navigate({ replaced = false } = {}) {
   const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress, releases, sync });
   current = { key: route.key, nav: route.nav ?? route.key, view };
   document.title = `${route.title} · מדף`;
-  renderSidebar(el.sidebar, store.getState(), current.nav, sync.getStatus());
+  renderNav(store.getState());
   setNavOpen(false);
   window.scrollTo({ top: from?.startsWith('i:') && !route.key.startsWith('i:') ? scrolls.get(route.key) ?? 0 : 0 });
 }
@@ -154,7 +161,7 @@ store.subscribe((state, meta) => {
   current?.view.update(state, meta);
   const open = current?.key.startsWith('i:') && findEntity(state, current.key.slice(2));
   if (open) document.title = `${displayTitle(open)} · מדף`; // it may have been renamed
-  renderSidebar(el.sidebar, state, current?.nav, sync.getStatus());
+  renderNav(state);
 });
 
 // ---- Mobile navigation drawer ----
@@ -176,6 +183,8 @@ document.addEventListener('click', (e) => {
   switch (a.dataset.action) {
     case 'open-nav': setNavOpen(true); break;
     case 'close-nav': setNavOpen(false); break;
+    case 'lists': openLists(store.getState(), current?.nav); break;
+    case 'quick-add': addNew(); break;
     case 'export': setNavOpen(false); exportBackup(store); break;
     case 'import': setNavOpen(false); importBackup(store, el.importInput); break;
     case 'reset': setNavOpen(false); resetData(store); break;
@@ -299,7 +308,7 @@ navigate();
 
 // ---- Installable app + offline ----
 setupUpdates();
-setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()) });
+setupInstall({ onChange: () => renderNav(store.getState()) });
 
 // ---- Film lengths, book pages and episodes, for the time estimate ----
 createLengthFinder(store);
@@ -311,7 +320,7 @@ setTimeout(() => releases.refresh(), 4000);
 setTimeout(upgradeGamePosters, 8000);
 
 // ---- Cross-device sync ----
-sync.onStatus(() => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()));
+sync.onStatus(() => renderNav(store.getState()));
 sync.start();
 
 if (!store.isPersisting()) {

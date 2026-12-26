@@ -77,7 +77,7 @@ js/views/credits.js        Sources, rights and image removal requests; add new s
 tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVmaze, IGDB, RAWG, Wikidata). Run daily by
                         .github/workflows/releases.yml, which saves releases.json on the `data` branch.
                         Repository secrets: TMDB_KEY, RAWG_KEY and optionally IGDB_ID + IGDB_SECRET
-tools/fetch-posters.mjs    Finds posters for the franchise titles (TMDB, IGDB), in the same daily job
+tools/fetch-posters.mjs    Finds the franchise titles in TMDB and IGDB (poster, page, seasons), in the same daily job
 tools/fetch-games.mjs      Saves names and covers of known games (IGDB), for games people add; once a week, in the same job
 tools/fetch-watch.mjs      Collects what streaming services and stores in Israel have (JustWatch data through TMDB), in the
                         same daily job. Saved as small files under watch/ on the `data` branch

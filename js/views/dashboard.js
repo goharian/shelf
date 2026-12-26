@@ -5,7 +5,7 @@ import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
 import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } from '../data/selectors.js';
 import { esc, renderInto } from '../ui/dom.js';
-import { poster, hydratePosters } from '../ui/components.js';
+import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { icon } from '../ui/icons.js';
 import { toast } from '../ui/toast.js';
@@ -70,17 +70,16 @@ function questHTML(state) {
     const status = e.kind === 'sw' ? SW_LABEL.watching : STATUS_MAP[e.status].label;
     const doneLabel = e.kind === 'sw' ? 'נצפה' : 'הושלם';
     return `<li class="quest__row" style="--tint:${TINT[e.category]}">
-      <span class="quest__cursor" aria-hidden="true">▶</span>
-      ${poster(e)}
+      <a class="quest__poster" href="#/i/${encodeURIComponent(e.id)}" tabindex="-1" aria-hidden="true">${poster(e)}</a>
       <div class="quest__main"><a class="quest__text" href="#/i/${encodeURIComponent(e.id)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
         <span class="quest__title"><bdi>${esc(displayTitle(e))}</bdi></span>
-        <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
-      </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e)}</div>
-      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">✓ ${doneLabel}</button></span>
+        <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label}${seasonsTag(e, state.media, 'quest__seasons')}${e.kind === 'sw' && e.format === 'series' && e.seasons.length === 1 ? ' · עונה אחת' : ''} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
+      </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e, { words: true })}
+      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">${icon('check', { size: 14 })} ${doneLabel}</button></span></div>
     </li>`;
   }).join('');
   return `<div class="quest__frame">
-      <div class="quest__head"><h2>יומן משימות</h2><span class="quest__count num">${list.length} פעילות</span>
+      <div class="quest__head"><h2>ממשיכים מכאן</h2><span class="quest__count num">${list.length} פעילות</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
       ${list.length ? `<ul class="quest__list">${rows}</ul>` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
     </div>`;
@@ -217,12 +216,12 @@ function template(state, releases) {
       </div>
       <canvas data-layer="fx" aria-hidden="true"></canvas>
     </header>
+    <section class="block" data-ref="quest">${questHTML(state)}</section>
     <section class="hud px-frame" aria-label="התקדמות">
       <div class="hud__stats" data-ref="hud">${hudHTML(state)}</div>
       <button type="button" class="px-btn px-btn--primary hud__add" data-action="add">+ פריט חדש</button>
     </section>
     <div data-ref="syncnote"></div>
-    <section class="block" data-ref="quest">${questHTML(state)}</section>
     <section class="block" data-ref="soon">${soonBlock(state, releases)}</section>
     <section class="block" data-ref="time" aria-label="זמן שנשאר">${timeHTML(state)}</section>
     <section class="block">
@@ -306,7 +305,9 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   return {
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
+      const at = ref('quest').querySelector('.quest__list')?.scrollLeft; // on a phone the cards scroll sideways
       renderInto(ref('quest'), questHTML(state));
+      if (at) ref('quest').querySelector('.quest__list')?.scrollTo({ left: at, behavior: 'instant' });
       ref('time').innerHTML = timeHTML(state);
       renderSoon();
       CATEGORIES.forEach((c) => {
@@ -321,7 +322,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       hydratePosters(root);
     },
     /** Lengths found online arrived. */
-    updateMedia(state) { ref('time').innerHTML = timeHTML(state); },
+    updateMedia(state) { ref('time').innerHTML = timeHTML(state); refreshSeasons(ref('quest'), state); },
     summonDragon() { world.summonDragon(); },
     destroy() {
       root.removeEventListener('click', onClick);

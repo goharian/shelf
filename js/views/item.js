@@ -13,7 +13,7 @@ import { itemTime, timeText, formatExact } from '../data/time.js';
 import { posterShape } from '../data/posters.js';
 import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { hasAbout, lookupAbout, savedAbout } from '../data/about.js';
-import { parseSeriesTitle } from '../data/episodes.js';
+import { parseSeriesTitle, seasonCount } from '../data/episodes.js';
 import { savedTracks, lookupTracks } from '../data/tracks.js';
 import { albumsBy, joinAlbum, splitAlbum } from '../data/artists.js';
 import { hasWatch, searchUrl, whereToWatch } from '../data/watch.js';
@@ -76,6 +76,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       isSw ? ['יצא לראשונה', e.released.slice(0, 4)] : null,
       e.release && e.status === 'future' ? ['יציאה', `${dateLabel(e.release)}${isOut(e.release) ? ' · כבר יצא!' : countdown(e.release) ? ` · ${countdown(e.release)}` : ''}`] : null,
       time && time.left > 0 ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${timeText(e.category, time)}`] : null,
+      seasonCount(e, state.media) && !(isSw && e.seasons.length > 1) ? ['עונות', String(seasonCount(e, state.media))] : null,
       savedTracks(state, e)?.list.length ? ['שירים', String(savedTracks(state, e).list.length)] : null,
       e.completedAt ? ['הושלם', day(e.completedAt)] : null,
     ].filter(Boolean);

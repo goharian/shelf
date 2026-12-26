@@ -2,6 +2,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP } from '../data/constants.js';
+import { seasonCount, seasonsText } from '../data/episodes.js';
 import { resolvePoster, lookupPoster, largePoster, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
@@ -127,6 +128,16 @@ function sharpen(img) {
   copy.referrerPolicy = 'no-referrer';
   copy.onload = () => { sharp.add(big); if (img.isConnected) img.src = big; }; // on error the small one stays
   copy.src = big;
+}
+
+/** "5 seasons" on a series. Stays in the page while unknown, so refreshSeasons() can fill it in. */
+export const seasonsTag = (e, media, cls = 'seasons-n') => (e.category === 'tv' ? `<span class="${cls}" data-seasons="${esc(e.id)}">${seasonsText(seasonCount(e, media))}</span>` : '');
+export function refreshSeasons(root, state) {
+  for (const el of root.querySelectorAll('[data-seasons]')) {
+    const e = state.items.find((i) => i.id === el.dataset.seasons);
+    const text = e ? seasonsText(seasonCount(e, state.media)) : '';
+    if (el.textContent !== text) el.textContent = text;
+  }
 }
 
 /** Mark already-loaded images visible and look up any pending posters inside `root`. */

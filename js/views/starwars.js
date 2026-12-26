@@ -1,5 +1,6 @@
 import { SW_STATUSES } from '../data/constants.js';
 import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data/selectors.js';
+import { seasonsText } from '../data/episodes.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
@@ -70,7 +71,7 @@ function row(t, n) {
   const tags = [
     `<span class="tag tag--${t.format}">${icon(isSeries ? 'tv' : 'film', { size: 12 })}${isSeries ? 'סדרה' : 'סרט'}</span>`,
     t.animated ? '<span class="tag tag--anim">אנימציה</span>' : '',
-    isSeries && t.seasons.length > 1 ? `<span class="tag">${t.seasons.length} עונות</span>` : '',
+    isSeries ? `<span class="tag">${seasonsText(t.seasons.length)}</span>` : '',
     watching ? `<span class="tag tag--live"><i></i>צופה עכשיו</span>` : '',
   ].join('');
 

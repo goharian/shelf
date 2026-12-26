@@ -5,10 +5,10 @@ import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
-import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
+import { filterButton, updateFilterButton, toggleFilters, pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { itemTime, timeText } from '../data/time.js';
@@ -49,7 +49,8 @@ function shell(cat, ui) {
         <span class="sr-only">חיפוש לפי שם</span>
         <input type="search" class="input" data-ref="q" placeholder="חיפוש לפי שם…" value="${esc(ui.query)}" autocomplete="off" dir="auto">
       </label>
-      <div class="toolbar__filters">
+      ${filterButton()}
+      <div class="toolbar__filters" id="filters">
         ${select('status', 'סינון לפי סטטוס', [['all', 'כל הסטטוסים'], ...STATUSES.map((s) => [s.id, s.label])], ui.status)}
         ${select('priority', 'סינון לפי עדיפות', [['all', 'כל העדיפויות'], ...PRIORITIES.map((p) => [p.id, `עדיפות ${p.label}`])], ui.priority)}
         ${select('sort', 'מיון', Object.entries(SORTS).map(([k, s]) => [k, `מיון: ${s.label}`]), ui.sort)}
@@ -107,7 +108,7 @@ function itemTile(item, i, media, news) {
       ${doneButton(item, 'tile__check')}
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(displayTitle(item))}</bdi></p>
-        <div class="tile__meta">${priorityBadge(item.priority)}${releaseBadge(item)}${timeBadge(item, media)}</div>
+        <div class="tile__meta">${priorityBadge(item.priority)}${seasonsTag(item, media)}${releaseBadge(item)}${timeBadge(item, media)}</div>
         ${seasonBadge(item, news)}
         ${progressLine(item, { compact: true })}
       </div>
@@ -129,6 +130,7 @@ function itemRow(item, i, media, news) {
           ${statusSelect(item)}
           ${priorityBadge(item.priority)}
           ${ratingBadge(item.rating)}
+          ${seasonsTag(item, media)}
           ${releaseBadge(item)}
           ${timeBadge(item, media)}
           ${seasonBadge(item, news)}
@@ -162,6 +164,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
 
     const all = state.items.filter((i) => i.category === cat.id);
     const list = filterItems(all, { ...ui, category: cat.id });
+    updateFilterButton(root, (ui.status !== 'all') + (ui.priority !== 'all'));
     const filtered = ui.query || ui.status !== 'all' || ui.priority !== 'all';
 
     ref('meta').innerHTML = filtered && all.length
@@ -216,6 +219,8 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
         const item = store.addItem(res.data);
         if (item.category !== cat.id) toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
+    } else if (action === 'filters') {
+      toggleFilters(root);
     } else if (action === 'pick') {
       pick?.(cat.id);
     } else if (action === 'progress') {
@@ -281,6 +286,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     update: render,
     /** Something was found online: refresh the lengths without redrawing the posters. */
     updateMedia(state) {
+      refreshSeasons(ref('list'), state);
       for (const el of ref('list').querySelectorAll('.time-badge')) {
         const item = state.items.find((i) => i.id === el.closest('article')?.dataset.id);
         const html = item && timeBadge(item, state.media);

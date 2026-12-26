@@ -5,15 +5,16 @@ import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
 import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, toListItem, worldStats, worldTitles } from '../data/franchises.js';
+import { seasonCount, seasonsText } from '../data/episodes.js';
 import { countdown, dateLabel } from '../data/releases.js';
-import { esc, renderInto } from '../ui/dom.js';
+import { esc, renderInto, prefersReducedMotion } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { progressBar, setBar, animateIn, poster, hydratePosters, ratingBadge } from '../ui/components.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { toast } from '../ui/toast.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
-import { loadWorldPosters } from '../data/world-posters.js';
+import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
 import { TINT, pixelIcon, segBar, worldLogo } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
@@ -84,6 +85,11 @@ export function mountFranchise(root, { store, params, progress }) {
   const toneOf = (t) => parts.find((p) => p.id === t.category).color;
   const storyYear = new Map(w.story ?? []);
   const orders = [w.path && ['path', w.pathLabel ?? 'סדר מומלץ'], w.story && ['story', 'סדר הסיפור'], ['release', 'סדר יציאה']].filter(Boolean);
+  // A stage that was already finished starts folded; one that is finished now stays open.
+  const folded = new Set((() => {
+    const byId = new Map(worldTitles(store.getState(), w).map((t) => [t.id, t]));
+    return (w.path ?? []).filter(([, , ids]) => ids.some((id) => byId.get(id).done) && ids.every((id) => byId.get(id).done || byId.get(id).upcoming)).map(([name]) => name);
+  })());
   const inOrder = (t) => ui.order !== 'story' || storyYear.has(t.id);
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   let first = true;
@@ -106,8 +112,9 @@ export function mountFranchise(root, { store, params, progress }) {
       </div>
       <p class="fr-bonus"><span data-ref="bonus"></span>${w.link ? `<a class="link-btn" href="${w.link[1]}" target="_blank" rel="noopener noreferrer">${w.link[0]} ${icon('external', { size: 12 })}</a>` : ''}</p>
     </section>
-    <div class="toolbar fr-toolbar reveal">
-      <div class="tabs" role="group" aria-label="סוג">
+    <div class="reveal" data-ref="next"></div>
+    <div class="toolbar fr-toolbar">
+      <div class="tabs fr-types" role="group" aria-label="סוג">
         ${[{ id: 'all', label: 'הכל' }, ...parts].map((p) => `<button type="button" class="tab" data-action="type" data-type="${p.id}">${p.label}<span class="tab__count"></span></button>`).join('')}
       </div>
       ${orders.length > 1 ? `<div class="tabs" role="group" aria-label="סדר">
@@ -115,6 +122,9 @@ export function mountFranchise(root, { store, params, progress }) {
       </div>` : ''}
     </div>
     <div class="fr-list" data-ref="list"></div>`;
+
+  /** One entry shows the same number here and in the list; the rest use what TMDB says. */
+  const seasonsOf = (t) => (t.category !== 'tv' || t.upcoming ? null : (t.item && !t.via ? seasonCount(t.item, store.getState().media) : null) ?? t.seasons);
 
   function row(t, n) {
     const { item } = t;
@@ -124,15 +134,18 @@ export function mountFranchise(root, { store, params, progress }) {
     const release = { date: t.date, precision: 'day' };
     const tags = [
       `<span class="tag fr-type">${icon(cat.icon, { size: 12 })}${cat.singular}</span>`,
+      seasonsOf(t) ? `<span class="tag">${seasonsText(seasonsOf(t))}</span>` : '',
       t.animated ? '<span class="tag tag--anim">אנימציה</span>' : '',
       t.bonus ? '<span class="tag">בונוס</span>' : '',
       waiting ? `<span class="tag">${dateLabel(release)}${countdown(release) ? ` · ${countdown(release)}` : ''}</span>` : '',
       t.active ? `<span class="tag tag--live"><i></i>${DOING[t.category]}</span>` : '',
-      item && !t.done && !t.active ? `<span class="tag">${icon('bookmark', { size: 12 })}ברשימה · ${STATUS_MAP[item.status].label}</span>` : '',
+      item ? `<a class="tag fr-mine" href="#/i/${encodeURIComponent(item.id)}" aria-label="העמוד שלי: ${esc(displayTitle(item))}">${icon('bookmark', { size: 12 })}${t.done || t.active ? 'העמוד שלי' : `ברשימה · ${STATUS_MAP[item.status].label}`}</a>` : '',
       t.via ? `<span class="tag fr-via" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item).replace(/ – [^–]+$/, ''))}</bdi></span>` : '',
       item ? ratingBadge(item.rating) : '',
     ].join('');
-    const name = `<bdi>${esc(t.title.replace(/ – [^–]+$/, '').replace(/ \(\d{4}\)$/, '').replace(/^(Marvel|DC)'s /, ''))}</bdi>`;
+    const name = shortName(t);
+    const page = sourcePage(t);
+    const to = page ? `href="${esc(page.url)}" target="_blank" rel="noopener noreferrer"` : item ? `href="#/i/${encodeURIComponent(item.id)}"` : ''; // books have no page there
     const own = item && !t.via && resolvePoster(item) ? item : null; // an entry without a picture borrows the title's
     const art = poster(own ?? { category: t.category, title: t.title, poster: item?.poster === 'none' && !t.via ? 'none' : t.poster });
     const btn = (action, on, ic, label) => `<button type="button" class="sw-btn sw-btn--${action === 'done' ? 'watched' : 'watching'}" data-action="${action}" data-id="${id}" data-focus-key="${action}-${id}" aria-pressed="${on}" aria-label="${label}: ${esc(t.title)}">${icon(ic, { size: 14 })}<span>${label}</span></button>`;
@@ -140,9 +153,9 @@ export function mountFranchise(root, { store, params, progress }) {
     return `
       <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" data-title="${id}" style="--i:${Math.min(n, 14)};--tone:${toneOf(t)}">
         <div class="sw-item__rail"><span class="sw-item__n">${n + 1}</span><span class="sw-item__year">${ui.order === 'story' ? storyYear.get(t.id) || '—' : t.date.slice(0, 4)}</span></div>
-        ${item ? `<a class="sw-item__poster" href="#/i/${encodeURIComponent(item.id)}" tabindex="-1" aria-hidden="true">${art}</a>` : `<span class="sw-item__poster">${art}</span>`}
+        ${to ? `<a class="sw-item__poster" ${to} tabindex="-1" aria-hidden="true">${art}</a>` : `<span class="sw-item__poster">${art}</span>`}
         <div class="sw-item__main">
-          <h3 class="sw-item__title">${item ? `<a href="#/i/${encodeURIComponent(item.id)}">${name}</a>` : name}</h3>
+          <h3 class="sw-item__title">${to ? `<a ${to}${page ? ` title="לעמוד ב-${page.site}"` : ''}>${name}${page ? `<span class="fr-out">${icon('external', { size: 13 })}<span class="sr-only">נפתח ב-${page.site}</span></span>` : ''}</a>` : name}</h3>
           ${t.he ? `<p class="fr-he">${esc(t.he)}</p>` : ''}
           <div class="sw-item__tags">${tags}</div>
           ${item && t.active && !t.via ? progressLine(item) : ''}
@@ -151,8 +164,28 @@ export function mountFranchise(root, { store, params, progress }) {
       </article>`;
   }
 
+  const show = (t) => ui.type === 'all' || t.category === ui.type;
+  /** What to go on with, in the order on screen: something already started, or the first main title that wasn't seen. */
+  function nextTitle(titles) {
+    const byId = new Map(titles.map((t) => [t.id, t]));
+    const ids = ui.order === 'path' ? w.path.flatMap(([, , list]) => list) : ui.order === 'story' ? w.story.map(([id]) => id)
+      : [...titles].sort((a, b) => a.date.localeCompare(b.date)).map((t) => t.id);
+    const list = ids.map((id) => byId.get(id)).filter((t) => show(t) && !t.done && !t.upcoming);
+    return list.find((t) => t.active) ?? list.find((t) => !t.bonus) ?? null;
+  }
+  const shortName = (t) => `<bdi>${esc(t.title.replace(/ – [^–]+$/, '').replace(/ \(\d{4}\)$/, '').replace(/^(Marvel|DC)'s /, ''))}</bdi>`;
+  function goTo(id) {
+    const stage = ui.order === 'path' && w.path.find(([, , ids]) => ids.includes(id));
+    if (stage && folded.delete(stage[0])) render(store.getState());
+    const el = root.querySelector(`[data-title="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    el.classList.add('is-target');
+    setTimeout(() => el.classList.remove('is-target'), 2600);
+    el.querySelector('.sw-item__actions button')?.focus({ preventScroll: true });
+  }
+
   function listHTML(titles) {
-    const show = (t) => ui.type === 'all' || t.category === ui.type;
     let n = 0;
     if (ui.order === 'release') {
       return `<div class="sw-list">${titles.filter(show).sort((a, b) => a.date.localeCompare(b.date)).map((t) => row(t, n++)).join('')}</div>`;
@@ -165,9 +198,11 @@ export function mountFranchise(root, { store, params, progress }) {
       const part = ids.map((id) => byId.get(id)).filter(show);
       if (!part.length) return '';
       const out = part.filter((t) => !t.upcoming);
+      const open = !folded.has(name);
+      const rows = part.map((t) => row(t, n++)).join('');
       return `<section class="fr-stage">
-        <header class="fr-stage__head"><h2>${name}</h2><span class="num">${out.filter((t) => t.done).length}/${out.length}</span><p>${why}</p></header>
-        <div class="sw-list">${part.map((t) => row(t, n++)).join('')}</div></section>`;
+        <header class="fr-stage__head"><h2><button type="button" data-action="fold" data-stage="${esc(name)}" data-focus-key="fold-${esc(name)}" aria-expanded="${open}">${icon('chevronDown', { size: 18 })}${name}</button></h2><span class="num">${out.filter((t) => t.done).length}/${out.length}</span>${open ? `<p>${why}</p>` : ''}</header>
+        ${open ? `<div class="sw-list">${rows}</div>` : ''}</section>`;
     }).join('');
   }
 
@@ -195,7 +230,11 @@ export function mountFranchise(root, { store, params, progress }) {
     const list = ref('list');
     list.classList.toggle('is-animating', first);
     const pressed = list.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
-    renderInto(list, listHTML(worldTitles(state, w)));
+    const titles = worldTitles(state, w);
+    renderInto(list, listHTML(titles));
+    const next = nextTitle(titles);
+    renderInto(ref('next'), next ? `<button type="button" class="fr-next px-frame" data-action="next" data-id="${esc(next.id)}" data-focus-key="next" style="--tone:${toneOf(next)}">
+      <span class="fr-next__k">${next.active ? 'באמצע' : 'הבא שלי'}</span><b>${shortName(next)}</b><span class="tag fr-type">${icon(CATEGORY_MAP[next.category].icon, { size: 12 })}${CATEGORY_MAP[next.category].singular}</span>${icon('chevronDown', { size: 18 })}</button>` : '');
     // "Add to list" is gone once pressed: stay on the same row.
     if (pressed?.startsWith('list-') && !list.contains(document.activeElement)) {
       const id = pressed.slice(5);
@@ -232,6 +271,8 @@ export function mountFranchise(root, { store, params, progress }) {
     if (!el) return;
     const { action, id } = el.dataset;
     switch (action) {
+      case 'next': goTo(id); break;
+      case 'fold': if (!folded.delete(el.dataset.stage)) folded.add(el.dataset.stage); render(store.getState()); break;
       case 'type': ui.type = el.dataset.type; render(store.getState()); break;
       case 'order': ui.order = el.dataset.order; render(store.getState()); break;
       case 'done': mark(id, 'completed'); break;

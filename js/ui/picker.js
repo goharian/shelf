@@ -6,6 +6,7 @@ import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, PRIORITY_MAP } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
 import { openDialog } from './dialogs.js';
+import { seasonCount, seasonsText } from '../data/episodes.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
@@ -37,11 +38,11 @@ function draw(list) {
   return list[list.length - 1];
 }
 
-const cell = (x) => `
+const cell = (x, seasons) => `
   <div class="reel__cell" style="--tint:${TINT[x.category]}">
     ${poster(x)}
     <span class="reel__text"><span class="reel__title"><bdi>${esc(displayTitle(x))}</bdi></span>
-      <span class="reel__cat"><img src="${pixelIcon(x.category, 1)}" alt="" width="9" height="9"> ${CATEGORY_MAP[x.category].label}</span></span>
+      <span class="reel__cat"><img src="${pixelIcon(x.category, 1)}" alt="" width="9" height="9"> ${CATEGORY_MAP[x.category].label}${seasons(x) ? ` · ${seasons(x)}` : ''}</span></span>
   </div>`;
 
 /**
@@ -50,6 +51,7 @@ const cell = (x) => `
  */
 export function openPicker({ store, scope = 'all', onOpen }) {
   const state = store.getState();
+  const seasons = (x) => seasonsText(seasonCount(x, state.media));
   const scopes = [{ id: 'all', label: 'הפתע אותי' }, ...CATEGORIES.map((c) => ({ id: c.id, label: c.label }))]
     .map((s) => ({ ...s, n: candidates(state, s.id).length }))
     .filter((s) => s.id === 'all' || s.n);
@@ -98,7 +100,7 @@ export function openPicker({ store, scope = 'all', onOpen }) {
         const list = candidates(store.getState(), scope);
         reel.style.transition = 'none';
         reel.style.transform = `translateY(${-CELL * 0}px)`;
-        reel.innerHTML = list.length ? list.slice(0, 3).map(cell).join('') : '<div class="reel__cell reel__cell--empty">אין כאן מה להגריל. הכול הושלם או בתהליך.</div>';
+        reel.innerHTML = list.length ? list.slice(0, 3).map((x) => cell(x, seasons)).join('') : '<div class="reel__cell reel__cell--empty">אין כאן מה להגריל. הכול הושלם או בתהליך.</div>';
         hydratePosters(reel);
         btn('spin').disabled = !list.length;
       }
@@ -112,7 +114,7 @@ export function openPicker({ store, scope = 'all', onOpen }) {
         const strip = Array.from({ length: N }, (_, i) => (i === N - 2 ? picked : list[Math.floor(Math.random() * list.length)]));
         reel.style.transition = 'none';
         reel.style.transform = 'translateY(0)';
-        reel.innerHTML = strip.map(cell).join('');
+        reel.innerHTML = strip.map((x) => cell(x, seasons)).join('');
         hydratePosters(reel);
         result.textContent = '';
         ['open', 'start', 'spin'].forEach((k) => { btn(k).disabled = true; });
