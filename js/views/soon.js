@@ -29,7 +29,7 @@ function tile(e) {
   const badge = r.precision === 'day'
     ? `<span class="soon__date"><b class="num">${+r.date.slice(8, 10)}</b>${monthName(r.date)}</span>`
     : `<span class="soon__date">${dateLabel(r)}</span>`;
-  const inside = `${art}${badge}${typeStrip(e.type)}`;
+  const inside = `${art}<span class="soon__strip">${typeStrip(e.type)}${badge}</span>`; // under the poster, which stays whole
   const cover = item
     ? `<button type="button" class="tile__cover" data-action="open" data-cat="${item.category}" data-id="${esc(item.id)}" aria-label="${esc(displayTitle({ category: e.type, title: e.title }))}, לעמוד הפריט">${inside}</button>`
     : e.url ? `<a class="tile__cover" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer" aria-label="פרטים על ${esc(displayTitle({ category: e.type, title: e.title }))}, נפתח באתר חיצוני">${inside}</a>`

@@ -497,16 +497,13 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .soon__next b { font: 800 18px/1.2 var(--f-display); color: var(--text); }
 .soon__nextleft { color: var(--active); font-weight: 600; }
 .soon__months, [data-ref="mine"] { display: flex; flex-direction: column; gap: 34px; }
-.soon__date {
-  position: absolute; top: 8px; inset-inline-start: 8px; display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
-  background: rgba(15, 12, 25, 0.94); color: var(--text); font-size: 12px; font-weight: 600; box-shadow: 0 0 0 2px var(--edge);
-}
-.soon__date .num { font-size: 15px; font-weight: 400; color: var(--active); }
+.soon__strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; padding: 7px 10px; background: var(--tint); color: #14101e; font-size: 14px; }
+.soon__date { display: inline-flex; align-items: baseline; gap: 5px; font-weight: 700; white-space: nowrap; }
+.soon__date .num { font-size: 15px; font-weight: 400; }
 a.tile__cover, span.tile__cover { display: block; }
 .soon__tile .tile__cover { box-shadow: 0 -3px 0 var(--tint), 0 3px 0 var(--tint), -3px 0 0 var(--tint), 3px 0 0 var(--tint), 6px 6px 0 var(--hard); }
 .soon__tile .tile__cover::after { content: none; }
 .soon__type { display: inline-flex; align-items: center; gap: 7px; background: var(--tint); color: #14101e; font-weight: 800; font-size: 14px; }
-.soon__tile .soon__type { position: absolute; inset-inline: 0; bottom: 0; justify-content: center; padding: 6px 8px; }
 .soonnext__card .soon__type { align-self: flex-start; padding: 2px 7px; font-size: 12px; }
 .soon__chipicon { display: inline-flex; color: var(--tint); }
 .soon__year { font: 400 13px var(--f-num); }
@@ -1103,6 +1100,7 @@ a.tag.fr-mine:hover { color: var(--text); text-decoration: underline; text-under
   .fr-types { position: sticky; top: calc(var(--top) + 4px); z-index: 20; }
   .fr-next { gap: 8px; padding-inline: 12px; }
 
+  .soon__strip { justify-content: center; padding: 6px 4px; font-size: 13.5px; }
   /* Coming soon: one line of choices each, to swipe. */
   .toolbar .chips { flex-wrap: nowrap; flex-basis: 100%; overflow-x: auto; margin-inline: -4px; padding: 3px 4px; scrollbar-width: none; }
   .toolbar .chips::-webkit-scrollbar { display: none; }
