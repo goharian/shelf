@@ -1,7 +1,8 @@
 // Upcoming films, series and games. A daily job (tools/fetch-releases.mjs) puts them in one public file;
 // the app reads that file at most once every few hours and keeps a copy in this browser. The list itself
 // is not part of the saved data. What is saved is the release date of items the user is waiting for:
-//   item.release = { id, date: 'YYYY-MM-DD', precision: 'day' | 'month' | 'quarter' | 'year' }   (id '' = typed by hand)
+//   item.release = { id, date: 'YYYY-MM-DD', precision: 'day' | 'month' | 'quarter' | 'year' | 'none' }   (id '' = typed by hand)
+//   'none': announced without any date; its date is 9999-12-31, so it sorts last
 
 import { parseSeriesTitle } from './episodes.js';
 import { showKey } from './media.js';
@@ -10,7 +11,7 @@ const URL_ = 'https://raw.githubusercontent.com/goharian/shelf/data/releases.jso
 const CACHE_KEY = 'shelf.releases.v2';
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 export const RELEASE_TYPES = ['movies', 'tv', 'games'];
-const PRECISIONS = new Set(['day', 'month', 'quarter', 'year']);
+const PRECISIONS = new Set(['day', 'month', 'quarter', 'year', 'none']);
 
 const isDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
 const https = (u) => (typeof u === 'string' && /^https:\/\/[^\s"<>]+$/i.test(u) && u.length <= 2000 ? u : null);
@@ -45,6 +46,7 @@ export const monthName = (iso) => MONTHS[+iso.slice(5, 7) - 1];
 
 export function dateLabel({ date, precision }) {
   const year = date.slice(0, 4);
+  if (precision === 'none') return 'בלי תאריך';
   if (precision === 'year') return year;
   if (precision === 'quarter') return `רבעון ${Math.ceil(+date.slice(5, 7) / 3)}, ${year}`;
   if (precision === 'month') return `${monthName(date)} ${year}`;
@@ -198,7 +200,7 @@ export function createReleases(store) {
       if (item.status !== 'future' || (item.release && !item.release.id)) continue;
       const r = byId.get(item.release?.id) ?? byItem.get(item.id);
       if (!r || (item.release?.id === r.id && item.release.date === r.date && item.release.precision === r.precision)) continue;
-      store.updateItem(item.id, { release: { id: r.id, date: r.date, precision: r.precision } });
+      store.linkRelease(item.id, { id: r.id, date: r.date, precision: r.precision });
     }
   }
 

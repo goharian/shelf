@@ -77,8 +77,8 @@ export function fromReleases(category, q, releases) {
   return releases.filter((r) => r.type === category && daysUntil(r.date) >= 0 && [r.title, r.original].some((t) => plain(t).split(' ').some((_w, i, all) => all.slice(i).join(' ').startsWith(key))))
     .sort((a, b) => a.rank - b.rank).slice(0, 3)
     .map((r) => ({
-      name: r.title, title: itemTitle(r), alt: r.original !== r.title ? r.original : '', year: r.date.slice(0, 4), poster: r.poster,
-      sub: `${r.season > 1 ? `עונה ${r.season} · ` : ''}יוצא ${r.precision === 'day' ? 'ב-' : ''}${dateLabel(r)}`, season: r.season,
+      name: r.title, title: itemTitle(r), alt: r.original !== r.title ? r.original : '', year: r.precision === 'none' ? '' : r.date.slice(0, 4), poster: r.poster,
+      sub: `${r.season > 1 ? `עונה ${r.season} · ` : ''}${r.precision === 'none' ? 'הוכרז, עוד בלי תאריך' : `יוצא ${r.precision === 'day' ? 'ב-' : ''}${dateLabel(r)}`}`, season: r.season,
       release: { id: r.id, date: r.date, precision: r.precision },
     }));
 }

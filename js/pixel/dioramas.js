@@ -329,7 +329,8 @@ export function mountDioramas(root) {
   size();
   const ro = new ResizeObserver(size);
   ro.observe(root);
-  // One task per card, so cards scrolled out of view stop drawing.
-  const stops = scenes.map((s) => animate((f) => s.ctx && s.draw(s.ctx, s.W, H, f), s.cv.parentElement));
+  // One task per card, so cards scrolled out of view stop drawing. Those on the screen are drawn at once: a redraw of the page must not blink.
+  const seen = scenes.map((s) => { const r = s.cv.parentElement.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
+  const stops = scenes.map((s, i) => animate((f) => s.ctx && s.draw(s.ctx, s.W, H, f), s.cv.parentElement, { lazy: !seen[i] }));
   return () => { stops.forEach((stop) => stop()); ro.disconnect(); };
 }

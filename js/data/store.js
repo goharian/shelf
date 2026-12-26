@@ -92,6 +92,12 @@ export function createStore(adapter) {
       const better = (i) => ({ ...i, poster, updatedAt: new Date((Date.parse(i.updatedAt) || 0) + 1).toISOString() });
       if (state.items.some((i) => i.id === id)) commit({ ...state, items: state.items.map((i) => (i.id === id ? better(i) : i)) }, { media: true });
     },
+    /** The release date as published, set by the site itself. Its time hardly moves either, for the same reason. */
+    linkRelease(id, release) {
+      const current = state.items.find((i) => i.id === id);
+      const item = current && normalizeItem({ ...current, release, updatedAt: new Date((Date.parse(current.updatedAt) || 0) + 1).toISOString() });
+      if (item) commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
+    },
     /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
     revertStatus(before) {
       const list = before.category ? 'items' : 'starWars';
@@ -106,7 +112,7 @@ export function createStore(adapter) {
       return { removed, index };
     },
     restoreItem(item, index) {
-      const items = [...state.items];
+      const items = state.items.filter((i) => i.id !== item.id); // it may have come back from another device meanwhile
       items.splice(Math.min(index, items.length), 0, { ...item, updatedAt: now() });
       commit({ ...state, items, deleted: withoutKey(state.deleted, item.id) });
     },
@@ -148,7 +154,7 @@ export function createStore(adapter) {
       return { removed, index };
     },
     restoreSwTitle(title, index) {
-      const list = [...state.starWars];
+      const list = state.starWars.filter((t) => t.id !== title.id);
       list.splice(Math.min(index, list.length), 0, { ...title, updatedAt: now() });
       commit({ ...state, starWars: list, deleted: withoutKey(state.deleted, title.id) });
     },

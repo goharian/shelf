@@ -65,7 +65,11 @@ export async function collectWatch() {
 export function toFiles({ services, titles }) {
   const files = Object.fromEntries(Array.from({ length: SHARDS }, (_, i) => [String(i).padStart(2, '0'), {}]));
   for (const t of [...titles].sort((a, b) => b.votes - a.votes || a.id - b.id)) {
-    for (const name of t.names) (files[shardOf(name)][name] ??= []).push([t.id, t.type, t.year, [...t.on].sort((a, b) => a - b)]);
+    for (const name of t.names) {
+      const file = files[shardOf(name)];
+      if (!Object.hasOwn(file, name)) file[name] = []; // a title may be called "constructor"
+      file[name].push([t.id, t.type, t.year, [...t.on].sort((a, b) => a - b)]);
+    }
   }
   return Object.fromEntries(Object.entries(files).map(([shard, names]) => [shard, { services, titles: Object.fromEntries(Object.keys(names).sort().map((n) => [n, names[n]])) }]));
 }

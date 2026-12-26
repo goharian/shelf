@@ -7,12 +7,17 @@
 // Games: IGDB (IGDB_ID + IGDB_SECRET, optional), RAWG and Wikidata (no key). If a source fails or has no key, that type keeps what the previous file had.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { worldOf } from '../js/data/franchises.js';
 
 const YEARS_AHEAD = 5;
-const MAX_NEAR = 150; // per type, until the end of the coming year
+const MAX_NEAR = { movies: 150, tv: 150, games: 200 }; // until the end of the coming year
 const MAX_FAR = 60; // per type, for each year after that
-const TOP_NEAR = 40; // "highlights"
+const TOP_NEAR = { movies: 40, tv: 40, games: 75 }; // "highlights"
 const TOP_FAR = 20;
+const MAX_UNDATED = 100; // games that were announced without any date
+const TOP_UNDATED = 40;
+const UNDATED = '9999-12-31'; // sorts after everything; with precision 'none'
+const STALE_DAYS = 730; // announced once and not touched since: probably forgotten
 const IMG = 'https://image.tmdb.org/t/p/w342';
 const NOT_SERIES = '10763,10764,10766,10767'; // news, reality, soap, talk
 const TVMAZE_TYPES = new Set(['Scripted', 'Animation', 'Documentary']);
@@ -35,9 +40,11 @@ const dated = (d) => (precision(d) === 'year' ? { date: `${d.slice(0, 4)}-12-31`
 const plain = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** A title nobody here could read (no Latin or Hebrew letters) is no use on the page. */
 const readable = (s) => /[A-Za-z\u05D0-\u05EA]/.test(s ?? '');
+/** Part of a world of this site: always a highlight. For films and games also by year, as a new one may share its name with an old one. */
+const inWorld = (x) => [x.original, x.title].some((name) => worldOf({ category: x.type, title: x.type === 'tv' || x.precision === 'none' ? name : `${name} (${x.date.slice(0, 4)})` }));
 const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
 /** "Lords of the Fallen II" = "Lords of the Fallen 2"; "Exodus (Archetype Entertainment)" = "Exodus". */
-const gameKey = (s) => plain(String(s).replace(/\([^)]*\)/g, '')).split(' ').map((w) => ROMAN[w] ?? w).join(' ');
+const gameKey = (s) => plain(String(s).replace(/\([^)]*\)/g, '').replace(/×/g, 'x')).split(' ').map((w) => ROMAN[w] ?? w).join(' ');
 const USER_AGENT = { 'User-Agent': 'shelf-releases/1.0 (GitHub Actions)' };
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
@@ -56,8 +63,8 @@ export async function getJSON(url, headers = {}, { tries = 3, ...init } = {}) {
   }
 }
 
-/** Run `fn` over `list`, a few at a time. Items that fail are skipped, unless they all do. */
-export async function mapLimit(list, limit, fn) {
+/** Run `fn` over `list`, a few at a time. Items that fail are skipped, unless they all do. `least`: the share that must succeed. */
+export async function mapLimit(list, limit, fn, { least = 0 } = {}) {
   const out = [];
   let next = 0;
   let error = null;
@@ -69,7 +76,7 @@ export async function mapLimit(list, limit, fn) {
   }));
   const found = out.filter((x) => x !== undefined);
   if (error && found.length) console.log(`  ${list.length - found.length} of ${list.length} skipped: ${error.message}`);
-  if (list.length && !found.length && error) throw error;
+  if (error && (!found.length || found.length < list.length * least)) throw error; // a short list must not replace a full one
   return found.filter(Boolean);
 }
 
@@ -82,7 +89,7 @@ export function tmdb(path, params = {}) {
 }
 
 async function discover(path, params, pages) {
-  const lists = await mapLimit(Array.from({ length: pages }, (_, i) => i + 1), 4, (page) => tmdb(path, { sort_by: 'popularity.desc', ...params, page }));
+  const lists = await mapLimit(Array.from({ length: pages }, (_, i) => i + 1), 4, (page) => tmdb(path, { sort_by: 'popularity.desc', ...params, page }), { least: 0.6 });
   return [...new Set(lists.flatMap((l) => l.results.map((r) => r.id)))];
 }
 
@@ -108,7 +115,7 @@ export async function films() {
       region: il ? 'IL' : null, poster: m.poster_path ? IMG + m.poster_path : null, minutes: m.runtime || null,
       score: m.popularity, url: `https://www.themoviedb.org/movie/${id}`,
     };
-  });
+  }, { least: 0.6 });
 }
 
 async function tmdbSeries() {
@@ -129,7 +136,7 @@ async function tmdbSeries() {
       ...dated(season.air_date), poster: poster ? IMG + poster : null,
       score: s.popularity, url: `https://www.themoviedb.org/tv/${id}`,
     };
-  });
+  }, { least: 0.6 });
 }
 
 // ---------- TVmaze ----------
@@ -200,23 +207,35 @@ export async function igdbHeaders() {
 }
 async function igdbGames() {
   const sec = (d, end = '00:00:00') => Date.parse(`${d}T${end}Z`) / 1000;
-  const list = await getJSON('https://api.igdb.com/v4/games', await igdbHeaders(), {
+  const headers = await igdbHeaders();
+  // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
+  const list = await getJSON('https://api.igdb.com/v4/games', headers, {
     method: 'POST',
-    // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
     body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format;
       where first_release_date >= ${sec(FROM)} & first_release_date <= ${sec(TO, '23:59:59')} & hypes > 0 & game_type = (0,4,8,9,10);
       sort hypes desc; limit 500;`,
   });
-  return list.map((g) => {
+  // Announced, with no date at all.
+  const undated = await getJSON('https://api.igdb.com/v4/games', headers, {
+    method: 'POST',
+    body: `fields name,url,hypes,cover.image_id,platforms.abbreviation,game_status.status,updated_at;
+      where first_release_date = null & version_parent = null & hypes > 0 & game_type = (0,4,8,9,10);
+      sort hypes desc; limit 500;`,
+  });
+  const entry = (g, date, precise) => ({
+    id: `igdb-${g.id}`, type: 'games', title: g.name, original: g.name, date, precision: precise,
+    poster: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
+    platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url,
+  });
+  const fresh = sec(day(-STALE_DAYS));
+  const dated = list.map((g) => {
     const date = new Date(g.first_release_date * 1000).toISOString().slice(0, 10);
     const formats = (g.release_dates ?? []).filter((r) => r.date === g.first_release_date).map((r) => IGDB_PRECISION[r.date_format]).filter(Boolean);
     const exact = ['day', 'month', 'quarter', 'year'].find((p) => formats.includes(p)) ?? precision(date);
-    return {
-      id: `igdb-${g.id}`, type: 'games', title: g.name, original: g.name, date, precision: exact,
-      poster: g.cover?.image_id ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
-      platforms: (g.platforms ?? []).map((p) => p.abbreviation).filter(Boolean), score: g.hypes, url: g.url,
-    };
-  }).filter((g) => readable(g.title) && (g.precision !== 'year' || g.date > SOON));
+    return entry(g, date, exact);
+  }).filter((g) => g.precision !== 'year' || g.date > SOON);
+  const open = undated.filter((g) => !/^(released|offline|cancel|rumou?r|delist)/i.test(g.game_status?.status ?? '') && g.updated_at >= fresh).map((g) => entry(g, UNDATED, 'none'));
+  return [...dated, ...open].filter((g) => readable(g.title));
 }
 
 // ---------- Wikidata ----------
@@ -272,10 +291,10 @@ export async function games(previous = []) {
   results.forEach((r, i) => console.log(`  ${sources[i][0]}: ${r.status === 'fulfilled' ? r.value.length : r.reason.message}`));
   if (results.every((r) => r.status === 'rejected')) throw new Error('no source answered');
   if (previous.length && results.some((r) => r.status === 'rejected')) throw new Error('one source failed');
-  const EXACT = ['year', 'quarter', 'month', 'day'];
+  const EXACT = ['none', 'year', 'quarter', 'month', 'day'];
   const byKey = new Map();
   for (const { value = [] } of results) {
-    const top = Math.max(1, ...value.map((g) => g.score));
+    const top = Math.max(1, ...value.filter((g) => g.precision !== 'none').map((g) => g.score));
     for (const g of value) {
       const score = (g.score / top) * 10;
       const same = byKey.get(gameKey(g.title));
@@ -303,10 +322,11 @@ export async function collect(previous) {
       const unique = [...new Map(found.map((x) => [x.id, x])).values()].sort((a, b) => b.score - a.score);
       // Ranked separately for the coming year and for each later one, or the later ones would never make the list.
       // Far-off titles without a poster are mostly drafts and jokes.
-      const pick = (list, max, top) => list.slice(0, max).map(({ score, ...x }, i) => ({ ...x, rank: i + 1, top: i < top }));
+      const pick = (list, max, top) => list.slice(0, max).map(({ score, ...x }, i) => ({ ...x, rank: i + 1, top: i < top || inWorld(x) }));
       const list = [
-        ...pick(unique.filter((x) => x.date <= NEAR), MAX_NEAR, TOP_NEAR),
+        ...pick(unique.filter((x) => x.date <= NEAR), MAX_NEAR[type], TOP_NEAR[type]),
         ...FAR_YEARS.flatMap((y) => pick(unique.filter((x) => x.date.startsWith(`${y}-`) && x.poster), MAX_FAR, TOP_FAR)),
+        ...pick(unique.filter((x) => x.precision === 'none'), MAX_UNDATED, TOP_UNDATED),
       ];
       const years = {};
       for (const x of list) years[x.date.slice(0, 4)] = (years[x.date.slice(0, 4)] ?? 0) + 1;

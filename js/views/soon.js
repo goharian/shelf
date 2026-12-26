@@ -2,6 +2,8 @@
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP } from '../data/constants.js';
+import { titleOf } from '../data/franchises.js';
+import { plain } from '../data/wiki.js';
 import { buildSoon, byDate, countdown, dateLabel, itemTitle, monthName, toItem, RELEASE_TYPES } from '../data/releases.js';
 import { esc, renderInto, debounce, prefersReducedMotion } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -18,7 +20,8 @@ import { TINT, pixelIcon } from '../pixel/theme.js';
 const ui = { type: 'all', year: 'all', top: true, mine: false, query: '' }; // survives navigation within the session
 const EN_MONTH = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
-const yearOf = (e) => e.release.date.slice(0, 4);
+const NO_DATE = 'none'; // announced without a date: after all the years
+const yearOf = (e) => (e.release.precision === 'none' ? NO_DATE : e.release.date.slice(0, 4));
 /** Which world a title belongs to, impossible to miss: a solid strip in the world's colour with its name. */
 const typeStrip = (type) => `<span class="soon__type">${icon(CATEGORY_MAP[type].icon, { size: 15 })}${CATEGORY_MAP[type].singular}</span>`;
 
@@ -42,11 +45,29 @@ function tile(e) {
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(displayTitle({ category: e.type, title: e.title }))}</bdi></p>
         ${e.sub.length ? `<p class="soon__sub"><bdi>${e.sub.map(esc).join('</bdi> · <bdi>')}</bdi></p>` : ''}
-        <p class="soon__left">${left || 'עוד בלי תאריך מדויק'}</p>
+        <p class="soon__left">${left || (r.precision === 'none' ? 'הוכרז, מחכים לתאריך' : 'עוד בלי תאריך מדויק')}</p>
         ${act}
       </div>
     </article>`;
 }
+
+const ROMAN = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9' };
+const words = (s) => plain(s).split(' ').filter(Boolean);
+const numbered = (list) => list.map((w) => ROMAN[w] ?? w);
+/** Everything a title may be searched by: "Final Fantasy 7", and for a title of a world also its other names and the world's. */
+const searchText = new Map();
+function haystack(e) {
+  if (!searchText.has(e.key)) {
+    const names = [e.title, e.source?.original];
+    const hit = [e.title, e.source?.original].filter(Boolean).map((title) => titleOf({ category: e.type, title })).find(Boolean);
+    if (hit) names.push(hit.title.title, hit.title.he, ...(hit.title.also ?? []), hit.world.label, hit.world.keywords);
+    const list = words(names.filter(Boolean).join(' '));
+    searchText.set(e.key, ` ${[...list, ...numbered(list)].join(' ')}`);
+  }
+  return searchText.get(e.key);
+}
+/** Every word typed starts a word of the title. */
+const finds = (e, query) => { const text = haystack(e); return words(query).every((w) => text.includes(` ${w}`)); };
 
 const grid = (list) => `<div class="tile-grid">${list.map(tile).join('')}</div>`;
 
@@ -109,12 +130,12 @@ export function mountSoon(root, { store, openEntity, releases }) {
   function renderList() {
     const q = ui.query.trim().toLocaleLowerCase();
     const matches = data.all.filter((e) => (ui.type === 'all' || e.type === ui.type) && (ui.year === 'all' || yearOf(e) === ui.year)
-      && (q ? `${e.title} ${e.source.original}`.toLocaleLowerCase().includes(q) : !ui.top || e.top));
+      && (q ? finds(e, q) : !ui.top || e.top));
     const count = (t, y = ui.year) => data.all.filter((e) => (t === 'all' || e.type === t) && (y === 'all' || yearOf(e) === y)).length;
-    const years = [...new Set(data.all.map(yearOf))].sort();
+    const years = [...new Set(data.all.map(yearOf))].sort(); // a word sorts after the numbers
     const chip = (attrs, on, html) => `<button type="button" class="chip ${on ? 'is-on' : ''}" ${attrs} aria-pressed="${on}">${html}</button>`;
     renderInto(ref('years'), ['all', ...years].map((y) => chip(`data-action="year" data-year="${y}" data-focus-key="year-${y}"`, ui.year === y,
-      `${y === 'all' ? 'כל השנים' : `<b class="soon__year">${y}</b>`} <span class="num">${count(ui.type, y)}</span>`)).join(''));
+      `${y === 'all' ? 'כל השנים' : y === NO_DATE ? 'בלי תאריך' : `<b class="soon__year">${y}</b>`} <span class="num">${count(ui.type, y)}</span>`)).join(''));
     renderInto(ref('chips'), `
       ${chip('data-action="only-mine" data-focus-key="only-mine"', ui.mine, `${icon('hourglass', { size: 13 })}רק מה שמחכים לו <span class="num">${data.mine.length}</span>`)}
       ${['all', ...RELEASE_TYPES].map((t) => chip(`style="--tint:${TINT[t] ?? 'var(--ember)'}" data-action="type" data-type="${t}" data-focus-key="type-${t}"`, ui.type === t,
@@ -139,8 +160,8 @@ export function mountSoon(root, { store, openEntity, releases }) {
     }
     for (const y of years) {
       const rest = matches.filter((e) => yearOf(e) === y && (y > near || !isExact(e)));
-      const title = y > near ? y : `עוד ב-${y}, בלי תאריך מדויק`;
-      short.set(title, y > near ? y : `${y} בלי תאריך`);
+      const title = y === NO_DATE ? 'בלי תאריך' : y > near ? y : `עוד ב-${y}, בלי תאריך מדויק`;
+      short.set(title, y > near ? title : `${y} בלי תאריך`);
       rest.filter(isExact).sort(byDate).forEach((e) => put(title, e));
       rest.filter((e) => !isExact(e)).sort((x, z) => x.rank - z.rank).forEach((e) => put(title, e));
     }

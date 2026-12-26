@@ -90,15 +90,18 @@ const checkForUpdate = () => (checking ??= lookForUpdate().finally(() => { check
 async function lookForUpdate() {
   try {
     const cache = await caches.open(SHELL);
-    const now = stamp(await fresh('./'));
+    const page = await fresh('./');
+    const now = stamp(page);
     if (!now) return false;
-    const own = (await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(self.registration.scope));
+    // Files that are new in this deploy are not saved yet, but the page lists them.
+    const listed = [...(await page.text()).matchAll(/href="((?:js|css)\/[^"]+)"/g)].map((m) => new URL(m[1], self.registration.scope).href);
+    const own = [...new Set([...(await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(self.registration.scope)), ...listed])];
     const old = await Promise.all(own.map((u) => cache.match(u)));
     if (old.every((r) => sameDeploy(r, now))) return true;
     const files = await Promise.all(own.map((u) => fresh(u)));
     // Halfway through a deploy: keep the old set whole and try again next time.
     if (files.some((r) => r.status !== 404 && (!r.ok || !sameDeploy(r, now)))) return false;
-    const same = await Promise.all(files.map(async (r, i) => r.ok && old[i] && (await r.clone().text()) === (await old[i].text())));
+    const same = await Promise.all(files.map(async (r, i) => !old[i] || (r.ok && (await r.clone().text()) === (await old[i].text()))));
     await Promise.all(files.map((r, i) => (r.ok ? cache.put(own[i], r) : cache.delete(own[i]))));
     if (same.every(Boolean)) return true;
     for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) client.postMessage({ type: 'updated' });

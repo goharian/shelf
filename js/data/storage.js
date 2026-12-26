@@ -11,11 +11,14 @@ const DEFAULT_KEY = 'shelf.entertainment.v1';
 export function createLocalStorageAdapter(key = DEFAULT_KEY) {
   return {
     load() {
+      let raw = null;
       try {
-        const raw = localStorage.getItem(key);
+        raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : null;
       } catch (err) {
         console.warn('[storage] failed to load', err);
+        // The starting list is saved over it next, so what could not be read is put aside.
+        try { if (raw) localStorage.setItem(`${key}.broken`, raw); } catch { /* no room */ }
         return null;
       }
     },

@@ -105,25 +105,26 @@ export const textWidth = (str) => str.length * 4 - 1;
 /**
  * Shared animation clock (~10fps). Stops while the tab is hidden; a single frame under reduced motion.
  * Pass `el` to skip frames while that element is off-screen (saves battery on long pages and phones).
+ * `lazy`: nothing is drawn, not even once, before it is on the screen.
  */
 const tasks = new Set();
 let timer = null;
 let frame = 0;
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export function animate(fn, el = null) {
-  let visible = true;
+export function animate(fn, el = null, { lazy = false } = {}) {
+  let visible = !(lazy && el && 'IntersectionObserver' in window);
   let io = null;
   if (el && 'IntersectionObserver' in window) {
     io = new IntersectionObserver((entries) => {
       const now = entries[entries.length - 1].isIntersecting;
       if (now && !visible) fn(frame); // catch up immediately when scrolled back into view
       visible = now;
-    });
+    }, { rootMargin: lazy ? '150px' : '0px' });
     io.observe(el);
   }
   const task = (f) => { if (visible) fn(f); };
   tasks.add(task);
-  fn(frame);
+  if (visible) fn(frame);
   if (!timer && !reducedMotion()) {
     timer = setInterval(() => {
       if (document.hidden) return;

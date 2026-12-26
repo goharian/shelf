@@ -171,16 +171,25 @@ store.subscribe((state, meta) => {
 });
 
 // ---- Mobile navigation drawer ----
+let navSettle = 0;
 function setNavOpen(open) {
   if (open === el.app.classList.contains('nav-open')) return;
   const button = document.querySelector('[data-action="open-nav"]');
   const hadFocus = el.sidebar.contains(document.activeElement);
   el.app.classList.toggle('nav-open', open);
-  document.querySelector('.main').inert = open; // Tab stays in the menu
   button?.setAttribute('aria-expanded', String(open));
-  if (open) setTimeout(() => el.sidebar.querySelector('[data-action="close-nav"]')?.focus(), 60); // once it is visible
-  else if (hadFocus) button?.focus({ preventScroll: true });
+  // The rest waits until the menu has stopped: restyling the whole page would hold the slide back.
+  clearTimeout(navSettle);
+  const settle = () => { document.querySelector('.main').inert = open; }; // Tab stays in the menu
+  // Something in the menu was pressed: the button gets the focus now, so a dialog that opens next can return to it.
+  if (!open && hadFocus) { settle(); button?.focus({ preventScroll: true }); return; }
+  navSettle = setTimeout(() => {
+    settle();
+    if (open) el.sidebar.querySelector('[data-action="close-nav"]')?.focus({ preventScroll: true });
+  }, 180);
 }
+// On a wide window the menu is always shown and has no close button.
+matchMedia('(min-width: 1024px)').addEventListener('change', (e) => { if (e.matches) setNavOpen(false); });
 
 // ---- Global actions (sidebar, top bar) ----
 document.addEventListener('click', (e) => {
@@ -308,7 +317,11 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('hashchange', () => {
   // Going back closes what is open over the page.
   document.querySelectorAll('dialog[open]').forEach((d) => d.dispatchEvent(new Event('cancel', { cancelable: true })));
-  navigate();
+  // From the menu: let it start closing first, then build the page.
+  if (el.app.classList.contains('nav-open') && !document.hidden) {
+    setNavOpen(false);
+    requestAnimationFrame(() => setTimeout(navigate));
+  } else navigate();
 });
 navigate();
 

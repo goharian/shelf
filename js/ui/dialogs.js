@@ -41,7 +41,7 @@ export function openDialog(html, { onReady, onSubmit } = {}) {
       done = true;
       resolve(value);
       dialog.classList.add('modal--closing');
-      setTimeout(() => dialog.close(), 140);
+      setTimeout(() => dialog.close(), 100);
     };
 
     dialog.addEventListener('close', () => { dialog.remove(); if (!done) { done = true; resolve(null); } refocus(opener); });
@@ -324,7 +324,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
         paintHours();
       });
       const paintRelease = () => {
-        d.querySelector('[data-release-note]').textContent = release && release.precision !== 'day' ? `· ידוע רק: ${dateLabel(release)}` : '· אופציונלי, לספירה לאחור';
+        d.querySelector('[data-release-note]').textContent = release && release.precision !== 'day' ? (release.precision === 'none' ? '· הוכרז, עוד בלי תאריך' : `· ידוע רק: ${dateLabel(release)}`) : '· אופציונלי, לספירה לאחור';
         d.querySelector('[data-release-field]').hidden = !release && d.querySelector('[name=status]:checked')?.value !== 'future';
       };
       d.querySelectorAll('[name=status]').forEach((r) => r.addEventListener('change', paintRelease));

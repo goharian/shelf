@@ -11,7 +11,8 @@ import { posterId } from '../js/data/world-posters.js';
 import { plain } from '../js/data/wiki.js';
 
 const bare = (s) => s.replace(/\s*\(\d{4}\)$/, '');
-const nameKey = (s) => plain(bare(s)).replace(/ version$/, '');
+const flat = (s) => s.normalize('NFKD').replace(/\p{M}/gu, ''); // Nausicaä, Altaïr: the sites write them both ways
+const nameKey = (s) => plain(flat(bare(s))).replace(/ version$/, '');
 const near = (date, year) => Math.abs(Number(String(date ?? '').slice(0, 4)) - year) <= 1;
 
 // Pages about a film that aren't the film; one that was already saved is searched again.
@@ -37,7 +38,7 @@ const found = (c) => (c ? { ...(c.poster && { p: c.poster }), u: c.url } : null)
 
 async function fromTmdb(title) {
   const type = title.category === 'tv' ? 'tv' : 'movie';
-  const { results } = await tmdb(`/search/${type}`, { query: bare(title.title), language: 'en-US' });
+  const { results } = await tmdb(`/search/${type}`, { query: flat(bare(title.title)), language: 'en-US' });
   return found(pick(title, results.map((r) => ({
     names: [r.title ?? r.name, r.original_title ?? r.original_name], date: r.release_date ?? r.first_air_date, votes: r.vote_count ?? 0,
     poster: r.poster_path && `https://image.tmdb.org/t/p/w342${r.poster_path}`, url: `https://www.themoviedb.org/${type}/${r.id}`,
@@ -53,7 +54,7 @@ export async function countSeasons(url, today = new Date().toISOString().slice(0
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 async function fromIgdb(title, headers) {
   await wait(300); // four requests a second are allowed
-  const name = (title.also?.find((a) => /^Pokémon /.test(a)) ?? bare(title.title)).replace(/["\\]/g, '');
+  const name = (title.also?.find((a) => /^Pokémon /.test(a)) ?? flat(bare(title.title))).replace(/["\\]/g, '');
   const list = await getJSON('https://api.igdb.com/v4/games', headers, { method: 'POST', body: `search "${name}"; fields name,url,first_release_date,total_rating_count,cover.image_id; limit 30;` });
   return found(pick(title, list.map((g) => ({
     names: [g.name], date: g.first_release_date ? new Date(g.first_release_date * 1000).toISOString() : '', votes: g.total_rating_count ?? 0,

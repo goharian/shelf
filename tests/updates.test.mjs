@@ -73,6 +73,13 @@ test('the browser asks the worker for every file, also right after an update', a
   assert.deepEqual(cacheControl, ['no-cache', 'no-cache', 'no-cache']);
 });
 
+test('a file that is new in the deploy is saved too', async () => {
+  const page = '<link rel="modulepreload" href="js/a.js"><link rel="modulepreload" href="js/new.js">';
+  const { now, messages } = await run({ './': [page, T1], 'js/a.js': ['a2', T1], 'js/b.js': ['b2', T1], 'js/new.js': ['n1', T1] }, OLD);
+  assert.deepEqual(now, { './': page, 'js/a.js': 'a2', 'js/b.js': 'b2', 'js/new.js': 'n1' });
+  assert.deepEqual(messages, ['updated']);
+});
+
 test('a file that is gone from the site is dropped', async () => {
   const { now } = await run({ './': ['page 2', T1], 'js/a.js': ['a2', T1] }, OLD);
   assert.deepEqual(now, { './': 'page 2', 'js/a.js': 'a2' });

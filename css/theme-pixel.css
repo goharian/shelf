@@ -39,7 +39,7 @@
   --radius-md: 0px;
   --radius-sm: 0px;
   --shadow: none;
-  --ease: steps(3);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1); /* three steps looked like a stutter on anything longer than a tenth of a second */
   --font: 'Rubik', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
   --f-display: 'Rubik', system-ui, sans-serif;
   --f-num: 'Silkscreen', 'Rubik', ui-monospace, monospace; /* Silkscreen has no Hebrew: those words are in Rubik */
@@ -75,9 +75,15 @@ canvas { image-rendering: pixelated; display: block; }
 /* ---------- Layout ---------- */
 .view { max-width: 1240px; padding: 22px 28px 48px; display: flex; flex-direction: column; gap: 26px; }
 .view > * { margin: 0; }
-.view--enter { animation: viewIn 0.24s steps(3); }
+.view--enter { animation: viewIn 0.12s ease-out; }
 .footer { font-size: 12px; color: var(--text-3); }
-.reveal { animation: rise 0.3s steps(3) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.reveal { animation: rise 0.16s ease-out both; animation-delay: calc(var(--i, 0) * 8ms); }
+/* A list is there at once: the last title starts a tenth of a second after the first. */
+.tile-grid.is-animating .tile, .sw-list.is-animating .sw-item { animation: rise 0.16s ease-out both; animation-delay: calc(var(--i, 0) * 6ms); }
+/* Rows past the first screen share the last number: hundreds of them moving at once is what a phone chokes on. */
+.sw-list.is-animating .sw-item[style*="--i:14;"], .tile-grid.is-animating .tile[style*="--i:18;"] { animation: none; }
+.poster__img { transition-duration: 0.12s; }
+.stack__seg, .ring__fill { transition-duration: 0.3s; }
 
 /* ---------- Primitives ---------- */
 .px-frame { position: relative; background: var(--ink-2); box-shadow: var(--frame3), 6px 6px 0 var(--hard); }
@@ -147,7 +153,7 @@ select option { background: var(--ink-2); }
 
 /* Generic progress bars become pixel strips */
 .bar { height: 10px; border-radius: 0; background: #0d0b13; box-shadow: inset 0 0 0 2px var(--edge); padding: 2px; }
-.bar__fill { border-radius: 0; transition: width 0.4s steps(6); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
+.bar__fill { border-radius: 0; transition: width 0.25s steps(6); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35); }
 
 /* ---------- Sidebar (menu) ---------- */
 .sidebar {
@@ -202,7 +208,7 @@ select option { background: var(--ink-2); }
   position: relative; overflow: hidden; background: #0b0916; height: 360px;
   box-shadow: var(--frame3), 6px 6px 0 var(--hard);
 }
-.world canvas { position: absolute; top: 0; transition: transform 300ms steps(4); }
+.world canvas { position: absolute; top: 0; transition: transform 120ms steps(3); }
 .world__spots { position: absolute; inset: 0; }
 .world canvas[data-layer="fx"] { z-index: 2; pointer-events: none; transition: none; }
 .world__spot { position: absolute; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -406,7 +412,8 @@ select option { background: var(--ink-2); }
 
 /* ---------- Dialogs ---------- */
 .modal::backdrop, .palette::backdrop { background: rgba(7, 6, 11, 0.78); backdrop-filter: none; }
-.modal[open] .modal__card, .palette__card { animation: pop 0.2s steps(3); }
+.modal[open] .modal__card, .palette__card { animation: pop 0.14s ease-out; }
+.modal--closing[open] .modal__card { animation: popOut 0.1s ease forwards; }
 .modal__card, .palette__card {
   border: 0; border-radius: 0; background: var(--ink-2);
   box-shadow: var(--frame3), 8px 8px 0 var(--hard);
@@ -437,7 +444,7 @@ select option { background: var(--ink-2); }
 .toast {
   border: 0; border-radius: 0; background: #1d1829;
   box-shadow: var(--frame2), 5px 5px 0 var(--hard);
-  animation: toastIn 0.2s steps(3);
+  animation: toastIn 0.14s ease-out;
 }
 .toast__action { border-radius: 0; color: var(--ember); }
 .toast__action:hover { background: rgba(242, 165, 65, 0.14); }
@@ -449,7 +456,7 @@ select option { background: var(--ink-2); }
   box-shadow: inset 0 0 0 3px #e9e4da, inset 0 0 0 6px #141c3a, inset 0 0 0 8px #3a4a7a, 6px 6px 0 rgba(0, 0, 0, 0.6);
 }
 .dialogue[hidden] { display: none; }
-.dialogue.is-in .dialogue__text { animation: type 0.5s steps(20); }
+.dialogue.is-in .dialogue__text { animation: type 0.25s steps(12); }
 .dialogue__who { unicode-bidi: plaintext; display: inline-block; margin-bottom: 4px; font: 400 12px var(--f-num); color: var(--ember); text-transform: uppercase; }
 .dialogue__text { display: block; font-size: 15px; }
 .dialogue__next { position: absolute; inset-block-end: 8px; inset-inline-end: 14px; font-size: 10px; animation: blink 0.8s steps(2) infinite; }
@@ -514,6 +521,8 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .tile__remove { flex: 0 0 34px; width: 34px; justify-content: center; color: var(--text-3); }
 .tile__yes, .tile__no { display: flex; align-items: center; justify-content: center; gap: 5px; height: 40px; min-width: 0; padding: 0; border: 0; cursor: pointer; font: 700 13px var(--font); white-space: nowrap; }
 .tile__yes { flex: 1; background: #a8323d; color: #fff; }
+.sw-item__tools .tile__yes { flex: none; height: 44px; padding: 0 12px; }
+.sw-item__tools .tile__no { flex-basis: 44px; height: 44px; }
 .tile__no { flex: 0 0 40px; background: var(--ink-3); color: var(--text); }
 .tile__bar .tile__remove:hover { background: #4a2029; color: #ff8d94; }
 .tile__bar button:focus-visible { outline-offset: -3px; }
@@ -623,7 +632,7 @@ a.tile__cover, span.tile__cover { display: block; }
   position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; padding: 14px;
   background: var(--ink-2); overflow: hidden;
   box-shadow: var(--frame2), 4px 4px 0 var(--hard);
-  animation: rise 0.3s steps(3) both; animation-delay: calc(var(--i, 0) * 25ms);
+  animation: rise 0.16s ease-out both; animation-delay: calc(var(--i, 0) * 6ms);
 }
 .ach__icon { position: relative; width: 56px; height: 56px; display: grid; place-items: center; background: #110e19; box-shadow: inset 0 0 0 2px var(--edge); }
 .ach__icon img:first-child { width: 36px; height: 36px; }
@@ -711,7 +720,7 @@ a.tile__cover, span.tile__cover { display: block; }
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
   padding: 26px 34px 24px; background: #141c3a; max-width: calc(100vw - 32px);
   box-shadow: inset 0 0 0 3px #e9e4da, inset 0 0 0 6px #141c3a, inset 0 0 0 8px #3a4a7a, 8px 8px 0 rgba(0, 0, 0, 0.6);
-  animation: lvpop 0.45s steps(4);
+  animation: lvpop 0.3s ease-out;
 }
 .levelup__kicker { direction: ltr; unicode-bidi: isolate; margin: 0; font: 700 clamp(34px, 8vw, 64px)/1 var(--f-num); color: #ffe08a; letter-spacing: 0.04em; text-shadow: 4px 4px 0 #a8661a, 8px 8px 0 #000; animation: lvblink 0.6s steps(2) 3; }
 .levelup__lv { margin: 0; display: flex; align-items: center; gap: 14px; font-size: 22px; color: var(--text-3); direction: ltr; }
@@ -726,9 +735,9 @@ a.tile__cover, span.tile__cover { display: block; }
   display: flex; align-items: center; gap: 14px; width: min(440px, calc(100vw - 24px)); padding: 12px 16px;
   background: #1d1829; color: var(--text);
   box-shadow: 0 -3px 0 var(--tier), 0 3px 0 var(--tier), -3px 0 0 var(--tier), 3px 0 0 var(--tier), 6px 6px 0 var(--hard);
-  animation: popdown 0.3s steps(3);
+  animation: popdown 0.18s ease-out;
 }
-.achpop.is-out { animation: popup 0.25s steps(3) forwards; }
+.achpop.is-out { animation: popup 0.18s ease-in forwards; }
 .achpop img { width: 36px; height: 36px; flex-shrink: 0; }
 .achpop__text { display: flex; flex-direction: column; min-width: 0; }
 .achpop__kicker { font: 400 12px var(--f-num); color: var(--tier); text-transform: uppercase; }
@@ -744,10 +753,13 @@ a.tile__cover, span.tile__cover { display: block; }
   .hud__add { justify-self: start; }
 }
 @media (max-width: 1023px) {
-  .sidebar { border-inline-end: 0; border-inline-start: 3px solid var(--edge); box-shadow: -8px 0 0 rgba(0, 0, 0, 0.5); }
+  .sidebar {
+    border-inline-end: 0; border-inline-start: 3px solid var(--edge); box-shadow: -8px 0 0 rgba(0, 0, 0, 0.5);
+    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.16s; will-change: transform; /* smooth, not in steps: it follows the finger */
+  }
   .topbar { background: #110e19; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 3px solid var(--edge); }
   .topbar__brand b { font: 900 20px/1 var(--f-display); text-shadow: 2px 2px 0 var(--hard); }
-  .scrim { background: rgba(7, 6, 11, 0.7); }
+  .scrim { background: rgba(7, 6, 11, 0.7); transition-duration: 0.12s; }
   .view { padding: 20px 20px 40px; }
   .pagehead { grid-template-columns: 1fr; gap: 14px; }
   .pagehead .px-btn--primary { justify-self: start; }

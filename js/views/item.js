@@ -304,7 +304,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     loadDetails();
     if (e.category === 'albums') renderInto(ref('tracks'), tracksHTML(e, state));
     renderAbout();
-    if (document.activeElement !== notes) notes.value = e.notes;
+    if (!typed && notes.value.trim() !== e.notes.trim()) notes.value = e.notes;
     loadAbout();
     loadTracks();
     loadWatch();
@@ -313,14 +313,18 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (e.category === 'albums') renderMore();
   }
 
+  // Only what was typed here is saved: an open box may hold older notes than the ones that arrived from another device.
+  let typed = false;
   function saveNotes() {
+    if (!typed) return;
+    typed = false;
     const e = entity();
     if (!e || e.guest || e.notes === notes.value.trim()) return;
     if (isSw) store.updateSwTitle(id, { notes: notes.value }); else store.updateItem(id, { notes: notes.value });
     ref('saved').textContent = 'נשמר';
   }
   const saveSoon = debounce(() => { if (!gone) saveNotes(); }, 900);
-  const onNotes = () => { ref('saved').textContent = ''; saveSoon(); };
+  const onNotes = () => { typed = true; ref('saved').textContent = ''; saveSoon(); };
 
   function remove() {
     const out = isSw ? store.removeSwTitle(id) : store.removeItem(id);

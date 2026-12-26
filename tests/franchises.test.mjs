@@ -30,7 +30,7 @@ ok('Hebrew names', found(['books', 'ההוביט'], ['tv', 'טבעות הכוח'
 ok('name without the accent', found(['books', 'The Children of Hurin']) === 'hurin');
 ok('the film is not the book', found(['movies', 'The Return of the King']) === 'film-king');
 ok('film with its year', found(['movies', 'The Lord of the Rings: The Two Towers (2002)']) === 'film-towers');
-ok('film from another year', found(['movies', 'The Return of the King (1980)']) === '');
+ok('film from another year', found(['movies', 'The Return of the King (1980)']) === 'king-1980' && found(['movies', 'The Return of the King (1990)']) === '');
 ok('one entry for three books', found(['books', 'The Lord of the Rings']) === 'fellowship,towers,king');
 ok('the 1978 film is not the trilogy', found(['movies', 'The Lord of the Rings (1978)']) === 'rings-1978');
 ok('other things are left alone', found(['books', 'Dune – Frank Herbert'], ['games', 'The Hobbit'], ['movies', 'constructor']) === '');
@@ -42,11 +42,12 @@ ok('its own entry wins over the set', two.find((t) => t.id === 'towers').active 
 // ---- Marvel and DC
 const inWorld = (id, ...items) => worldTitles(state(...items), FRANCHISE_MAP[id], DAY).filter((t) => t.item).map((t) => t.id).join();
 ok('names without a year', inWorld('marvel', ['movies', 'Iron Man'], ['movies', 'ספיידרמן'], ['movies', 'The Avengers']) === 'iron-man,avengers,spider-1');
-ok('a remake from another year is something else', inWorld('marvel', ['movies', 'Fantastic Four (2015)'], ['movies', 'The Punisher (2004)']) === '');
+ok('a remake from another year is something else', inWorld('marvel', ['movies', 'Fantastic Four (1994)'], ['movies', 'The Punisher (1989)']) === '' && inWorld('marvel', ['movies', 'Fantastic Four (2015)']) === 'four-2015' && inWorld('marvel', ['movies', 'Fantastic Four']) === 'four-1');
+ok('a film and a series with one name', inWorld('marvel', ['movies', 'Daredevil']) === 'daredevil-2003' && inWorld('marvel', ['movies', 'The Punisher']) === 'punisher-2004' && inWorld('marvel', ['tv', 'The Punisher']) === 'punisher');
 ok('old and new series are apart', inWorld('marvel', ['tv', 'Daredevil']) === 'daredevil' && inWorld('marvel', ['tv', 'Daredevil: Born Again']) === 'born-again');
 ok('DC: the same name in different years', inWorld('dc', ['movies', 'Superman (1978)']) === 'superman-1978' && inWorld('dc', ['movies', 'Superman']) === 'superman' && inWorld('dc', ['movies', 'The Suicide Squad (2021)']) === 'the-suicide-squad');
 ok('DC: Batman and The Batman are two films', inWorld('dc', ['movies', 'The Batman']) === 'the-batman' && inWorld('dc', ['movies', 'Batman']) === 'batman-1989');
-ok('a series from another year is something else', inWorld('dc', ['tv', 'The Flash (1990)'], ['tv', 'Teen Titans (1960)']) === '' && inWorld('dc', ['tv', 'The Flash (2014)']) === 'flash-tv');
+ok('a series from another year is something else', inWorld('dc', ['tv', 'The Flash (1991)'], ['tv', 'Teen Titans (1960)']) === '' && inWorld('dc', ['tv', 'The Flash (1990)']) === 'flash-1990' && inWorld('dc', ['tv', 'The Flash (2014)']) === 'flash-tv');
 ok('DC: a film and a series with one name', inWorld('dc', ['tv', 'The Flash']) === 'flash-tv' && inWorld('dc', ['movies', 'The Flash']) === 'the-flash');
 ok('DC: animated series with a shared name', inWorld('dc', ['tv', 'The Batman']) === 'batman-2004' && inWorld('dc', ['tv', 'Superman (1988)']) === 'superman-1988' && inWorld('dc', ['tv', 'Swamp Thing']) === 'swamp-thing' && inWorld('dc', ['tv', 'Teen Titans Go!']) === 'ttg' && inWorld('dc', ['tv', 'Teen Titans']) === 'teen-titans');
 {
@@ -64,7 +65,7 @@ for (const w of FRANCHISES) {
 
 // ---- Progress
 const s = worldStats(state(['books', 'The Hobbit', 'completed'], ['books', 'Unfinished Tales', 'completed']), W, null, DAY);
-ok('bonus is counted apart', s.completed === 1 && s.bonus.completed === 1 && s.total === 14 && s.bonus.total === 6);
+ok('bonus is counted apart', s.completed === 1 && s.bonus.completed === 1 && s.total === 14 && s.bonus.total === 9);
 ok('not out yet: outside the percentage, in on its day', worldStats(state(), W, 'movies', '2027-12-15').total === 7 && worldStats(state(), W, 'movies', '2027-12-16').total === 8);
 const gollum = toListItem(worldTitles(state(), W, DAY).find((t) => t.id === 'gollum'), 'planned');
 ok('waiting for a film keeps its date', gollum.status === 'future' && normalizeItem(gollum).release.date === '2027-12-16');
@@ -105,3 +106,15 @@ const off = { ...on, worlds: { 'middle-earth': { on: false, updatedAt: '2099-01-
 ok('the later choice wins both ways', !mergeStates(on, off).worlds['middle-earth'].on && !mergeStates(off, on).worlds['middle-earth'].on);
 ok('both sides agree after a merge', fingerprint(mergeStates(on, off)) === fingerprint(mergeStates(off, on)));
 ok('worlds from a newer version are kept, junk is not', Object.keys(normalizeState({ ...rest, worlds: { dune: { on: true }, '<b>': { on: true }, x: 3 } }).worlds).join() === 'dune');
+
+// ---- Changes that come from another device
+{
+  const mem = { data: null, load() { return this.data; }, save(x) { this.data = JSON.parse(JSON.stringify(x)); return true; } };
+  const shop = createStore(mem);
+  shop.applyBackup(normalizeState({ items: [{ id: 'a', category: 'games', title: 'Halo', status: 'future', updatedAt: '2026-10-01T00:00:00.000Z' }], starWars: [] }));
+  shop.linkRelease('a', { id: 'igdb-1', date: '2027-05-01', precision: 'day' });
+  const linked = shop.getState().items[0];
+  ok('a date the site fills in does not beat a real change elsewhere', linked.release.date === '2027-05-01' && linked.updatedAt < '2026-10-01T00:00:01');
+  shop.restoreItem(linked, 0);
+  ok('restoring an item that is already back does not double it', shop.getState().items.length === 1);
+}
