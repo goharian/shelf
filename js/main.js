@@ -71,6 +71,12 @@ function parseRoute() {
     const entity = findEntity(store.getState(), id);
     if (entity) return { key: `i:${id}`, nav: entity.category, mount: mountItem, params: { id }, title: displayTitle(entity) };
   }
+  if (parts[0] === 't') { // a franchise title, in the list or not
+    const w = Object.hasOwn(FRANCHISE_MAP, parts[1] ?? '') ? FRANCHISE_MAP[parts[1]] : null;
+    const t = w?.titles.find((x) => x.id === parts[2]);
+    if (t) return { key: `t:${w.id}/${t.id}`, nav: 'franchises', mount: mountItem, params: { world: w.id, title: t.id }, title: displayTitle(t) };
+    location.replace(w ? `#/worlds/${w.id}` : '#/worlds'); return null;
+  }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
   if (parts[0] === 'worlds') {
@@ -105,7 +111,7 @@ function navigate({ replaced = false } = {}) {
   document.title = `${route.title} · מדף`;
   renderNav(store.getState());
   setNavOpen(false);
-  window.scrollTo({ top: from?.startsWith('i:') && !route.key.startsWith('i:') ? scrolls.get(route.key) ?? 0 : 0 });
+  window.scrollTo({ top: /^[it]:/.test(from ?? '') && !/^[it]:/.test(route.key) ? scrolls.get(route.key) ?? 0 : 0 });
 }
 
 // ---- Achievements & levels: celebrate what this device just did (not syncs or imports) ----

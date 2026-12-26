@@ -102,8 +102,7 @@ function itemTile(item, i, media, news) {
     <article class="tile ${done ? 'tile--done' : ''}" style="--i:${Math.min(i, 18)};--sc:${s.color}" data-id="${esc(item.id)}">
       <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(displayTitle(item))}, לעמוד הפריט">
         ${poster(item, { cls: 'poster--fill' })}
-        <span class="tile__status" title="${s.label}">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>
-        ${item.rating ? `<span class="tile__rating">${icon('star', { size: 11, fill: true })}${item.rating}</span>` : ''}
+        <span class="tile__strip"><span class="tile__status">${icon(s.icon, { size: 13 })}<span>${s.label}</span></span>${item.rating ? `<span class="tile__rating">${icon('star', { size: 12, fill: true })}${item.rating}</span>` : ''}</span>
       </button>
       ${doneButton(item, 'tile__check')}
       <div class="tile__body">

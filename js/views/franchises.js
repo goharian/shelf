@@ -4,7 +4,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
-import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, toListItem, worldStats, worldTitles } from '../data/franchises.js';
+import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, titleHref, worldStats, worldTitles } from '../data/franchises.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
 import { countdown, dateLabel } from '../data/releases.js';
 import { esc, renderInto, prefersReducedMotion } from '../ui/dom.js';
@@ -12,14 +12,13 @@ import { icon } from '../ui/icons.js';
 import { progressBar, setBar, animateIn, poster, hydratePosters, ratingBadge } from '../ui/components.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { toast } from '../ui/toast.js';
+import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
-import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
+import { loadWorldPosters } from '../data/world-posters.js';
 import { TINT, pixelIcon, segBar, worldLogo } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
-const DONE = { books: 'נקרא', movies: 'נצפה', tv: 'נצפה', games: 'סיימתי' };
-const DOING = { books: 'בקריאה', movies: 'בצפייה', tv: 'בצפייה', games: 'במשחק' };
 const TYPES = ['books', 'movies', 'tv', 'games'];
 
 // ---------------------------------------------------------------------------
@@ -139,13 +138,12 @@ export function mountFranchise(root, { store, params, progress }) {
       t.bonus ? '<span class="tag">בונוס</span>' : '',
       waiting ? `<span class="tag">${dateLabel(release)}${countdown(release) ? ` · ${countdown(release)}` : ''}</span>` : '',
       t.active ? `<span class="tag tag--live"><i></i>${DOING[t.category]}</span>` : '',
-      item ? `<a class="tag fr-mine" href="#/i/${encodeURIComponent(item.id)}" aria-label="העמוד שלי: ${esc(displayTitle(item))}">${icon('bookmark', { size: 12 })}${t.done || t.active ? 'העמוד שלי' : `ברשימה · ${STATUS_MAP[item.status].label}`}</a>` : '',
+      item && !t.done && !t.active ? `<span class="tag">${icon('bookmark', { size: 12 })}ברשימה · ${STATUS_MAP[item.status].label}</span>` : '',
       t.via ? `<span class="tag fr-via" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item).replace(/ – [^–]+$/, ''))}</bdi></span>` : '',
       item ? ratingBadge(item.rating) : '',
     ].join('');
     const name = shortName(t);
-    const page = sourcePage(t);
-    const to = page ? `href="${esc(page.url)}" target="_blank" rel="noopener noreferrer"` : item ? `href="#/i/${encodeURIComponent(item.id)}"` : ''; // books have no page there
+    const to = titleHref(w.id, t.id);
     const own = item && !t.via && resolvePoster(item) ? item : null; // an entry without a picture borrows the title's
     const art = poster(own ?? { category: t.category, title: t.title, poster: item?.poster === 'none' && !t.via ? 'none' : t.poster });
     const btn = (action, on, ic, label) => `<button type="button" class="sw-btn sw-btn--${action === 'done' ? 'watched' : 'watching'}" data-action="${action}" data-id="${id}" data-focus-key="${action}-${id}" aria-pressed="${on}" aria-label="${label}: ${esc(t.title)}">${icon(ic, { size: 14 })}<span>${label}</span></button>`;
@@ -153,9 +151,9 @@ export function mountFranchise(root, { store, params, progress }) {
     return `
       <article class="sw-item ${t.done ? 'sw-item--watched' : ''} ${t.active ? 'sw-item--watching' : ''}" data-title="${id}" style="--i:${Math.min(n, 14)};--tone:${toneOf(t)}">
         <div class="sw-item__rail"><span class="sw-item__n">${n + 1}</span><span class="sw-item__year">${ui.order === 'story' ? storyYear.get(t.id) || '—' : t.date.slice(0, 4)}</span></div>
-        ${to ? `<a class="sw-item__poster" ${to} tabindex="-1" aria-hidden="true">${art}</a>` : `<span class="sw-item__poster">${art}</span>`}
+        <a class="sw-item__poster" href="${to}" tabindex="-1" aria-hidden="true">${art}</a>
         <div class="sw-item__main">
-          <h3 class="sw-item__title">${to ? `<a ${to}${page ? ` title="לעמוד ב-${page.site}"` : ''}>${name}${page ? `<span class="fr-out">${icon('external', { size: 13 })}<span class="sr-only">נפתח ב-${page.site}</span></span>` : ''}</a>` : name}</h3>
+          <h3 class="sw-item__title"><a href="${to}">${name}</a></h3>
           ${t.he ? `<p class="fr-he">${esc(t.he)}</p>` : ''}
           <div class="sw-item__tags">${tags}</div>
           ${item && t.active && !t.via ? progressLine(item) : ''}
@@ -245,27 +243,6 @@ export function mountFranchise(root, { store, params, progress }) {
     first = false;
   }
 
-  /** Ticking a title changes its item; a title that isn't in the list yet is added to it. */
-  function mark(id, status) {
-    const t = worldTitles(store.getState(), w).find((x) => x.id === id);
-    if (!t) return;
-    if (t.item) {
-      const before = t.item.status;
-      const next = before === status ? 'planned' : status;
-      store.updateItem(t.item.id, { status: next });
-      const undo = { actionLabel: 'ביטול', onAction: () => store.revertStatus(t.item) };
-      if (t.via) toast(`"${displayTitle(t.item)}" עודכן, ואיתו כל הכותרים שבו`, undo);
-      else if (before === 'completed') toast(`"${displayTitle(t.item)}" כבר לא מסומן כהושלם`, undo);
-      return;
-    }
-    const added = store.addItem(toListItem(t, status));
-    const turnedOn = !isWorldOn(store.getState(), w.id);
-    if (turnedOn) store.setWorld(w.id, true);
-    toast(`"${displayTitle(added)}" נוסף ל${CATEGORY_MAP[added.category].label} · ${STATUS_MAP[added.status].label}`, {
-      tone: 'success', actionLabel: 'ביטול', onAction: () => { store.removeItem(added.id); if (turnedOn) store.setWorld(w.id, false); },
-    });
-  }
-
   function onClick(e) {
     const el = e.target.closest('[data-action]');
     if (!el) return;
@@ -275,9 +252,9 @@ export function mountFranchise(root, { store, params, progress }) {
       case 'fold': if (!folded.delete(el.dataset.stage)) folded.add(el.dataset.stage); render(store.getState()); break;
       case 'type': ui.type = el.dataset.type; render(store.getState()); break;
       case 'order': ui.order = el.dataset.order; render(store.getState()); break;
-      case 'done': mark(id, 'completed'); break;
-      case 'doing': mark(id, 'in_progress'); break;
-      case 'list': mark(id, 'planned'); break;
+      case 'done': markTitle(store, w, id, 'completed'); break;
+      case 'doing': markTitle(store, w, id, 'in_progress'); break;
+      case 'list': markTitle(store, w, id, 'planned'); break;
       case 'progress': progress.edit(id); break;
       case 'progress-bump': progress.bump(id); break;
       case 'world': {

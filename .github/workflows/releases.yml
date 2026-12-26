@@ -58,6 +58,15 @@ jobs:
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-posters.mjs out/posters.json
 
+      - name: Collect details of the franchise titles
+        continue-on-error: true # the previous files stay
+        timeout-minutes: 6
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          IGDB_ID: ${{ secrets.IGDB_ID }}
+          IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
+        run: node tools/fetch-titles.mjs out/posters.json out/titles
+
       - name: Collect game covers # by itself, once a week
         continue-on-error: true # the previous files stay
         timeout-minutes: 8
@@ -73,6 +82,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add releases.json watch
           if [ -f posters.json ]; then git add posters.json; fi
+          if ls titles/*.json > /dev/null 2>&1; then git add titles; fi
           if ls games/*.json > /dev/null 2>&1; then git add games; fi
           git commit -m "Upcoming releases $(date -u +%F)"
           git push origin data

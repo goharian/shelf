@@ -75,6 +75,8 @@ async function find({ category, title, format }) {
 }
 
 const inflight = new Map();
+/** Only looks; for a title that isn't in the list, where nothing is saved. */
+export const findAbout = find;
 export const hasAbout = (entity) => entity.category === 'starwars' || entity.category in WIKI;
 export const savedAbout = (state, entity) => readMedia(state.media, 'about', posterKey(entity));
 

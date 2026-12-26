@@ -7,6 +7,7 @@ import { parseSeriesTitle } from './episodes.js';
 
 export { FRANCHISES };
 export const FRANCHISE_MAP = Object.fromEntries(FRANCHISES.map((w) => [w.id, w]));
+export const titleHref = (world, id) => `#/t/${world}/${id}`;
 export const franchiseHref = (id) => (id ? `#/worlds/${id}` : '#/worlds');
 
 // ---------- Which list entry is which title ----------
@@ -42,6 +43,25 @@ function titlesOf(world, item) {
 
 /** The world an item belongs to, if any. */
 export const worldOf = (item) => FRANCHISES.find((w) => titlesOf(w, item)) ?? null;
+
+/** The one title an item stands for: { world, title }, or null (also when it stands for several). */
+export function titleOf(item) {
+  for (const world of FRANCHISES) {
+    const hit = titlesOf(world, item);
+    if (hit && !hit.set) return { world, title: world.titles.find((t) => t.id === hit.ids[0]) };
+  }
+  return null;
+}
+
+/** Where a title is in its world: { stage, n, of, prev, next }, in the recommended order or by release. */
+export function placeOf(world, id) {
+  const stages = world.path ?? [['', '', [...world.titles].sort((a, b) => a.date.localeCompare(b.date)).map((t) => t.id)]];
+  const order = stages.flatMap(([, , ids]) => ids);
+  const at = order.indexOf(id);
+  const [stage, , ids] = stages.find(([, , list]) => list.includes(id));
+  const title = (i) => world.titles.find((t) => t.id === order[i]) ?? null;
+  return { stage, n: ids.indexOf(id) + 1, of: ids.length, prev: title(at - 1), next: title(at + 1) };
+}
 
 const rank = (item) => ({ completed: 3, in_progress: 2, abandoned: 0 }[item.status] ?? 1);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
