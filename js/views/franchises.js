@@ -13,6 +13,7 @@ import { progressLine } from '../ui/progressDialog.js';
 import { toast } from '../ui/toast.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
+import { loadWorldPosters } from '../data/world-posters.js';
 import { TINT, pixelIcon, segBar, worldLogo } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
@@ -62,7 +63,7 @@ export function mountFranchises(root, { store }) {
           <span class="pagehead__icon" aria-hidden="true"><img src="${pixelIcon('franchises', 4)}" alt=""></span>
           <div><p class="eyebrow">עולמות שלמים, מההתחלה ועד הסוף</p><h1 class="page-title">פרנצ׳ייזים</h1></div>
         </div>
-        <p class="pagehead__about">ספרים, סרטים וסדרות של אותו עולם במקום אחד, בסדר שכדאי. מה שכבר ברשימה שלך מסומן גם כאן.</p>
+        <p class="pagehead__about">ספרים, סרטים, סדרות ומשחקים של אותו עולם במקום אחד, בסדר שכדאי. מה שכבר ברשימה שלך מסומן גם כאן.</p>
       </section>
       <div class="worlds">${on.map((w) => franchiseCard(state, w)).join('')}${starWarsCard(state)}${off.map((w) => franchiseCard(state, w, false)).join('')}</div>`;
     stop = mountDioramas(root);
@@ -250,9 +251,11 @@ export function mountFranchise(root, { store, params, progress }) {
 
   root.addEventListener('click', onClick);
   render(store.getState());
+  let gone = false;
+  loadWorldPosters().then((changed) => { if (changed && !gone) render(store.getState()); });
   const stopBanner = mountPagetop(root, w.id);
   return {
     update: render,
-    destroy() { root.removeEventListener('click', onClick); stopBanner(); },
+    destroy() { gone = true; root.removeEventListener('click', onClick); stopBanner(); },
   };
 }

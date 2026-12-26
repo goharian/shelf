@@ -35,7 +35,7 @@ ok('one entry for three books', found(['books', 'The Lord of the Rings']) === 'f
 ok('the 1978 film is not the trilogy', found(['movies', 'The Lord of the Rings (1978)']) === 'rings-1978');
 ok('other things are left alone', found(['books', 'Dune – Frank Herbert'], ['games', 'The Hobbit'], ['movies', 'constructor']) === '');
 ok('season in a series name', found(['tv', 'The Rings of Power (עונה 3)']) === 'rings-of-power' || found(['tv', 'The Rings of Power עונה 3']) === 'rings-of-power');
-ok('an item knows its world', worldOf({ category: 'books', title: 'The Silmarillion' })?.id === 'middle-earth' && worldOf({ category: 'books', title: 'Dune' }) === null);
+ok('an item knows its world', worldOf({ category: 'books', title: 'The Silmarillion' })?.id === 'middle-earth' && worldOf({ category: 'books', title: 'Emma' }) === null);
 const two = worldTitles(state(['books', 'The Lord of the Rings', 'completed'], ['books', 'The Two Towers', 'in_progress']), W, DAY);
 ok('its own entry wins over the set', two.find((t) => t.id === 'towers').active && two.find((t) => t.id === 'king').done && two.find((t) => t.id === 'king').via);
 

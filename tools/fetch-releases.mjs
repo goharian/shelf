@@ -191,13 +191,16 @@ async function rawgGames() {
 
 // ---------- IGDB (Twitch) ----------
 const IGDB_PRECISION = { 0: 'day', 1: 'month', 2: 'year', 3: 'quarter', 4: 'quarter', 5: 'quarter', 6: 'quarter' };
-async function igdbGames() {
+export async function igdbHeaders() {
   const id = process.env.IGDB_ID.trim();
   const { access_token: token } = await getJSON('https://id.twitch.tv/oauth2/token', {}, {
     method: 'POST', body: new URLSearchParams({ client_id: id, client_secret: process.env.IGDB_SECRET.trim(), grant_type: 'client_credentials' }),
   });
+  return { 'Client-ID': id, Authorization: `Bearer ${token}`, Accept: 'application/json' };
+}
+async function igdbGames() {
   const sec = (d, end = '00:00:00') => Date.parse(`${d}T${end}Z`) / 1000;
-  const list = await getJSON('https://api.igdb.com/v4/games', { 'Client-ID': id, Authorization: `Bearer ${token}`, Accept: 'application/json' }, {
+  const list = await getJSON('https://api.igdb.com/v4/games', await igdbHeaders(), {
     method: 'POST',
     // game_type: 0 main game, 4 standalone expansion, 8 remake, 9 remaster, 10 expanded game
     body: `fields name,url,hypes,first_release_date,cover.image_id,platforms.abbreviation,release_dates.date,release_dates.date_format;

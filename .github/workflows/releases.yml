@@ -49,11 +49,21 @@ jobs:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: node tools/fetch-watch.mjs out/watch
 
+      - name: Collect posters of the franchises
+        continue-on-error: true # the site has its own for each title
+        timeout-minutes: 6
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          IGDB_ID: ${{ secrets.IGDB_ID }}
+          IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
+        run: node tools/fetch-posters.mjs out/posters.json
+
       - name: Save
         working-directory: out
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add releases.json watch
+          if [ -f posters.json ]; then git add posters.json; fi
           git commit -m "Upcoming releases $(date -u +%F)"
           git push origin data

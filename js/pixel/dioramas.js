@@ -6,6 +6,9 @@ import * as S from './sprites.js';
 import { haloArc, cruiser, lightning } from './art.js';
 import { middleEarthDiorama } from './middle-earth.js';
 import { dcDiorama } from './dc.js';
+import { witcherCard, potterCard, westerosCard, zeldaCard, fantasyCard } from './realms.js';
+import { duneCard, trekCard, huntCard, classicsCard, whoCard } from './cosmos.js';
+import { screenCard, creaturesCard, tournamentCard, neonCard } from './arcade.js';
 
 function flame(ctx, x, y, f, seed = 0) {
   const k = (f + seed) % 3;
@@ -19,6 +22,20 @@ function flame(ctx, x, y, f, seed = 0) {
 export const DIORAMAS = {
   'middle-earth': middleEarthDiorama,
   dc: dcDiorama,
+  'the-witcher': witcherCard,
+  'dune': duneCard,
+  'star-trek': trekCard,
+  'harry-potter': potterCard,
+  'westeros': westerosCard,
+  'alien-predator': huntCard,
+  'sci-fi-classics': classicsCard,
+  'doctor-who': whoCard,
+  'game-to-screen': screenCard,
+  'zelda': zeldaCard,
+  'final-fantasy': fantasyCard,
+  'pokemon': creaturesCard,
+  'dragon-ball': tournamentCard,
+  'ghost-in-the-shell': neonCard,
 
   // Ringworld: the ring arcs up into the sky, an armoured soldier keeps watch from a rock,
   // an alien cruiser drifts past and a nav marker bobs over the objective.

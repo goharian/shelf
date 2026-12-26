@@ -130,13 +130,15 @@ export function hydratePosters(root) {
 }
 
 function markIfLoaded(img) {
-  if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
+  if (!img.complete || !img.naturalWidth) return;
+  img.classList.add('is-loaded');
+  img.classList.toggle('is-wide', img.naturalWidth > img.naturalHeight * 0.9);
 }
 
 /** Global listeners: fade images in on load; fall back to the placeholder on error. */
 export function installPosterListeners() {
   document.addEventListener('load', (e) => {
-    if (e.target.classList?.contains('poster__img')) e.target.classList.add('is-loaded');
+    if (e.target.classList?.contains('poster__img')) markIfLoaded(e.target);
   }, true);
   document.addEventListener('error', (e) => {
     if (e.target.classList?.contains('poster__img')) e.target.remove();

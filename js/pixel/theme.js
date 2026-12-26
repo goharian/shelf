@@ -9,6 +9,7 @@ export const TINT = {
   games: '#b39af0', books: '#e8a36a', movies: '#e0727a', tv: '#74a7e6', podcasts: '#4fc8b5',
   albums: '#d98ae6', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
   trophies: '#f2c14e', soon: '#5fc7d8', franchises: '#8f9cf0', 'middle-earth': '#9ac25a', dc: '#5b8cf5',
+  'the-witcher': '#c9b48a', 'dune': '#e8984a', 'star-trek': '#7ab4f0', 'harry-potter': '#d8a84a', 'westeros': '#a8c4d8', 'alien-predator': '#8ac04a', 'sci-fi-classics': '#4ae08a', 'doctor-who': '#5a7af0', 'game-to-screen': '#f26aa8', 'zelda': '#6ac85a', 'final-fantasy': '#8ac8f0', 'pokemon': '#f2645a', 'dragon-ball': '#f29a3a', 'ghost-in-the-shell': '#5ad8c8',
 };
 
 export const ST_COLOR = {

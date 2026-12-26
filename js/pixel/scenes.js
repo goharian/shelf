@@ -9,6 +9,9 @@ import * as S from './sprites.js';
 import { MIDDLE_EARTH_SCENE } from './middle-earth.js';
 import { MARVEL_SCENE } from './marvel.js';
 import { DC_SCENE } from './dc.js';
+import { WITCHER_SCENE, POTTER_SCENE, WESTEROS_SCENE, ZELDA_SCENE, FANTASY_SCENE } from './realms.js';
+import { DUNE_SCENE, TREK_SCENE, HUNT_SCENE, CLASSICS_SCENE, WHO_SCENE } from './cosmos.js';
+import { SCREEN_SCENE, CREATURES_SCENE, TOURNAMENT_SCENE, NEON_SCENE } from './arcade.js';
 
 const centerText = (ctx, W, str, y, c, bg = '#0b0a10') => {
   const w = textWidth(str); const x = Math.round((W - w) / 2);
@@ -28,6 +31,20 @@ export const SCENES = {
   'middle-earth': MIDDLE_EARTH_SCENE,
   marvel: MARVEL_SCENE,
   dc: DC_SCENE,
+  'the-witcher': WITCHER_SCENE,
+  'dune': DUNE_SCENE,
+  'star-trek': TREK_SCENE,
+  'harry-potter': POTTER_SCENE,
+  'westeros': WESTEROS_SCENE,
+  'alien-predator': HUNT_SCENE,
+  'sci-fi-classics': CLASSICS_SCENE,
+  'doctor-who': WHO_SCENE,
+  'game-to-screen': SCREEN_SCENE,
+  'zelda': ZELDA_SCENE,
+  'final-fantasy': FANTASY_SCENE,
+  'pokemon': CREATURES_SCENE,
+  'dragon-ball': TOURNAMENT_SCENE,
+  'ghost-in-the-shell': NEON_SCENE,
 
   // =====================================================================================
   games: {
