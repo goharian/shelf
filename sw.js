@@ -22,6 +22,8 @@ self.addEventListener('install', (e) => {
     // Coming from an earlier version of this worker: the same files are needed here.
     for (const key of await caches.keys()) if (key.startsWith('shelf-shell-') && key !== SHELL) urls.push(...(await (await caches.open(key)).keys()).map((r) => r.url));
     await save(urls);
+    // A new worker may be here to fix the old one's updates: bring the site up to date now, not on a later visit.
+    if (!DEV) await checkForUpdate();
     await self.skipWaiting();
   })());
 });
@@ -71,7 +73,10 @@ async function shell(request, key) {
   }
 }
 
-const stamp = (res) => res?.headers.get('last-modified'); // GitHub Pages: the time of the deploy, the same for every file
+const stamp = (res) => res?.headers.get('last-modified'); // GitHub Pages: the time of the deploy
+// The files of one deploy are written over a few seconds, so their times differ a little.
+const DEPLOY_MS = 30 * 1000;
+const sameDeploy = (res, time) => Math.abs(Date.parse(stamp(res)) - Date.parse(time)) <= DEPLOY_MS;
 let checking = null;
 /** True when the server answered and the saved copy is up to date with it. */
 const checkForUpdate = () => (checking ??= lookForUpdate().finally(() => { checking = null; }));
@@ -82,14 +87,14 @@ async function lookForUpdate() {
     if (!now) return false;
     const own = (await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(self.registration.scope));
     const old = await Promise.all(own.map((u) => cache.match(u)));
-    if (old.every((r) => stamp(r) === now)) return true;
+    if (old.every((r) => sameDeploy(r, now))) return true;
     const files = await Promise.all(own.map((u) => fresh(u)));
     // Halfway through a deploy: keep the old set whole and try again next time.
-    if (files.some((r) => r.status !== 404 && (!r.ok || stamp(r) !== now))) return false;
+    if (files.some((r) => r.status !== 404 && (!r.ok || !sameDeploy(r, now)))) return false;
     const same = await Promise.all(files.map(async (r, i) => r.ok && old[i] && (await r.clone().text()) === (await old[i].text())));
     await Promise.all(files.map((r, i) => (r.ok ? cache.put(own[i], r) : cache.delete(own[i]))));
     if (same.every(Boolean)) return true;
-    for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'updated' });
+    for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) client.postMessage({ type: 'updated' });
     return true;
   } catch { return false; /* no connection: next time */ }
 }
