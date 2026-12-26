@@ -8,7 +8,6 @@ import { fr, skyZones, groundZones, stars, ridge, dome, pine, flame, haloArc, bl
 import * as S from './sprites.js';
 import { MIDDLE_EARTH_SCENE } from './middle-earth.js';
 import { MARVEL_SCENE } from './marvel.js';
-import { COSMERE_SCENE } from './cosmere.js';
 import { DC_SCENE } from './dc.js';
 
 const centerText = (ctx, W, str, y, c, bg = '#0b0a10') => {
@@ -28,7 +27,6 @@ function snow(ctx, x0, x1, G, f, n, heavy = false) {
 export const SCENES = {
   'middle-earth': MIDDLE_EARTH_SCENE,
   marvel: MARVEL_SCENE,
-  cosmere: COSMERE_SCENE,
   dc: DC_SCENE,
 
   // =====================================================================================

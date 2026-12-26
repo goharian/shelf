@@ -19,7 +19,7 @@ import { albumsBy, joinAlbum, splitAlbum } from '../data/artists.js';
 import { hasWatch, searchUrl, whereToWatch } from '../data/watch.js';
 import { plain } from '../data/wiki.js';
 import { franchiseHref, worldOf } from '../data/franchises.js';
-import { TINT, pixelIcon } from '../pixel/theme.js';
+import { TINT, pixelIcon, worldLogo } from '../pixel/theme.js';
 
 export const categoryHref = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 const TRAILER = { movies: 'trailer', tv: 'trailer', games: 'game trailer', starwars: 'trailer' };
@@ -93,7 +93,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
         <h1 class="ipage__title"><bdi>${esc(displayTitle(e))}</bdi></h1>
-        ${world ? `<a class="ipage__world" href="${franchiseHref(world.id)}" style="--tint:${TINT[world.id]}"><img src="${pixelIcon(world.id)}" alt="" width="18" height="18">חלק מ${/^[a-z]/i.test(world.label) ? '-' : ''}${world.label}</a>` : ''}
+        ${world ? `<a class="ipage__world" href="${franchiseHref(world.id)}" style="--tint:${TINT[world.id]}">${worldLogo(world.id)}חלק מ${/^[a-z]/i.test(world.label) ? '-' : ''}${world.label}</a>` : ''}
         <div class="ipage__status">${controls}</div>
         ${facts.length ? `<dl class="ipage__facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${seasons}

@@ -1,7 +1,8 @@
 // Service worker: opens the site at once from a saved copy, also without a connection.
 //  - The site's own files and fonts: saved copy first. After the page is up, one request checks for a new
 //    deploy; its files are fetched together and replace the saved ones only when all of them arrived.
-//    The page then offers to refresh. On localhost: network first, so edits show up.
+//    The page then refreshes, or offers to. It also asks for a check when an app left open comes back to the
+//    screen, which is not a page load. On localhost: network first, so edits show up.
 //  - Poster images: saved copy first. Very large ones (some are 3000 pixels tall) are saved scaled down.
 //  - Everything else (GitHub sync, poster searches) is never touched or stored.
 
@@ -48,6 +49,13 @@ async function save(urls) {
 // The first visit loads its files before this worker is in control, so the page sends their list.
 self.addEventListener('message', (e) => {
   if (e.data?.type === 'precache') e.waitUntil(save(e.data.urls.filter((u) => isShell(new URL(u)))));
+  // `saved`: the time of the deploy a page load would get now; the page compares it with its own.
+  if (e.data?.type === 'check') {
+    e.waitUntil((async () => {
+      const ok = await checkForUpdate();
+      e.ports[0]?.postMessage({ ok, saved: stamp(await (await caches.open(SHELL)).match('./')) });
+    })());
+  }
 });
 
 async function shell(request, key) {
@@ -64,25 +72,26 @@ async function shell(request, key) {
 }
 
 const stamp = (res) => res?.headers.get('last-modified'); // GitHub Pages: the time of the deploy, the same for every file
-let checking = false;
-async function checkForUpdate() {
-  if (checking) return;
-  checking = true;
+let checking = null;
+/** True when the server answered and the saved copy is up to date with it. */
+const checkForUpdate = () => (checking ??= lookForUpdate().finally(() => { checking = null; }));
+async function lookForUpdate() {
   try {
     const cache = await caches.open(SHELL);
     const now = stamp(await fresh('./'));
-    if (!now) return;
+    if (!now) return false;
     const own = (await cache.keys()).map((r) => r.url).filter((u) => u.startsWith(self.registration.scope));
     const old = await Promise.all(own.map((u) => cache.match(u)));
-    if (old.every((r) => stamp(r) === now)) return;
+    if (old.every((r) => stamp(r) === now)) return true;
     const files = await Promise.all(own.map((u) => fresh(u)));
     // Halfway through a deploy: keep the old set whole and try again next time.
-    if (files.some((r) => r.status !== 404 && (!r.ok || stamp(r) !== now))) return;
+    if (files.some((r) => r.status !== 404 && (!r.ok || stamp(r) !== now))) return false;
     const same = await Promise.all(files.map(async (r, i) => r.ok && old[i] && (await r.clone().text()) === (await old[i].text())));
     await Promise.all(files.map((r, i) => (r.ok ? cache.put(own[i], r) : cache.delete(own[i]))));
-    if (same.every(Boolean)) return;
+    if (same.every(Boolean)) return true;
     for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'updated' });
-  } catch { /* no connection: next time */ } finally { checking = false; }
+    return true;
+  } catch { return false; /* no connection: next time */ }
 }
 
 let resizing = Promise.resolve(); // one at a time: a large poster takes tens of megabytes while it is open

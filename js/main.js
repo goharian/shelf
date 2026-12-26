@@ -33,6 +33,7 @@ import { progressView } from './data/progress.js';
 import { connectPosters } from './data/posters.js';
 import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
+import { setupUpdates, checkNow } from './ui/updates.js';
 import { createLengthFinder } from './data/lengths.js';
 import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
@@ -181,6 +182,7 @@ document.addEventListener('click', (e) => {
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
     case 'install': setNavOpen(false); installApp(); break;
+    case 'update': setNavOpen(false); checkNow(); break;
     case 'remind': calendarDialog({ title: a.dataset.title, date: a.dataset.date, id: a.dataset.uid }); break;
     case 'sync': setNavOpen(false); syncDialog(sync); break;
     default: break;
@@ -296,6 +298,7 @@ window.addEventListener('hashchange', () => {
 navigate();
 
 // ---- Installable app + offline ----
+setupUpdates();
 setupInstall({ onChange: () => renderSidebar(el.sidebar, store.getState(), current?.nav, sync.getStatus()) });
 
 // ---- Film lengths, book pages and episodes, for the time estimate ----

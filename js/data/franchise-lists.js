@@ -6,14 +6,10 @@
 //   poster:  when a search by name finds the wrong one, or a plain cover
 //   release: its id in the list of upcoming releases
 //   exact:   only an entry with the same year in its name is this one
-//   includes: other titles that are inside it (a collection of novellas)
-//   group:   the part of the world it belongs to, when `groups` replace the types
 // `path` is the recommended order, in stages. Titles that aren't out yet join the percentage on their release day.
 // `story` is the order in which things happen, with the year. `sets` are single list entries that stand for several titles ("The Lord of the Rings" as one book).
 
 const TOLKIEN = 'J.R.R. Tolkien';
-const SANDERSON = 'Brandon Sanderson';
-const cover = (id) => `https://covers.openlibrary.org/b/id/${id}-L.jpg`;
 
 export const FRANCHISES = [
   {
@@ -270,6 +266,36 @@ export const FRANCHISES = [
       ['sandman', 'tv', 'The Sandman', 'סנדמן', '2022-08-05', { bonus: true }],
       ['dead-boys', 'tv', 'Dead Boy Detectives', 'בלשי הרפאים', '2024-04-25', { bonus: true }],
 
+      ['superman-1966', 'tv', 'The New Adventures of Superman', '', '1966-09-10', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/26/66206.jpg' }],
+      ['aquaman-1967', 'tv', 'Aquaman (1967)', '', '1967-09-09', { bonus: true, animated: true, exact: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/26/66230.jpg' }],
+      ['batman-1968', 'tv', 'The Adventures of Batman', '', '1968-09-14', { bonus: true, animated: true, also: ['The Batman/Superman Hour'], poster: 'https://static.tvmaze.com/uploads/images/original_untouched/136/342479.jpg' }],
+      ['super-friends', 'tv', 'Super Friends', '', '1973-09-08', { bonus: true, animated: true, also: ['Superfriends', 'Challenge of the Superfriends', 'The All-New Super Friends Hour'], poster: 'https://static.tvmaze.com/uploads/images/original_untouched/252/631018.jpg' }],
+      ['batman-1977', 'tv', 'The New Adventures of Batman', '', '1977-02-10', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/69/174489.jpg' }],
+      ['plastic-man', 'tv', 'The Plastic Man Comedy/Adventure Show', '', '1979-09-22', { bonus: true, animated: true, also: ['Plastic Man'], poster: 'https://static.tvmaze.com/uploads/images/original_untouched/255/638637.jpg' }],
+      ['superman-1988', 'tv', 'Superman (1988)', '', '1988-09-17', { bonus: true, animated: true, exact: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/26/66186.jpg' }],
+      ['swamp-1991', 'tv', 'Swamp Thing (1991)', '', '1991', { bonus: true, animated: true, exact: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/114/286372.jpg' }],
+      ['new-batman', 'tv', 'The New Batman Adventures', '', '1997-09-13', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/23/58624.jpg' }],
+      ['static-shock', 'tv', 'Static Shock', '', '2000-09-23', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/23/58623.jpg' }],
+      ['gotham-girls', 'tv', 'Gotham Girls', '', '2000-07-27', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/27/67814.jpg' }],
+      ['zeta', 'tv', 'The Zeta Project', '', '2001-01-27', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/300/751947.jpg' }],
+      ['batman-2004', 'tv', 'The Batman (2004)', 'הבאטמן', '2004-09-11', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/3/9370.jpg' }],
+      ['krypto', 'tv', 'Krypto the Superdog', '', '2005-03-25', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/61/153802.jpg' }],
+      ['legion', 'tv', 'Legion of Super Heroes', '', '2006-09-23', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/18/46938.jpg' }],
+      ['brave-bold', 'tv', 'Batman: The Brave and the Bold', '', '2008-11-14', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/6/16001.jpg' }],
+      ['gl-tas', 'tv', 'Green Lantern: The Animated Series', 'גרין לנטרן: סדרת האנימציה', '2011-11-11', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/18/46844.jpg' }],
+      ['ttg', 'tv', 'Teen Titans Go!', 'כוח הטיטאנים', '2013-04-23', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/599/1497769.jpg' }],
+      ['beware', 'tv', 'Beware the Batman', '', '2013-07-13', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/295/738675.jpg' }],
+      ['vixen', 'tv', 'Vixen', 'ויקסן', '2015-08-25', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/14/37129.jpg' }],
+      ['jl-action', 'tv', 'Justice League Action', 'ליגת הצדק בפעולה', '2016-12-16', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/42/106887.jpg' }],
+      ['the-ray', 'tv', 'Freedom Fighters: The Ray', 'לוחמי החופש: הריי', '2017-12-08', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/167/418247.jpg' }],
+      ['city-demons', 'tv', 'Constantine: City of Demons', '', '2018-03-24', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/150/376009.jpg' }],
+      ['hero-girls', 'tv', 'DC Super Hero Girls', 'סופר הירו גירלס', '2019-03-08', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/378/947185.jpg' }],
+      ['deathstroke', 'tv', 'Deathstroke: Knights & Dragons', '', '2020-01-06', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/214/535164.jpg' }],
+      ['king-atlantis', 'tv', 'Aquaman: King of Atlantis', '', '2021-10-14', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/632/1581530.jpg' }],
+      ['batwheels', 'tv', 'Batwheels', 'באטווילס', '2022-09-17', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/607/1517673.jpg' }],
+      ['isekai', 'tv', 'Suicide Squad Isekai', 'יחידת המתאבדים איסקאי', '2024-06-27', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/526/1316101.jpg' }],
+      ['kite-man', 'tv', 'Kite Man: Hell Yeah!', '', '2024-07-18', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/526/1315189.jpg' }],
+      ['bat-fam', 'tv', 'Bat-Fam', 'משפחת באטמן', '2025-11-10', { bonus: true, animated: true, poster: 'https://static.tvmaze.com/uploads/images/original_untouched/592/1481000.jpg' }],
       ['btas', 'tv', 'Batman: The Animated Series', 'באטמן: איש העטלף', '1992-09-05', { bonus: true, animated: true }],
       ['phantasm', 'movies', 'Batman: Mask of the Phantasm', 'באטמן: מסכת התעתועים', '1993-12-25', { bonus: true, animated: true }],
       ['stas', 'tv', 'Superman: The Animated Series', 'סופרמן: סדרת האנימציה', '1996-09-06', { bonus: true, animated: true }],
@@ -294,51 +320,10 @@ export const FRANCHISES = [
       ['בונוס: הקלאסיקות', 'הסרטים שלפני היקומים המשותפים, וגרסת הבמאי של "ליגת הצדק". לא נספרים באחוזים.', ['superman-1978', 'superman-2', 'superman-3', 'superman-4', 'superman-returns', 'batman-1989', 'batman-returns', 'batman-forever', 'batman-robin', 'catwoman', 'constantine', 'vendetta', 'watchmen', 'green-lantern', 'snyder-cut']],
       ['בונוס: עולם החץ', 'שש סדרות שנפגשות שוב ושוב. מתחילים ב"החץ" וממשיכים ל"הפלאש".', ['arrow', 'flash-tv', 'supergirl-tv', 'legends', 'black-lightning', 'batwoman']],
       ['בונוס: עוד סדרות', 'כל אחת בעולם משלה, פחות או יותר.', ['lois-clark', 'smallville', 'gotham', 'constantine-tv', 'lucifer', 'krypton', 'titans', 'doom-patrol', 'swamp-thing', 'pennyworth', 'watchmen-tv', 'stargirl', 'superman-lois', 'sandman', 'dead-boys']],
-      ['בונוס: אנימציה', 'מבאטמן של שנות התשעים ועד היום.', ['btas', 'phantasm', 'stas', 'beyond', 'jl-tv', 'jlu', 'teen-titans', 'young-justice', 'lego-batman', 'ttg-movie', 'harley', 'super-pets', 'my-adventures', 'caped-crusader']],
-    ],
-  },
-  {
-    id: 'cosmere',
-    label: 'הקוסמיר',
-    place: 'ערפל, סערה וים של נבגים',
-    about: 'הספרים של ברנדון סנדרסון: הערפילאים, גנזך אורות הסער ועוד.',
-    keywords: 'cosmere sanderson mistborn stormlight קוסמיר סנדרסון הערפילאים גנזך אורות הסער',
-    trophy: ['המסע לפני היעד', 'קראת את כל הקוסמיר'],
-    groups: [['mistborn', 'הערפילאים', '#c9614f'], ['stormlight', 'גנזך אורות הסער', '#5fb0f0'], ['other', 'עולמות אחרים', '#4fc79a']],
-    titles: [
-      ['elantris', 'books', `Elantris – ${SANDERSON}`, 'אלנטריס', '2005-04-21', { group: 'other' }],
-      ['final-empire', 'books', `Mistborn: The Final Empire – ${SANDERSON}`, 'הערפילאים: האימפריה האחרונה', '2006-07-17', { group: 'mistborn', also: ['The Final Empire', 'האימפריה האחרונה'] }],
-      ['ascension', 'books', `The Well of Ascension – ${SANDERSON}`, 'באר האלוהות', '2007-08-21', { group: 'mistborn', also: ['Mistborn: The Well of Ascension', 'הערפילאים: באר האלוהות'] }],
-      ['ages', 'books', `The Hero of Ages – ${SANDERSON}`, 'גיבור העידנים', '2008-10-14', { group: 'mistborn', also: ['Mistborn: The Hero of Ages', 'הערפילאים: גיבור העידנים'] }],
-      ['warbreaker', 'books', `Warbreaker – ${SANDERSON}`, '', '2009-06-09', { group: 'other' }],
-      ['kings', 'books', `The Way of Kings – ${SANDERSON}`, 'דרך המלכים', '2010-08-31', { group: 'stormlight' }],
-      ['alloy', 'books', `The Alloy of Law – ${SANDERSON}`, 'חוק ומסג', '2011-11-08', { group: 'mistborn', also: ['Mistborn: The Alloy of Law'], poster: cover(9398126) }],
-      ['emperor', 'books', `The Emperor's Soul – ${SANDERSON}`, '', '2012-10-10', { group: 'other', poster: cover(15233574) }],
-      ['radiance', 'books', `Words of Radiance – ${SANDERSON}`, 'רסיסים של אור', '2014-03-04', { group: 'stormlight' }],
-      ['shadows', 'books', `Shadows of Self – ${SANDERSON}`, '', '2015-10-06', { group: 'mistborn', also: ['Mistborn: Shadows of Self'] }],
-      ['bands', 'books', `The Bands of Mourning – ${SANDERSON}`, 'צמידי האבל', '2016-01-26', { group: 'mistborn', also: ['Mistborn: The Bands of Mourning'], poster: cover(9138812) }],
-      ['secret-history', 'books', `Mistborn: Secret History – ${SANDERSON}`, '', '2016-01-30', { group: 'mistborn', also: ['Secret History'] }],
-      ['white-sand', 'books', `White Sand – ${SANDERSON}`, 'חול לבן, רומן גרפי', '2016-06', { group: 'other', bonus: true, also: ['White Sand Omnibus', 'חול לבן'], poster: cover(8737484) }],
-      ['arcanum', 'books', `Arcanum Unbounded – ${SANDERSON}`, 'הארקנום נחשף, סיפורים קצרים', '2016-11-22', { group: 'other', bonus: true, also: ['Arcanum Unbounded: The Cosmere Collection', 'הארקנום נחשף'], includes: ['emperor', 'secret-history', 'edgedancer'] }],
-      ['edgedancer', 'books', `Edgedancer – ${SANDERSON}`, '', '2016-11-22', { group: 'stormlight', poster: cover(15206422) }],
-      ['oathbringer', 'books', `Oathbringer – ${SANDERSON}`, 'בעל השבועה', '2017-11-14', { group: 'stormlight', poster: cover(8570514) }],
-      ['dawnshard', 'books', `Dawnshard – ${SANDERSON}`, '', '2020-11', { group: 'stormlight', poster: cover(15206416) }],
-      ['rhythm', 'books', `Rhythm of War – ${SANDERSON}`, 'קצב המלחמה', '2020-11-17', { group: 'stormlight' }],
-      ['lost-metal', 'books', `The Lost Metal – ${SANDERSON}`, '', '2022-11-15', { group: 'mistborn', also: ['Mistborn: The Lost Metal'] }],
-      ['tress', 'books', `Tress of the Emerald Sea – ${SANDERSON}`, '', '2023-01', { group: 'other' }],
-      ['yumi', 'books', `Yumi and the Nightmare Painter – ${SANDERSON}`, '', '2023-07', { group: 'other', poster: cover(14397237) }],
-      ['sunlit', 'books', `The Sunlit Man – ${SANDERSON}`, '', '2023-10', { group: 'other', poster: cover(15266704) }],
-      ['wind-truth', 'books', `Wind and Truth – ${SANDERSON}`, 'רוח ואמת', '2024-12-06', { group: 'stormlight', poster: cover(14826186) }],
-      ['emberdark', 'books', `Isles of the Emberdark – ${SANDERSON}`, '', '2025-07-01', { group: 'other', poster: cover(15169904) }],
-      ['december', 'books', `The Fires of December – ${SANDERSON}`, '', '2026-10-06', { group: 'other' }],
-    ],
-    path: [
-      ['אל תוך הערפל', 'שלושת הספרים שהכי נוח להתחיל בהם.', ['final-empire', 'ascension', 'ages']],
-      ['עולמות ראשונים', 'שלושה סיפורים שעומדים לבד. את Warbreaker כדאי לקרוא לפני "רסיסים של אור".', ['elantris', 'emperor', 'warbreaker']],
-      ['עונת הסערות', 'הסדרה הגדולה, עם שתי נובלות במקום הנכון ביניהן.', ['kings', 'radiance', 'edgedancer', 'oathbringer', 'dawnshard', 'rhythm', 'wind-truth']],
-      ['הערפילאים, העידן השני', 'אותו עולם, מאות שנים אחרי: רכבות, אקדחים ומתכות.', ['alloy', 'shadows', 'bands', 'secret-history', 'lost-metal']],
-      ['סיפורים מסביב למדורה', 'ספרים בודדים. נהנים מהם יותר אחרי שמכירים את היקום.', ['tress', 'yumi', 'sunlit', 'emberdark', 'december']],
-      ['בונוס', 'לא נספר באחוזים. האוסף כולל שלוש נובלות מהרשימה, ומסמן גם אותן.', ['arcanum', 'white-sand']],
+      ['בונוס: יקום האנימציה', 'עולם אחד מצויר, מ"באטמן" של 1992 ועד ליגת הצדק הגדולה. זה המקום להתחיל בו.', ['btas', 'phantasm', 'stas', 'new-batman', 'beyond', 'static-shock', 'gotham-girls', 'zeta', 'jl-tv', 'jlu']],
+      ['בונוס: עוד סדרות אנימציה', 'כל אחת בעולם משלה, פחות או יותר. "קייט מן" ממשיכה את "הארלי קווין".', ['teen-titans', 'batman-2004', 'legion', 'brave-bold', 'young-justice', 'gl-tas', 'beware', 'vixen', 'the-ray', 'city-demons', 'harley', 'deathstroke', 'my-adventures', 'isekai', 'kite-man', 'caped-crusader']],
+      ['בונוס: אנימציה לכל המשפחה', 'קלילות, צבעוניות, וגם שלושה סרטים.', ['krypto', 'ttg', 'jl-action', 'lego-batman', 'ttg-movie', 'hero-girls', 'king-atlantis', 'super-pets', 'batwheels', 'bat-fam']],
+      ['בונוס: מצוירים של פעם', 'שבת בבוקר, משנות השישים ועד תחילת התשעים.', ['superman-1966', 'aquaman-1967', 'batman-1968', 'super-friends', 'batman-1977', 'plastic-man', 'superman-1988', 'swamp-1991']],
     ],
   },
 ].map((w) => ({

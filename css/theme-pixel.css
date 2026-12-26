@@ -281,7 +281,6 @@ select option { background: var(--ink-2); }
 .wcard__scene { position: relative; display: block; height: 135px; overflow: hidden; border-bottom: 3px solid var(--edge); }
 .wcard:hover .wcard__scene { border-color: var(--tint); }
 .wcard__scene canvas { position: absolute; inset: 0; }
-.wcard__world { position: absolute; inset-block-end: 6px; inset-inline-start: 6px; font: 400 10px var(--f-num); color: var(--text); background: rgba(10, 8, 16, 0.82); padding: 2px 6px 3px; }
 .wcard__body { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px 14px; }
 .wcard__head { display: flex; align-items: center; gap: 9px; }
 .wcard__title { font-weight: 700; font-size: 16px; }
@@ -965,9 +964,6 @@ a.tile__cover, span.tile__cover { display: block; }
 .ipage__world:hover { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 1080px) { .sw-progress__meters--fit { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; } }
 @media (max-width: 600px) {
-  .sw-progress__meters--named { grid-template-columns: minmax(0, 1fr); }
-  .fr-tabs--named { flex-wrap: wrap; }
-  .fr-tabs--named .tab { flex: 1 0 40%; }
 }
 @media (max-width: 700px) {
   .pagehead--solo { grid-template-columns: 1fr; }
@@ -981,3 +977,8 @@ a.tile__cover, span.tile__cover { display: block; }
   .toolbar__filters .select-wrap:has([data-ref="sort"]) { flex: 1 1 0; }
   .toolbar__filters select { width: 100%; text-overflow: ellipsis; }
 }
+
+/* ---------- Franchise logos: drawn pixel by pixel, never scaled by a fraction ---------- */
+.px-logo { flex-shrink: 0; image-rendering: pixelated; }
+.pagehead__icon.pagehead__icon--logo { width: auto; height: auto; background: none; box-shadow: none; }
+.pagehead__icon--logo .px-logo { width: var(--w); height: var(--h); }

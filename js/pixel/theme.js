@@ -1,19 +1,14 @@
 // Shared look for the pixel theme: per-world tints, world names, status colours and small HTML helpers.
 
 import { spriteURL } from './pixel.js';
-import { ICONS, HUD, DICE } from './sprites.js';
+import { ICONS, LOGOS, HUD, DICE } from './sprites.js';
 import { TIERS } from '../data/achievements.js';
 
 // Restrained per-world colours (desaturated versions of the category colours).
 export const TINT = {
   games: '#b39af0', books: '#e8a36a', movies: '#e0727a', tv: '#74a7e6', podcasts: '#4fc8b5',
   albums: '#d98ae6', starwars: '#ecc94b', marvel: '#e0525b', dashboard: '#f2a541',
-  trophies: '#f2c14e', soon: '#5fc7d8', franchises: '#8f9cf0', 'middle-earth': '#9ac25a', cosmere: '#62cfa8', dc: '#5b8cf5',
-};
-
-export const WORLD_NAME = {
-  games: 'עולם הטבעת', books: 'הספרייה הקסומה', movies: 'הקולנוע הישן', tv: 'הסלון', podcasts: 'מגדל השידור',
-  albums: 'עמדת התקליטים', starwars: 'גלקסיה רחוקה', marvel: 'עיר הגיבורים',
+  trophies: '#f2c14e', soon: '#5fc7d8', franchises: '#8f9cf0', 'middle-earth': '#9ac25a', dc: '#5b8cf5',
 };
 
 export const ST_COLOR = {
@@ -29,6 +24,17 @@ export function pixelIcon(id, scale = 2) {
     iconCache.set(key, spriteURL(ICONS[id], { c: TINT[id], l: '#f3ecdc', d: '#5a4e6b', m: '#8a93a3' }, scale));
   }
   return iconCache.get(key);
+}
+
+/** A world's picture beside its name: its logo in pixels when there is one, else its icon. `big` = for the head of its page. */
+export function worldLogo(id, big = false) {
+  const logo = LOGOS[id];
+  if (!logo) return `<img src="${pixelIcon(id, big ? 4 : 2)}" alt="" ${big ? '' : 'width="18" height="18"'}>`;
+  const rows = big ? logo.rows : logo.small ?? logo.rows;
+  const k = big ? 2 : 1; // CSS pixels per dot; the picture itself has three times that, for sharp screens
+  const key = `logo:${id}:${big}`;
+  if (!iconCache.has(key)) iconCache.set(key, spriteURL(rows, logo.pal, k * 3));
+  return `<img class="px-logo" src="${iconCache.get(key)}" alt="" width="${rows[0].length * k}" height="${rows.length * k}" style="--w:${rows[0].length * k}px;--h:${rows.length * k}px">`;
 }
 
 /** Segmented pixel progress bar (fills from the right in RTL). */

@@ -4,7 +4,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
-import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, partOf, toListItem, worldStats, worldTitles } from '../data/franchises.js';
+import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, toListItem, worldStats, worldTitles } from '../data/franchises.js';
 import { countdown, dateLabel } from '../data/releases.js';
 import { esc, renderInto } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -13,7 +13,7 @@ import { progressLine } from '../ui/progressDialog.js';
 import { toast } from '../ui/toast.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
-import { TINT, pixelIcon, segBar } from '../pixel/theme.js';
+import { TINT, pixelIcon, segBar, worldLogo } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
 const DONE = { books: 'נקרא', movies: 'נצפה', tv: 'נצפה', games: 'סיימתי' };
@@ -28,9 +28,9 @@ const TYPES = ['books', 'movies', 'tv', 'games'];
 export function franchiseCard(state, w, on = true) {
   const s = worldStats(state, w);
   return `<a class="wcard ${on ? '' : 'wcard--off'}" href="${franchiseHref(w.id)}" style="--tint:${TINT[w.id]}" data-world="${w.id}">
-      <span class="wcard__scene"><canvas data-diorama="${w.id}" aria-hidden="true"></canvas><span class="wcard__world">${w.place}</span></span>
+      <span class="wcard__scene"><canvas data-diorama="${w.id}" aria-hidden="true"></canvas></span>
       <span class="wcard__body">
-        <span class="wcard__head"><img src="${pixelIcon(w.id)}" alt="" width="18" height="18"><span class="wcard__title">${w.label}</span><span class="wcard__pct ${on ? 'num' : ''}">${on ? `${s.percent}%` : 'עוד לא ברשימה שלי'}</span></span>
+        <span class="wcard__head">${worldLogo(w.id)}<span class="wcard__title">${w.label}</span><span class="wcard__pct ${on ? 'num' : ''}">${on ? `${s.percent}%` : 'עוד לא ברשימה שלי'}</span></span>
         ${on ? segBar(s.percent) : `<span class="wcard__ext">${w.about}</span>`}
         <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'הושלמו' : 'כותרים'}</span>
           ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> בתהליך</span>` : ''}</span>
@@ -41,7 +41,7 @@ export function franchiseCard(state, w, on = true) {
 function starWarsCard(state) {
   const s = categoryStats(state, 'starwars');
   return `<a class="wcard" href="#/star-wars" style="--tint:${TINT.starwars}">
-      <span class="wcard__scene"><canvas data-diorama="starwars" aria-hidden="true"></canvas><span class="wcard__world">גלקסיה רחוקה</span></span>
+      <span class="wcard__scene"><canvas data-diorama="starwars" aria-hidden="true"></canvas></span>
       <span class="wcard__body">
         <span class="wcard__head"><img src="${pixelIcon('starwars')}" alt="" width="18" height="18"><span class="wcard__title">${CATEGORY_MAP.starwars.label}</span><span class="wcard__pct num">${s.percent}%</span></span>
         ${segBar(s.percent)}
@@ -79,11 +79,8 @@ const views = {}; // world id → { type, order }, survives navigation within th
 export function mountFranchise(root, { store, params, progress }) {
   const w = FRANCHISE_MAP[params.id];
   const ui = (views[w.id] ??= { type: 'all', order: w.path ? 'path' : 'release' });
-  // The parts of the world: its own groups, or the types it has.
-  const parts = w.groups
-    ? w.groups.map(([id, label, color]) => ({ id, label, color, icon: 'book' }))
-    : TYPES.filter((c) => w.titles.some((t) => t.category === c)).map((c) => ({ id: c, label: CATEGORY_MAP[c].label, color: TINT[c], icon: CATEGORY_MAP[c].icon }));
-  const toneOf = (t) => parts.find((p) => p.id === partOf(w, t)).color;
+  const parts = TYPES.filter((c) => w.titles.some((t) => t.category === c)).map((c) => ({ id: c, label: CATEGORY_MAP[c].label, color: TINT[c], icon: CATEGORY_MAP[c].icon }));
+  const toneOf = (t) => parts.find((p) => p.id === t.category).color;
   const storyYear = new Map(w.story ?? []);
   const orders = [w.path && ['path', w.pathLabel ?? 'סדר מומלץ'], w.story && ['story', 'סדר הסיפור'], ['release', 'סדר יציאה']].filter(Boolean);
   const inOrder = (t) => ui.order !== 'story' || storyYear.has(t.id);
@@ -102,14 +99,14 @@ export function mountFranchise(root, { store, params, progress }) {
   root.innerHTML = `
     ${pagetopHTML(w.id, { label: w.label, button: '<button type="button" class="px-btn" data-action="world" data-ref="world" data-focus-key="world"></button>' })}
     <section class="sw-progress card reveal">
-      <div class="sw-progress__meters sw-progress__meters--fit${w.groups ? ' sw-progress__meters--named' : ''}" style="--n:${parts.length + 1}">
+      <div class="sw-progress__meters sw-progress__meters--fit" style="--n:${parts.length + 1}">
         ${parts.map((p) => meter(p.id, p.label, p.icon, p.color)).join('')}
         ${meter('all', 'כל העולם', 'sparkle', TINT[w.id])}
       </div>
       <p class="fr-bonus"><span data-ref="bonus"></span>${w.link ? `<a class="link-btn" href="${w.link[1]}" target="_blank" rel="noopener noreferrer">${w.link[0]} ${icon('external', { size: 12 })}</a>` : ''}</p>
     </section>
     <div class="toolbar fr-toolbar reveal">
-      <div class="tabs${w.groups ? ' fr-tabs--named' : ''}" role="group" aria-label="סוג">
+      <div class="tabs" role="group" aria-label="סוג">
         ${[{ id: 'all', label: 'הכל' }, ...parts].map((p) => `<button type="button" class="tab" data-action="type" data-type="${p.id}">${p.label}<span class="tab__count"></span></button>`).join('')}
       </div>
       ${orders.length > 1 ? `<div class="tabs" role="group" aria-label="סדר">
@@ -154,7 +151,7 @@ export function mountFranchise(root, { store, params, progress }) {
   }
 
   function listHTML(titles) {
-    const show = (t) => ui.type === 'all' || partOf(w, t) === ui.type;
+    const show = (t) => ui.type === 'all' || t.category === ui.type;
     let n = 0;
     if (ui.order === 'release') {
       return `<div class="sw-list">${titles.filter(show).sort((a, b) => a.date.localeCompare(b.date)).map((t) => row(t, n++)).join('')}</div>`;
@@ -190,7 +187,7 @@ export function mountFranchise(root, { store, params, progress }) {
     button.textContent = on ? '✓ בעולמות שלי' : '+ לעולמות שלי';
     root.querySelectorAll('[data-type]').forEach((b) => {
       b.setAttribute('aria-selected', String(b.dataset.type === ui.type));
-      b.querySelector('.tab__count').textContent = w.titles.filter((t) => inOrder(t) && (b.dataset.type === 'all' || partOf(w, t) === b.dataset.type)).length;
+      b.querySelector('.tab__count').textContent = w.titles.filter((t) => inOrder(t) && (b.dataset.type === 'all' || t.category === b.dataset.type)).length;
     });
     root.querySelectorAll('[data-order]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.order === ui.order)));
     root.querySelectorAll('.fr-toolbar .tab').forEach((b) => b.setAttribute('aria-pressed', b.getAttribute('aria-selected')));

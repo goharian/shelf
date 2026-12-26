@@ -19,7 +19,7 @@ for (const w of FRANCHISES) {
   ok(`${w.id}: every title finds itself, and only itself`, w.titles.every((t) => {
     const hit = worldTitles({ items: [normalizeItem(toListItem({ ...t, upcoming: t.date > DAY }, 'completed'))] }, w, DAY).filter((x) => x.item);
     const own = hit.filter((x) => !x.via);
-    return own.length === 1 && own[0].id === t.id && hit.filter((x) => x.via).map((x) => x.id).join() === w.titles.filter((x) => t.includes?.includes(x.id)).map((x) => x.id).join();
+    return own.length === 1 && own[0].id === t.id && !hit.some((x) => x.via);
   }));
 }
 
@@ -39,7 +39,7 @@ ok('an item knows its world', worldOf({ category: 'books', title: 'The Silmarill
 const two = worldTitles(state(['books', 'The Lord of the Rings', 'completed'], ['books', 'The Two Towers', 'in_progress']), W, DAY);
 ok('its own entry wins over the set', two.find((t) => t.id === 'towers').active && two.find((t) => t.id === 'king').done && two.find((t) => t.id === 'king').via);
 
-// ---- Marvel and the Cosmere
+// ---- Marvel and DC
 const inWorld = (id, ...items) => worldTitles(state(...items), FRANCHISE_MAP[id], DAY).filter((t) => t.item).map((t) => t.id).join();
 ok('names without a year', inWorld('marvel', ['movies', 'Iron Man'], ['movies', 'ספיידרמן'], ['movies', 'The Avengers']) === 'iron-man,avengers,spider-1');
 ok('a remake from another year is something else', inWorld('marvel', ['movies', 'Fantastic Four (2015)'], ['movies', 'The Punisher (2004)']) === '');
@@ -48,17 +48,19 @@ ok('DC: the same name in different years', inWorld('dc', ['movies', 'Superman (1
 ok('DC: Batman and The Batman are two films', inWorld('dc', ['movies', 'The Batman']) === 'the-batman' && inWorld('dc', ['movies', 'Batman']) === 'batman-1989');
 ok('a series from another year is something else', inWorld('dc', ['tv', 'The Flash (1990)'], ['tv', 'Teen Titans (1960)']) === '' && inWorld('dc', ['tv', 'The Flash (2014)']) === 'flash-tv');
 ok('DC: a film and a series with one name', inWorld('dc', ['tv', 'The Flash']) === 'flash-tv' && inWorld('dc', ['movies', 'The Flash']) === 'the-flash');
+ok('DC: animated series with a shared name', inWorld('dc', ['tv', 'The Batman']) === 'batman-2004' && inWorld('dc', ['tv', 'Superman (1988)']) === 'superman-1988' && inWorld('dc', ['tv', 'Swamp Thing']) === 'swamp-thing' && inWorld('dc', ['tv', 'Teen Titans Go!']) === 'ttg' && inWorld('dc', ['tv', 'Teen Titans']) === 'teen-titans');
+{
+  const { titles, path } = FRANCHISE_MAP.dc; const placed = path.flatMap(([, , ids]) => ids);
+  ok('DC: every title is in the order exactly once', placed.length === titles.length && titles.every((x) => placed.includes(x.id)));
+}
 ok('no title belongs to two worlds', FRANCHISES.every((w) => w.titles.every((t) => FRANCHISES.every((o) => o === w || !worldTitles(state([t.category, t.title]), o, DAY).some((x) => x.item)))));
 ok('sequels are not the first film', inWorld('marvel', ['movies', 'Iron Man 2']) === 'iron-man-2' && inWorld('marvel', ['movies', 'Deadpool 2']) === 'deadpool-2');
-ok('a title without a Hebrew name matches nothing by accident', inWorld('cosmere', ['books', 'Dune – Frank Herbert']) === '');
-ok('a collection covers what is in it', inWorld('cosmere', ['books', 'Arcanum Unbounded', 'completed']) === 'emperor,secret-history,arcanum,edgedancer');
+ok('a title without a Hebrew name matches nothing by accident', inWorld('dc', ['tv', 'Dune: Prophecy']) === '');
 for (const w of FRANCHISES) {
   const ids = new Set(w.titles.map((t) => t.id));
-  ok(`${w.id}: story order and groups fit the titles`, (w.story ?? []).every(([id]) => ids.has(id)) && new Set((w.story ?? []).map(([id]) => id)).size === (w.story ?? []).length && (!w.groups || w.titles.every((t) => w.groups.some(([g]) => g === t.group))));
+  ok(`${w.id}: story order fits the titles`, (w.story ?? []).every(([id]) => ids.has(id)) && new Set((w.story ?? []).map(([id]) => id)).size === (w.story ?? []).length);
   ok(`${w.id}: has a trophy`, w.trophy?.length === 2);
 }
-const cos = state(['books', 'The Well of Ascension', 'completed'], ['books', 'Elantris', 'completed']);
-ok('progress by group', worldStats(cos, FRANCHISE_MAP.cosmere, 'mistborn', DAY).completed === 1 && worldStats(cos, FRANCHISE_MAP.cosmere, null, DAY).completed === 2);
 
 // ---- Progress
 const s = worldStats(state(['books', 'The Hobbit', 'completed'], ['books', 'Unfinished Tales', 'completed']), W, null, DAY);
@@ -102,4 +104,4 @@ ok('a device that never heard of worlds does not turn them off', mergeStates(old
 const off = { ...on, worlds: { 'middle-earth': { on: false, updatedAt: '2099-01-01T00:00:00Z' } } };
 ok('the later choice wins both ways', !mergeStates(on, off).worlds['middle-earth'].on && !mergeStates(off, on).worlds['middle-earth'].on);
 ok('both sides agree after a merge', fingerprint(mergeStates(on, off)) === fingerprint(mergeStates(off, on)));
-ok('worlds from a newer version are kept, junk is not', Object.keys(normalizeState({ ...rest, worlds: { cosmere: { on: true }, '<b>': { on: true }, x: 3 } }).worlds).join() === 'cosmere');
+ok('worlds from a newer version are kept, junk is not', Object.keys(normalizeState({ ...rest, worlds: { dune: { on: true }, '<b>': { on: true }, x: 3 } }).worlds).join() === 'dune');

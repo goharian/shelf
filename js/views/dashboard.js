@@ -15,7 +15,7 @@ import { spriteURL } from '../pixel/pixel.js';
 import * as S from '../pixel/sprites.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
-import { TINT, WORLD_NAME, pixelIcon, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
+import { TINT, pixelIcon, worldLogo, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
 import { backlogTime, formatTime } from '../data/time.js';
 import { soonBlock, moveOut } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
@@ -118,7 +118,7 @@ function worldCards(state) {
   const cards = CATEGORIES.map((c) => {
     const s = categoryStats(state, c.id);
     return `<a class="wcard" href="${href(c.id)}" style="--tint:${TINT[c.id]}" data-cat="${c.id}">
-      <span class="wcard__scene"><canvas data-diorama="${c.id}" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME[c.id]}</span></span>
+      <span class="wcard__scene"><canvas data-diorama="${c.id}" aria-hidden="true"></canvas></span>
       <span class="wcard__body">
         <span class="wcard__head"><img src="${pixelIcon(c.id)}" alt="" width="18" height="18"><span class="wcard__title">${c.label}</span><span class="wcard__pct num" data-ref="pct">${s.percent}%</span></span>
         ${segBar(s.percent)}
@@ -130,9 +130,9 @@ function worldCards(state) {
   const on = worldsOn(state).map((w) => franchiseCard(state, w)).join('');
   if (isWorldOn(state, 'marvel')) return cards + on; // its own page instead of the link
   return `${cards}${on}<a class="wcard wcard--ext" href="${MARVEL_URL}" target="_blank" rel="noopener noreferrer" style="--tint:${TINT.marvel}">
-    <span class="wcard__scene"><canvas data-diorama="marvel" aria-hidden="true"></canvas><span class="wcard__world">${WORLD_NAME.marvel}</span></span>
+    <span class="wcard__scene"><canvas data-diorama="marvel" aria-hidden="true"></canvas></span>
     <span class="wcard__body">
-      <span class="wcard__head"><img src="${pixelIcon('marvel')}" alt="" width="18" height="18"><span class="wcard__title">מארוול</span><span class="wcard__pct">↗</span></span>
+      <span class="wcard__head">${worldLogo('marvel')}<span class="wcard__title">מארוול</span><span class="wcard__pct">↗</span></span>
       <span class="wcard__ext">רשימת הצפייה המלאה נפתחת באתר חיצוני</span>
     </span>
   </a>`;
