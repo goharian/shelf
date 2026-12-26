@@ -5,6 +5,7 @@
 import { toast } from './toast.js';
 
 const EVERY = 60 * 1000; // not more than one check a minute
+const DEPLOY_MS = 30 * 1000; // one deploy's files are stamped over a few seconds (see sw.js)
 const RELOADED = 'shelf.reloaded'; // the version we already reloaded for: never twice, whatever the browser says
 
 /** When the version on the screen was deployed (GitHub Pages stamps every file with it). */
@@ -41,7 +42,7 @@ async function check() {
   if (!worker()) return 'offline';
   last = Date.now();
   const { ok, saved } = await ask();
-  if (!saved || Date.parse(saved) - built() < 1000) return ok ? 'latest' : 'offline';
+  if (!saved || Date.parse(saved) - built() <= DEPLOY_MS) return ok ? 'latest' : 'offline';
   const known = waiting === saved;
   waiting = saved;
   if (!touched && !busy() && reload()) return 'new';

@@ -38,7 +38,14 @@ self.addEventListener('activate', (e) => {
 const isShell = (url) => (url.origin === self.location.origin && url.href.startsWith(self.registration.scope)) || FONT_HOSTS.has(url.hostname);
 
 /** Straight from the server, not from the browser's own ten-minute copy. */
-const fresh = (url) => fetch(new Request(url, { mode: 'cors', credentials: 'omit', cache: 'no-cache' }));
+async function fresh(url) {
+  const res = await fetch(new Request(url, { mode: 'cors', credentials: 'omit', cache: 'no-cache' }));
+  if (!res.ok) return res;
+  // Without this the browser may reuse a file from its memory after an update, and mix two versions of the site.
+  const headers = new Headers(res.headers);
+  headers.set('cache-control', 'no-cache');
+  return new Response(res.body, { status: res.status, headers });
+}
 
 async function save(urls) {
   const cache = await caches.open(SHELL);

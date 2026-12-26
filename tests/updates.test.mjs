@@ -29,7 +29,7 @@ async function run(server, saved, { install = false } = {}) {
   };
   const files = Object.fromEntries(Object.entries(server).map(([k, v]) => [abs(k), v]));
   vm.runInNewContext(source, {
-    self, URL, Set, Response, console, setTimeout,
+    self, URL, Set, Response, Headers, console, setTimeout,
     Request: class { constructor(url) { this.url = abs(url); } },
     caches: { open: async () => cache, keys: async () => ['shelf-shell-v2'], delete: async () => true },
     fetch: async (r) => (files[abs(r)] ? res(files[abs(r)]) : new Response('', { status: 404 })),
@@ -42,7 +42,7 @@ async function run(server, saved, { install = false } = {}) {
   });
   const now = {};
   for (const [k, r] of store) now[k.slice(SCOPE.length) || './'] = await r.clone().text();
-  return { now, messages, reply };
+  return { now, messages, reply, cacheControl: [...store.values()].map((r) => r.headers.get('cache-control')) };
 }
 
 const OLD = { './': ['page 1', T0], 'js/a.js': ['a1', T0], 'js/b.js': ['b1', T0] };
@@ -66,6 +66,11 @@ test('a saved copy with small time differences counts as up to date', async () =
   const { messages, reply } = await run(same, same);
   assert.deepEqual(messages, []);
   assert.equal(reply.ok, true);
+});
+
+test('the browser asks the worker for every file, also right after an update', async () => {
+  const { cacheControl } = await run({ './': ['page 2', T1], 'js/a.js': ['a2', T1], 'js/b.js': ['b2', T1] }, OLD);
+  assert.deepEqual(cacheControl, ['no-cache', 'no-cache', 'no-cache']);
 });
 
 test('a file that is gone from the site is dropped', async () => {
