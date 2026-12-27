@@ -1,5 +1,5 @@
 // Upcoming films, series and games. A daily job (tools/fetch-releases.mjs) puts them in one public file;
-// the app reads that file at most once every few hours and keeps a copy in this browser. The list itself
+// the app reads that file once a day and keeps a copy in this browser. The list itself
 // is not part of the saved data. What is saved is the release date of items the user is waiting for:
 //   item.release = { id, date: 'YYYY-MM-DD', precision: 'day' | 'month' | 'quarter' | 'year' | 'none' }   (id '' = typed by hand)
 //   'none': announced without any date; its date is 9999-12-31, so it sorts last
@@ -8,8 +8,9 @@ import { parseSeriesTitle } from './episodes.js';
 import { showKey } from './media.js';
 
 const URL_ = 'https://raw.githubusercontent.com/goharian/shelf/data/releases.json';
-const CACHE_KEY = 'shelf.releases.v2';
-const MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const CACHE_KEY = 'shelf.releases.v3';
+/** The file changes once a day, so it is read once a day (by the local calendar). */
+const readToday = (time) => new Date(time).toDateString() === new Date().toDateString();
 export const RELEASE_TYPES = ['movies', 'tv', 'games'];
 const PRECISIONS = new Set(['day', 'month', 'quarter', 'year', 'none']);
 
@@ -205,7 +206,7 @@ export function createReleases(store) {
   }
 
   async function refresh({ force = false } = {}) {
-    if (!force && status === 'ready' && Date.now() - data.checked < MAX_AGE_MS) return;
+    if (!force && status === 'ready' && readToday(data.checked)) return;
     try {
       const res = await fetch(URL_, { signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -213,7 +214,7 @@ export function createReleases(store) {
       if (!Array.isArray(raw?.items)) throw new Error('unexpected file');
       data = read({ ...raw, checked: Date.now() });
       status = 'ready';
-      localStorage.removeItem('shelf.releases.v1'); // the previous format
+      for (const old of ['v1', 'v2']) localStorage.removeItem(`shelf.releases.${old}`);
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch { /* shown, just not kept */ }
       linkDates();
     } catch {
