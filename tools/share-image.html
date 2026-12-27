@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- The picture shown when the site is shared (icons/share.png). With the dev server running:
+     chrome --headless --window-size=1200,630 --virtual-time-budget=6000 --screenshot=icons/share.png http://127.0.0.1:5173/tools/share-image.html -->
+<html lang="he" dir="rtl" data-theme="pixel">
+<head>
+  <meta charset="utf-8">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/styles.css"><link rel="stylesheet" href="../css/theme-pixel.css">
+  <style>
+    html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #14111d; }
+    .world { width: 1200px; margin: 0; border: 0; box-shadow: none; }
+    .card { position: absolute; inset: auto 0 0; height: 270px; display: flex; align-items: center; gap: 36px; padding: 0 64px; background: #14111d; border-top: 6px solid #f2a541; box-sizing: border-box; }
+    .card > img { image-rendering: pixelated; width: 144px; height: 144px; }
+    h1 { margin: 0; font: 900 96px/1 Rubik; color: #fff6e2; text-shadow: 6px 6px 0 #000; }
+    p { margin: 18px 0 0; font: 500 32px/1.4 Rubik; color: #cfc4e0; }
+    .icons { display: flex; gap: 16px; margin-inline-start: auto; flex-wrap: wrap; width: 200px; }
+    .icons img { image-rendering: pixelated; width: 54px; height: 54px; }
+  </style>
+</head>
+<body>
+  <header class="world"><canvas data-layer="far"></canvas><canvas data-layer="mid"></canvas><canvas data-layer="front"></canvas><div class="world__spots"></div><canvas data-layer="fx"></canvas></header>
+  <div class="card"><img id="chest" alt=""><div><h1>מדף</h1><p>כל מה שבא לך לשחק, לראות,<br>לקרוא ולשמוע. במקום אחד.</p></div><div class="icons" id="icons"></div></div>
+  <script type="module">
+    import { mountWorld } from '../js/pixel/world.js';
+    import { spriteURL } from '../js/pixel/pixel.js';
+    import { HUD } from '../js/pixel/sprites.js';
+    import { pixelIcon } from '../js/pixel/theme.js';
+    mountWorld(document.querySelector('.world'), { onEgg() {} });
+    document.getElementById('chest').src = spriteURL(HUD.chest.rows, HUD.chest.pal, 12);
+    document.getElementById('icons').innerHTML = ['games', 'books', 'movies', 'tv', 'podcasts', 'albums'].map((id) => `<img src="${pixelIcon(id, 6)}" alt="">`).join('');
+  </script>
+</body>
+</html>

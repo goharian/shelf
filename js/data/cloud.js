@@ -1,4 +1,4 @@
-// Google sign-in and the shared copy of the list, in the owner's Firebase project.
+// Google sign-in and each account's shared copy of its list, in the site's Firebase project.
 //   shelves/{uid}/parts/main   { json, rev }   items, Star Wars, deletions
 //   shelves/{uid}/parts/media  { json, rev }   posters, summaries and lengths found online
 // The Firebase code is loaded only on devices that use sync.
@@ -42,6 +42,21 @@ export function createCloud(config, load = loadSdk) {
       const provider = new sdk.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       return person((await sdk.signInWithPopup(auth, provider)).user);
+    },
+    /** Google's window again, for the same account: Firebase asks for it before an account is deleted. Call straight from a click. */
+    async confirmUser() {
+      const { sdk, auth } = await prepare();
+      if (!auth.currentUser) throw Object.assign(new Error('signed out'), { code: 'unauthenticated' });
+      const provider = new sdk.GoogleAuthProvider();
+      provider.setCustomParameters({ login_hint: auth.currentUser.email ?? '' });
+      await sdk.reauthenticateWithPopup(auth.currentUser, provider);
+    },
+    /** Deletes the shared list and then the account. */
+    async erase(uid) {
+      const fb = await prepare();
+      if (fb.auth.currentUser?.uid !== uid) throw Object.assign(new Error('signed out'), { code: 'unauthenticated' });
+      await fb.sdk.runTransaction(fb.db, async (t) => { refs(fb, uid).forEach((d) => t.delete(d)); });
+      await fb.sdk.deleteUser(fb.auth.currentUser);
     },
     async signOut() { const { sdk, auth } = await prepare(); await sdk.signOut(auth); },
 

@@ -8,6 +8,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { worldOf } from '../js/data/franchises.js';
+import { track } from '../js/data/moves.js';
 
 const YEARS_AHEAD = 5;
 const MAX_NEAR = { movies: 150, tv: 150, games: 200 }; // until the end of the coming year
@@ -341,7 +342,7 @@ export async function collect(previous) {
     }
   }));
   const items = parts.flat().sort((a, b) => a.date.localeCompare(b.date) || a.rank - b.rank);
-  return { data: { version: 1, updated: new Date().toISOString(), items }, failed };
+  return { data: { version: 1, updated: new Date().toISOString(), items, ...track(previous, items, FROM) }, failed };
 }
 
 if (process.argv[1]?.endsWith('fetch-releases.mjs')) {
@@ -351,5 +352,6 @@ if (process.argv[1]?.endsWith('fetch-releases.mjs')) {
   const { data, failed } = await collect(previous);
   if (!data.items.length) { console.error('nothing collected'); process.exit(1); }
   writeFileSync(file, `${JSON.stringify(data)}\n`);
+  console.log(`dates: ${data.changes.filter((c) => c.at === FROM).length} changed today, ${Object.keys(data.pending).length} waiting, ${data.changes.length} in all`);
   if (failed.length) console.log(`::warning::Not updated today: ${failed.join(', ')}`);
 }

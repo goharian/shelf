@@ -6,7 +6,6 @@ import { icon } from '../ui/icons.js';
 import { say, chiptune } from '../ui/dialogue.js';
 import { SCENES } from '../pixel/scenes.js';
 import { mountBanner } from '../pixel/banner.js';
-import { LOGOS } from '../pixel/sprites.js';
 import { TINT, worldLogo, segBar, setSeg } from '../pixel/theme.js';
 
 /** `button` replaces the add button. */
@@ -21,7 +20,7 @@ export function pagetopHTML(id, { addLabel, label = CATEGORY_MAP[id]?.label, but
       </header>
       <section class="pagehead">
         <div class="pagehead__id">
-          <span class="pagehead__icon ${LOGOS[id] ? 'pagehead__icon--logo' : ''}" aria-hidden="true">${worldLogo(id, true)}</span>
+          <span class="pagehead__icon" aria-hidden="true">${worldLogo(id, true)}</span>
           <div><p class="eyebrow">${scene.place}</p><h1 class="page-title">${label}</h1></div>
         </div>
         <div class="pagehead__prog">

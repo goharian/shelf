@@ -6,6 +6,7 @@
 
 import { parseSeriesTitle } from './episodes.js';
 import { showKey } from './media.js';
+import { readMoves } from './moves.js';
 
 const URL_ = 'https://raw.githubusercontent.com/goharian/shelf/data/releases.json';
 const CACHE_KEY = 'shelf.releases.v3';
@@ -169,6 +170,71 @@ export function buildSoon(state, list) {
   const mine = [...all.filter(relevant), ...seasons, ...waited.filter((i) => !listed.has(i.id) && !outIds.has(i.id)).map(own)].sort(byDate);
   return { all, mine, out };
 }
+const place = (id) => ({ week: '0', none: 'z' }[id] ?? id); // '2027-04' < '2027-12' < '2027-rest' < '2028'
+/** Stops on the way ahead, in order: this week, the months until the end of next year, whole years, and no date at all. */
+export function timeline(entries) {
+  const near = String(new Date().getFullYear() + 1);
+  const exact = (e) => ['day', 'month'].includes(e.release.precision);
+  const year = (e) => e.release.date.slice(0, 4);
+  const inWeek = (e) => e.release.precision === 'day' && daysUntil(e.release.date) < 7;
+  const today = new Date();
+  const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const weekEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6);
+  const endMonth = `${weekEnd.getFullYear()}-${String(weekEnd.getMonth() + 1).padStart(2, '0')}`;
+  const day = (d, other) => `${d.getDate()}${other && d.getMonth() === other.getMonth() ? '' : ` ב${MONTHS[d.getMonth()]}`}`;
+  const stops = new Map();
+  const put = (id, e, make) => { if (!stops.has(id)) stops.set(id, { id, ...make(), list: [] }); stops.get(id).list.push(e); };
+  // A rough date goes after the exact ones of the same month.
+  const order = (a, b) => a.release.date.slice(0, 7).localeCompare(b.release.date.slice(0, 7)) || (a.release.precision !== 'day') - (b.release.precision !== 'day') || byDate(a, b);
+  const dated = entries.filter((e) => e.release.precision !== 'none');
+  const close = dated.filter((e) => exact(e) && year(e) <= near).sort(order);
+  for (const e of close.filter(inWeek)) put('week', e, () => ({ title: 'השבוע', note: `${day(today, weekEnd)} – ${day(weekEnd)}`, short: 'השבוע' }));
+  for (const e of close.filter((x) => !inWeek(x))) {
+    const month = e.release.date.slice(0, 7);
+    const name = monthName(e.release.date);
+    put(month, e, () => ({ title: [thisMonth, endMonth].includes(month) ? `בהמשך ${name}` : name, note: year(e), short: name }));
+  }
+  const rank = (a, b) => a.rank - b.rank;
+  for (const y of [...new Set(dated.map(year))].sort()) {
+    const rest = dated.filter((e) => year(e) === y);
+    if (y > near) [...rest.filter(exact).sort(order), ...rest.filter((e) => !exact(e)).sort(rank)].forEach((e) => put(y, e, () => ({ title: y, note: '', short: y })));
+    else rest.filter((e) => !exact(e)).sort(rank).forEach((e) => put(`${y}-rest`, e, () => ({ title: `עוד ב-${y}`, note: 'בלי תאריך מדויק', short: `עוד ב-${y}` })));
+  }
+  entries.filter((e) => e.release.precision === 'none').sort(rank).forEach((e) => put('none', e, () => ({ title: 'בלי תאריך', note: 'הוכרזו, ועוד לא ידוע מתי', short: 'בלי תאריך' })));
+  const all = [...stops.values()].sort((a, b) => place(a.id).localeCompare(place(b.id)));
+  for (const s of all) if (/-/.test(s.id) && all.some((o) => o !== s && o.short === s.short)) s.short = `${s.short} ${s.note}`; // this December and the next
+  return all;
+}
+
+/**
+ * The stops as tabs that fit in one row: this week and six months by name, then the rest of the year, the next year, and all later ones.
+ * Each: { label, first, last } with the numbers of its first and last stop.
+ */
+export function tabsOf(stops, months = 6) {
+  const tabs = [];
+  let named = 0;
+  let farYear = null;
+  stops.forEach((s, i) => {
+    const year = s.id.slice(0, 4);
+    const isMonth = /^\d{4}-\d{2}$/.test(s.id);
+    let group = null;
+    if (isMonth && named < months) named += 1;
+    else if (/^\d{4}-/.test(s.id)) group = `rest-${year}`;
+    else if (/^\d{4}$/.test(s.id)) { if (farYear && farYear !== year) group = 'later'; farYear ??= year; }
+    const open = tabs.at(-1);
+    if (group && open?.group === group) { open.last = i; open.label = group === 'later' ? `${open.from} והלאה` : open.named ? `המשך ${year}` : year; return; }
+    tabs.push({ label: s.short, first: i, last: i, group, from: year, named: stops.slice(0, i).some((o) => o.id.startsWith(`${year}-`)) });
+  });
+  return tabs.map(({ label, first, last }) => ({ label, first, last }));
+}
+
+/** The best known titles of the next two months, a few of each type, by date. Only ones with a picture and an exact date. */
+export function highlights({ all }, count = 6, skip = new Set()) {
+  const soon = all.filter((e) => e.poster && !skip.has(e.key) && e.release.precision === 'day' && daysUntil(e.release.date) <= 60).sort((a, b) => a.rank - b.rank);
+  const each = count / RELEASE_TYPES.length;
+  const first = RELEASE_TYPES.flatMap((t) => soon.filter((e) => e.type === t).slice(0, each));
+  return [...first, ...soon.filter((e) => !first.includes(e))].slice(0, count).sort(byDate);
+}
 export const byDate = (a, b) => a.release.date.localeCompare(b.release.date) || a.rank - b.rank;
 
 /** The backlog item to create for a release. */
@@ -178,10 +244,10 @@ export const toItem = (r) => ({
 
 // ---------- Loading ----------
 export function createReleases(store) {
-  let data = { items: [], updated: null, checked: 0 };
+  let data = { items: [], changes: [], updated: null, checked: 0 };
   let status = 'loading'; // loading | ready | error
   const listeners = new Set();
-  const read = (raw) => ({ items: raw.items.map(normalizeEntry).filter(Boolean), updated: raw.updated ?? null, checked: Number(raw.checked) || 0 });
+  const read = (raw) => ({ items: raw.items.map(normalizeEntry).filter(Boolean), changes: readMoves(raw.changes), updated: raw.updated ?? null, checked: Number(raw.checked) || 0 });
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY));
     if (Array.isArray(saved?.items)) { data = read(saved); status = 'ready'; }
@@ -225,6 +291,7 @@ export function createReleases(store) {
 
   return {
     list: () => data.items,
+    moves: () => data.changes,
     info: () => ({ status, updated: data.updated }),
     refresh,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

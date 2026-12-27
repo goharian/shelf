@@ -1,8 +1,9 @@
 // Credits: where the information and pictures come from, and how to ask for a picture to be removed.
 // The footer in index.html links to the same sources from every page, which RAWG and TVmaze ask for.
 
+import { contactText } from './privacy.js';
+
 const TMDB_LOGO = 'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg';
-const REPORT_URL = 'https://github.com/goharian/shelf/issues/new?title=Image%20removal%20request';
 
 const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
@@ -40,12 +41,12 @@ export function mountCredits(root) {
       <section class="credits__box px-frame">
         <h2>זכויות</h2>
         <p>הפוסטרים, העטיפות, השמות והסימנים המסחריים שייכים לבעליהם. האתר הוא פרויקט אישי, חינמי ובלי פרסומות, ואינו קשור לאולפנים, למוציאים לאור או למקורות שלמעלה.</p>
-        <p>ציורי הפיקסלים צוירו במיוחד לאתר. הלוגואים של Marvel ו-DC צוירו מחדש בפיקסלים רק כדי לזהות את העולם. הם סימנים מסחריים של בעליהם, והאתר אינו קשור אליהם ואינו מאושר על ידם.</p>
+        <p>ציורי הפיקסלים צוירו במיוחד לאתר.</p>
       </section>
 
       <section class="credits__box px-frame">
         <h2>בקשה להסרת תמונה</h2>
-        <p>יש לך זכויות בתמונה שמופיעה כאן ורוצים שתוסר? ${link(REPORT_URL, 'פותחים פנייה ב-GitHub')} וכותבים איזו תמונה ובאיזה עמוד. הפנייה גלויה לכולם, אז לא כותבים בה פרטים אישיים.</p>
+        <p>יש לך זכויות בתמונה שמופיעה כאן ורוצים שתוסר? כותבים איזו תמונה ובאיזה עמוד: ${contactText()}</p>
       </section>
     </div>`;
   return { update() {}, destroy() {} };

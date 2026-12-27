@@ -21,6 +21,7 @@ import { mountStarWars } from './views/starwars.js';
 import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
 import { mountCredits } from './views/credits.js';
+import { mountPrivacy } from './views/privacy.js';
 import { mountSoon } from './views/soon.js';
 import { mountFranchises, mountFranchise } from './views/franchises.js';
 import { FRANCHISE_MAP } from './data/franchises.js';
@@ -85,6 +86,7 @@ function parseRoute() {
     if (parts[1]) { location.replace('#/worlds'); return null; }
     return { key: 'franchises', mount: mountFranchises, title: 'פרנצ׳ייזים' };
   }
+  if (parts[0] === 'privacy') return { key: 'privacy', mount: mountPrivacy, title: 'פרטיות ויצירת קשר' };
   if (parts[0] === 'credits') return { key: 'credits', mount: mountCredits, title: 'קרדיטים' };
   if (parts[0] === 'star-wars') return { key: 'starwars', mount: mountStarWars, title: CATEGORY_MAP.starwars.label };
   if (parts[0] === 'c' && parts[1] === 'starwars') { location.replace('#/star-wars'); return null; }

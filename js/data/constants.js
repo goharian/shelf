@@ -2,7 +2,7 @@
 // Data is stored with stable English ids; Hebrew labels live only here.
 
 export const CATEGORIES = [
-  { id: 'games',       label: 'משחקים',        singular: 'משחק',    icon: 'gamepad',    color: '#a78bfa' },
+  { id: 'games',       label: 'משחקים',        singular: 'משחק',    icon: 'gamepad',    color: '#7fd68c' },
   { id: 'books',       label: 'ספרים',         singular: 'ספר',     icon: 'book',       color: '#f4a261' },
   { id: 'movies',      label: 'סרטים',         singular: 'סרט',     icon: 'film',       color: '#ef6b73' },
   { id: 'tv',          label: 'סדרות',         singular: 'סדרה', feminine: true,    icon: 'tv',         color: '#60a5fa' },

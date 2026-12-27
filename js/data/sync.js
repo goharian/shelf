@@ -19,6 +19,7 @@ function explain(err) {
   if (err instanceof SyncError) return err;
   const code = String(err?.code ?? '').replace(/^\w+\//, '');
   if (['popup-closed-by-user', 'cancelled-popup-request', 'user-cancelled'].includes(code)) return new SyncError('cancel', 'ההתחברות בוטלה');
+  if (code === 'user-mismatch') return new SyncError('error', 'זה חשבון Google אחר. צריך לבחור את החשבון שמחובר כאן');
   if (code === 'popup-blocked') return new SyncError('error', 'הדפדפן חסם את החלון של Google. צריך לאפשר חלונות קופצים לאתר ולנסות שוב');
   if (code === 'unauthorized-domain') return new SyncError('error', 'כתובת האתר לא מאושרת בהגדרות של Firebase');
   if (code === 'permission-denied') return new SyncError('auth', 'לחשבון הזה אין גישה לרשימה');
@@ -66,6 +67,8 @@ export function createSync({ store, cloud, storage = globalThis.localStorage, no
     const merge = mine.join ? joinStates : mergeStates;
     let shared = null;
     await cloud.transact(mine.uid, (raw) => {
+      // This device already synced, so a missing list means the account was deleted elsewhere. Don't bring it back.
+      if (!raw && mine.lastSyncAt) throw new SyncError('gone', 'החשבון נמחק');
       const remote = raw && normalizeState(raw);
       if (raw && !remote) throw new SyncError('error', 'הרשימה השמורה לא קריאה, אז לא נגעתי בה');
       shared = merge(store.getState(), remote);
@@ -100,7 +103,8 @@ export function createSync({ store, cloud, storage = globalThis.localStorage, no
       } catch (err) {
         const e = explain(err);
         if (e.kind === 'auth') signedIn = false;
-        if (config) setStatus({ state: e.kind, error: e.message });
+        if (e.kind === 'gone') await disconnect();
+        else if (config) setStatus({ state: e.kind, error: e.message });
       } finally {
         running = null;
       }
@@ -138,6 +142,22 @@ export function createSync({ store, cloud, storage = globalThis.localStorage, no
     await cloud.signOut().catch(() => {});
   }
 
+  /** Delete the account and its shared list. The list on this device stays. */
+  async function erase() {
+    const mine = config;
+    try {
+      await cloud.confirmUser();
+      stopWatching();
+      clearTimeout(pushTimer);
+      await running;
+      await cloud.erase(mine.uid);
+    } catch (err) {
+      syncNow(); // still connected: listen again
+      throw explain(err);
+    }
+    await disconnect();
+  }
+
   // Local edits are sent shortly after they happen (sync's own writes are ignored).
   store.subscribe((_state, meta) => {
     if (!config || meta?.fromSync || meta?.external) return;
@@ -158,7 +178,7 @@ export function createSync({ store, cloud, storage = globalThis.localStorage, no
   }
 
   return {
-    start, connect, disconnect, syncNow, getStatus, prepare: () => cloud.prepare(),
+    start, connect, disconnect, erase, syncNow, getStatus, prepare: () => cloud.prepare(),
     onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
 }

@@ -37,7 +37,7 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
-- **Coming soon:** upcoming films, series and games by month and year (five years ahead), from a list refreshed once a day. "Waiting for it" adds the title
+- **Coming soon:** upcoming films, series and games as one timeline, from this week to five years ahead (tabs jump between months), with a countdown to the next title you wait for and a log of dates that moved, from a list refreshed once a day. "Waiting for it" adds the title
   to the backlog with its release date; the dashboard counts down to the next three and says when something is out.
   Series you started or finished are checked once a week on TVmaze and get a badge when a new season is coming or out.
   "תזכורת ביומן" adds an exact release date to Google Calendar or as an `.ics` file.
@@ -55,11 +55,15 @@ does **not** work, because browsers block ES modules on `file://`.
   with a Hebrew keyboard layout.
 - **Activity map:** the dashboard shows the last six months, one square per day you finished something.
   Completion dates are recorded from now on (items completed before this feature have no date).
-- **Sync between devices:** each device signs in once with Google. The list is kept in the owner's Firebase project
-  (Firestore) and changes appear on the other devices within seconds. Changes are merged per item (the newer edit
+- **Sync between devices:** each device signs in once with Google. Anyone can; each account sees only its own list,
+  kept in the site's Firebase project (Firestore), and changes appear on the other devices within seconds. Changes are merged per item (the newer edit
   wins), deletions are remembered, and the first time a device signs in its list is joined with the shared one.
   To use your own project: put its web config in `js/data/firebase-config.js`, enable Google sign-in, add the site's
-  address to the authorized domains, and publish `firestore.rules` with your address in it.
+  address to the authorized domains, and publish `firestore.rules`. An account and its list can be deleted
+  from the sync window; other devices then disconnect instead of saving the list again.
+- **For visitors:** a short introduction until the first item is added, a privacy and contact page (`#/privacy`), and a
+  picture for shared links. For a contact form that needs no account, put its address in `js/data/contact.js`.
+  The picture is made from `tools/share-image.html` (the command is inside).
 - **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import
   and a reset to the starting data (it asks for confirmation first).
 
@@ -109,7 +113,7 @@ js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
                         picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks,
                         progressDialog.js = "where did I stop?", install.js = install as an app)
-js/views/             dashboard.js, category.js, starwars.js, trophies.js (trophy room),
+js/views/             privacy.js, credits.js, dashboard.js, category.js, starwars.js, trophies.js (trophy room),
                         pagetop.js (banner + page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
                         sprites.js, art.js, world.js (save-point panorama), dioramas.js

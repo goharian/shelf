@@ -12,10 +12,10 @@ after(() => setTimeout(() => process.exit(), 50)); // the sync engine keeps its 
 await test('two devices', async (t) => {
 const ok = (name, passed) => t.test(name, () => assert.ok(passed));
 // in-memory Firebase with optimistic transactions
-const docs=new Map(),subs=new Set(); let ver=0,writes=0,offline=false,deny=false,clash=0;
+const docs=new Map(),subs=new Set(); let ver=0,writes=0,offline=false,deny=false,clash=0,otherUser=false,gone=0;
 const snap=k=>({exists:()=>docs.has(k),data:()=>docs.get(k)?.v,metadata:{fromCache:false}}); const E=c=>Object.assign(new Error(c),{code:c});
-const sdk=()=>{const auth={currentUser:null,authStateReady:async()=>{}};return{auth,initializeApp:()=>({}),getAuth:()=>auth,getFirestore:()=>({}),GoogleAuthProvider:class{setCustomParameters(){}},signInWithPopup:async(a)=>({user:a.currentUser={uid:'u',email:'demo@example.com'}}),signOut:async a=>{a.currentUser=null},doc:(_d,...p)=>p.join('/'),
- runTransaction:async(_d,fn)=>{for(let i=0;i<5;i++){if(offline)throw E('unavailable');if(deny)throw E('permission-denied');const r=new Map(),w=new Map();await fn({get:async k=>{r.set(k,docs.get(k)?.n);await S(5);return snap(k)},set:(k,v)=>w.set(k,v)});if([...r].every(([k,n])=>docs.get(k)?.n===n)){for(const[k,v]of w){docs.set(k,{v,n:++ver});writes++;subs.forEach(s=>s.k===k&&setTimeout(()=>s.f(snap(k))))}return}clash++}throw E('aborted')},
+const sdk=()=>{const auth={currentUser:null,authStateReady:async()=>{}};return{auth,initializeApp:()=>({}),getAuth:()=>auth,getFirestore:()=>({}),GoogleAuthProvider:class{setCustomParameters(){}},signInWithPopup:async(a)=>({user:a.currentUser={uid:'u',email:'demo@example.com'}}),signOut:async a=>{a.currentUser=null},reauthenticateWithPopup:async()=>{if(otherUser)throw E('auth/user-mismatch')},deleteUser:async()=>{auth.currentUser=null;gone++},doc:(_d,...p)=>p.join('/'),
+ runTransaction:async(_d,fn)=>{for(let i=0;i<5;i++){if(offline)throw E('unavailable');if(deny)throw E('permission-denied');const r=new Map(),w=new Map();await fn({get:async k=>{r.set(k,docs.get(k)?.n);await S(5);return snap(k)},set:(k,v)=>w.set(k,v),delete:k=>w.set(k,null)});if([...r].every(([k,n])=>docs.get(k)?.n===n)){for(const[k,v]of w){if(v)docs.set(k,{v,n:++ver});else docs.delete(k);writes++;subs.forEach(s=>s.k===k&&setTimeout(()=>s.f(snap(k))))}return}clash++}throw E('aborted')},
  onSnapshot:(k,f)=>{const s={k,f};subs.add(s);setTimeout(()=>f(snap(k)));return()=>subs.delete(s)}}};
 const dev=()=>{let d=seed;const mem={'shelf.sync.v1':'{"token":"x"}'};const fb=sdk();const store=createStore({load:()=>JSON.parse(d),save:s=>{d=JSON.stringify(s);return true}});const sync=createSync({store,cloud:createCloud({},async()=>fb),storage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v},removeItem:k=>delete mem[k]}});return{store,sync,mem,fb}};
 const has=(d,t)=>d.store.getState().items.filter(i=>i.title===t).length; const A=dev(),B=dev(); const add=(d,title,o={})=>d.store.addItem({title,category:'movies',...o});
@@ -31,4 +31,9 @@ offline=true; add(A,'Offline'); await A.sync.syncNow(); ok('offline is reported,
 const k='shelves/u/parts/main',good=docs.get(k); docs.set(k,{v:{json:'{"odd":1}',rev:'z'},n:++ver}); await A.sync.syncNow(); ok('unreadable shared copy is not overwritten',docs.get(k).v.json==='{"odd":1}'&&!!A.sync.getStatus().error); docs.set(k,good);
 await B.sync.disconnect(); ok('disconnect keeps the list',has(B,'Offline')===1&&!B.sync.getStatus().connected&&subs.size===2);
 deny=true; let e; await B.sync.connect().catch(z=>e=z); ok('account without access is refused and signed out',e?.kind==='auth'&&!B.sync.getStatus().connected&&!B.fb.auth.currentUser);
+deny=false; await B.sync.connect(); await S(200); const kept=A.store.getState().items.length;
+otherUser=true; e=null; await A.sync.erase().catch(z=>e=z); await S(100); ok('deleting needs the same account; nothing is deleted without it',e?.kind==='error'&&docs.size===2&&gone===0&&A.sync.getStatus().connected); otherUser=false;
+await A.sync.erase(); ok('account and shared list deleted, this device keeps its list',gone===1&&docs.size===0&&!A.sync.getStatus().connected&&A.store.getState().items.length===kept);
+await S(300); add(B,'After'); await S(1500); ok('another device does not bring the list back',docs.size===0&&!B.sync.getStatus().connected&&has(B,'After')===1);
+await A.sync.connect(); await S(200); ok('signing in again starts a new shared list',docs.size===2&&A.sync.getStatus().connected);
 });

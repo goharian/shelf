@@ -17,7 +17,8 @@ import { mountDioramas } from '../pixel/dioramas.js';
 import { mountWorld } from '../pixel/world.js';
 import { TINT, pixelIcon, worldLogo, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
 import { backlogTime, formatTime } from '../data/time.js';
-import { soonBlock, moveOut } from './soon.js';
+import { buildSoon } from '../data/releases.js';
+import { soonBlock, moveOut, waitFor } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
 import { isWorldOn, worldsOn } from '../data/franchises.js';
 import { franchiseCard } from './franchises.js';
@@ -82,6 +83,29 @@ function questHTML(state) {
       <div class="quest__head"><h2>ממשיכים מכאן</h2><span class="quest__count">${list.length ? (list.length === 1 ? 'אחד בתהליך' : `${list.length} בתהליך`) : ''}</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
       ${list.length ? `<ul class="quest__list">${rows}<li class="quest__rest" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 5)}" alt=""></li></ul>` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
+    </div>`;
+}
+
+/** For whoever opens the site for the first time: until something is in the list. */
+const isNew = (state) => !state.items.length && state.starWars.every((t) => t.status === 'unwatched');
+function welcomeHTML(state, status) {
+  if (!isNew(state)) return '';
+  const step = (id, title, text) => `<li><img src="${pixelIcon(id, 3)}" alt="" width="27" height="27"><p><b>${title}</b>${text}</p></li>`;
+  return `<div class="welcome px-frame">
+      <h2>ברוכים הבאים למדף</h2>
+      <p>כאן מנהלים את כל מה שרוצים לשחק, לראות, לקרוא ולשמוע, ולא זוכרים איפה רשמנו. חינם ובלי פרסומות.</p>
+      <ul class="welcome__steps">
+        ${step('games', 'מוסיפים', 'כותבים שם של משחק, סרט, סדרה, ספר, פודקאסט או אלבום. הפוסטר והפרטים מגיעים לבד.')}
+        ${step('movies', 'עוקבים', 'מסמנים מה בתהליך ומה הושלם, איפה עצרנו ואיזה ציון זה קיבל.')}
+        ${step('soon', 'מגלים', 'מה עומד לצאת, באיזה סדר רואים פרנצ׳ייז, והגרלה כשלא יודעים מה לבחור.')}
+      </ul>
+      <div class="welcome__acts">
+        <button type="button" class="px-btn px-btn--primary" data-action="add">+ פריט ראשון</button>
+        <a class="px-btn" href="#/worlds">לפרנצ׳ייזים</a>
+        <a class="px-btn" href="#/soon">מה יוצא בקרוב</a>
+        ${status.available && !status.connected ? '<button type="button" class="px-btn" data-action="sync">כבר יש לי רשימה</button>' : ''}
+      </div>
+      <p class="welcome__note">הרשימה נשמרת בדפדפן הזה, בלי הרשמה. ${status.available ? 'מי שרוצה אותה גם בטלפון וגם במחשב מתחבר עם Google. ' : ''}<a href="#/privacy">מה נשמר ואיפה</a></p>
     </div>`;
 }
 
@@ -216,6 +240,7 @@ function template(state, releases) {
       </div>
       <canvas data-layer="fx" aria-hidden="true"></canvas>
     </header>
+    <section class="block" data-ref="welcome" aria-label="ברוכים הבאים"></section>
     <section class="block" data-ref="quest">${questHTML(state)}</section>
     <section class="hud px-frame" aria-label="התקדמות">
       <div class="hud__stats" data-ref="hud">${hudHTML(state)}</div>
@@ -267,6 +292,8 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       progress?.bump(el.dataset.id);
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
+    } else if (action === 'wait') {
+      waitFor(store, buildSoon(store.getState(), releases.list()), el.dataset.id);
     } else if (action === 'release-out') {
       moveOut(store, el.dataset.id);
     } else if (action === 'open' && openEntity) {
@@ -279,9 +306,13 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   const stopReleases = releases.subscribe(renderSoon);
   // Without sync every device keeps its own list, which is easy to miss.
   const renderSyncNote = () => {
+    const intro = welcomeHTML(store.getState(), sync.getStatus());
+    if (ref('welcome').innerHTML === '' || !intro) ref('welcome').innerHTML = intro;
+    ref('welcome').hidden = !intro;
+    ref('quest').hidden = Boolean(intro); // it would only say that the list is empty
     let hidden = false;
     try { hidden = localStorage.getItem(NOTE_KEY) === '1'; } catch { /* show it */ }
-    ref('syncnote').innerHTML = !sync.getStatus().available || sync.getStatus().connected || hidden ? '' : `<aside class="syncnote px-frame">${icon('phone', { size: 20 })}
+    ref('syncnote').innerHTML = !sync.getStatus().available || sync.getStatus().connected || hidden || intro ? '' : `<aside class="syncnote px-frame">${icon('phone', { size: 20 })}
       <p><b>הרשימה הזו נשמרת רק במכשיר הזה.</b> מתחברים עם Google, והטלפון והמחשב יראו את אותה רשימה.</p>
       <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="sync">התחברות</button>
       <button type="button" class="icon-btn" data-action="hide-syncnote" aria-label="להסתיר את ההודעה">${icon('x', { size: 15 })}</button></aside>`;
@@ -305,6 +336,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   return {
     update(state) {
       ref('hud').innerHTML = hudHTML(state);
+      renderSyncNote();
       const at = ref('quest').querySelector('.quest__list')?.scrollLeft; // on a phone the cards scroll sideways
       renderInto(ref('quest'), questHTML(state));
       if (at) ref('quest').querySelector('.quest__list')?.scrollTo({ left: at, behavior: 'instant' });
