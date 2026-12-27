@@ -1,5 +1,6 @@
 import { CATEGORIES, MARVEL_URL } from '../data/constants.js';
 import { categoryStats, overallStats } from '../data/selectors.js';
+import { renderInto } from './dom.js';
 import { icon } from './icons.js';
 import { canInstall } from './install.js';
 import { versionLabel } from './updates.js';
@@ -16,20 +17,20 @@ const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 function syncButton(s) {
   if (!s?.available) return '';
   if (!s?.connected) {
-    return `<button type="button" class="nav__link nav__btn" data-action="sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">התחברות עם Google</span></button>`;
+    return `<button type="button" class="nav__link nav__btn" data-action="sync" data-focus-key="nav-sync"><span class="nav__icon">${icon('cloud', { size: 17 })}</span><span class="nav__label">התחברות עם Google</span></button>`;
   }
   const problem = ['auth', 'error', 'offline'].includes(s.state);
   const label = s.state === 'syncing' || s.state === 'pending' ? 'מסנכרן…'
     : problem ? (s.state === 'offline' ? 'לא מחובר לאינטרנט' : 'בעיה בסנכרון')
     : 'מסונכרן';
   const meta = problem || s.state === 'syncing' || s.state === 'pending' ? '' : relTime(s.lastSyncAt);
-  return `<button type="button" class="nav__link nav__btn sync-btn sync-btn--${problem ? 'problem' : s.state}" data-action="sync" title="סנכרון: ${label}">
+  return `<button type="button" class="nav__link nav__btn sync-btn sync-btn--${problem ? 'problem' : s.state}" data-action="sync" data-focus-key="nav-sync" title="סנכרון: ${label}">
       <span class="nav__icon">${icon('cloud', { size: 17 })}<i class="sync-btn__dot"></i></span><span class="nav__label">${label}</span>${meta ? `<span class="sync-btn__meta">${meta}</span>` : ''}</button>`;
 }
 
 export function renderSidebar(el, state, activeKey, sync = null) {
   const link = (key, to, label, count, keyHint, ext = false) => `
-    <a class="nav__link ${activeKey === key ? 'is-active' : ''}" href="${to}" ${activeKey === key ? 'aria-current="page"' : ''}
+    <a class="nav__link ${activeKey === key ? 'is-active' : ''}" href="${to}" data-focus-key="nav-${key}" ${activeKey === key ? 'aria-current="page"' : ''}
        ${ext ? 'target="_blank" rel="noopener noreferrer"' : ''} style="--tint:${TINT[key]}">
       <span class="nav__cursor" aria-hidden="true">▶</span>
       <img class="nav__px" src="${pixelIcon(key)}" alt="" width="18" height="18">
@@ -41,12 +42,12 @@ export function renderSidebar(el, state, activeKey, sync = null) {
 
   const stats = overallStats(state);
   const trophySum = summary(evaluate(state));
-  el.innerHTML = `
+  renderInto(el, `
     <div class="brand">
-      <a class="brand__home" href="#/" aria-label="Baklo, לעמוד הבית"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></a>
-      <button type="button" class="icon-btn sidebar__close" data-action="close-nav" aria-label="סגירת תפריט">${icon('x')}</button>
+      <a class="brand__home" href="#/" data-focus-key="nav-home" aria-label="Baklo, לעמוד הבית"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></a>
+      <button type="button" class="icon-btn sidebar__close" data-action="close-nav" data-focus-key="nav-close" aria-label="סגירת תפריט">${icon('x')}</button>
     </div>
-    <button type="button" class="cmdk-btn" data-action="palette" aria-keyshortcuts="Control+K Meta+K">
+    <button type="button" class="cmdk-btn" data-action="palette" data-focus-key="nav-palette" aria-keyshortcuts="Control+K Meta+K">
       ${icon('search', { size: 16 })}<span>חיפוש ופקודות</span><span class="cmdk-btn__keys"><kbd class="kbd">${MOD_LABEL}</kbd><kbd class="kbd">K</kbd></span>
     </button>
     <nav class="nav" aria-label="ניווט ראשי">
@@ -61,13 +62,13 @@ export function renderSidebar(el, state, activeKey, sync = null) {
     <div class="sidebar__foot">
       ${sync?.available ? '<p class="nav__section">סנכרון</p>' : ''}
       ${syncButton(sync)}
-      ${canInstall() ? `<button type="button" class="nav__link nav__btn" data-action="install"><span class="nav__icon">${icon('download', { size: 17 })}</span><span class="nav__label">התקנה כאפליקציה</span></button>` : ''}
-      <button type="button" class="nav__link nav__btn" data-action="update" title="הגרסה הזו עלתה ב־${versionLabel()}"><span class="nav__icon">${icon('refresh', { size: 17 })}</span><span class="nav__label">בדיקת עדכון</span><span class="sync-btn__meta num">${versionLabel().split(',')[0]}</span></button>
+      ${canInstall() ? `<button type="button" class="nav__link nav__btn" data-action="install" data-focus-key="nav-install"><span class="nav__icon">${icon('download', { size: 17 })}</span><span class="nav__label">התקנה כאפליקציה</span></button>` : ''}
+      <button type="button" class="nav__link nav__btn" data-action="update" data-focus-key="nav-update" title="הגרסה הזו עלתה ב־${versionLabel()}"><span class="nav__icon">${icon('refresh', { size: 17 })}</span><span class="nav__label">בדיקת עדכון</span><span class="sync-btn__meta num">${versionLabel().split(',')[0]}</span></button>
       <div class="save-note">
         <span class="save-fire" aria-hidden="true"></span>
         <span><b>המשחק נשמר</b><small>${sync?.connected ? 'כל שינוי נשמר ומסונכרן' : 'כל שינוי נשמר בדפדפן'}</small></span>
       </div>
-    </div>`;
+    </div>`);
   mountFire(el.querySelector('.save-fire'));
 }
 

@@ -113,7 +113,17 @@ function navigate({ replaced = false } = {}) {
   document.title = `${route.title} · Baklo`;
   renderNav(store.getState());
   setNavOpen(false);
+  if (from && from !== route.key) focusPage(route.key);
   window.scrollTo({ top: /^[it]:/.test(from ?? '') && !/^[it]:/.test(route.key) ? scrolls.get(route.key) ?? 0 : 0 });
+}
+
+/** A new page starts at its heading, for the keyboard and for screen readers. A dialog that is closing gives the focus back first. */
+function focusPage(key) {
+  const dialog = [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (dialog) { dialog.addEventListener('close', () => setTimeout(() => { if (current?.key === key && !document.querySelector('dialog[open]')) focusPage(key); }), { once: true }); return; }
+  const heading = el.view.querySelector('h1');
+  heading?.setAttribute('tabindex', '-1');
+  (heading ?? el.view).focus({ preventScroll: true });
 }
 
 // ---- Achievements & levels: celebrate what this device just did (not syncs or imports) ----
@@ -204,6 +214,8 @@ document.addEventListener('click', (e) => {
     case 'quick-add': addNew(); break;
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
+    case 'export': exportBackup(store); break;
+    case 'skip': el.view.focus(); break;
     case 'install': setNavOpen(false); installApp(); break;
     case 'update': setNavOpen(false); checkNow(); break;
     case 'remind': calendarDialog({ title: a.dataset.title, date: a.dataset.date, id: a.dataset.uid }); break;
@@ -346,5 +358,5 @@ if (!saving) toast('שימו לב: הדפדפן חוסם שמירה מקומית
 store.subscribe(() => {
   if (store.isPersisting() === saving) return;
   saving = !saving;
-  if (!saving) toast('אין מקום לשמור את השינוי במכשיר הזה. כדאי להוריד גיבוי ולמחוק פריטים ישנים', { tone: 'error', duration: 12000 });
+  if (!saving) toast('אין מקום לשמור את השינוי במכשיר הזה. כדאי להוריד גיבוי ולמחוק פריטים ישנים', { tone: 'error', duration: 12000, actionLabel: 'הורדת גיבוי', onAction: () => exportBackup(store) });
 });

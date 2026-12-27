@@ -128,7 +128,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
       <div class="ipage__poster ipage__poster--${posterShape(e.category)}">${poster(e, { cls: 'poster--fill', large: true })}</div>
       <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
-        <h1 class="ipage__title"><bdi>${esc(displayTitle(e))}</bdi></h1>
+        <h1 class="ipage__title" tabindex="-1" data-focus-key="page-title"><bdi>${esc(displayTitle(e))}</bdi></h1>
         ${at?.title.he && at.title.he !== displayTitle(e) ? `<p class="fr-he">${esc(at.title.he)}</p>` : ''}
         ${home && !world ? `<a class="ipage__world" href="${franchiseHref(home.id)}" style="--tint:${TINT[home.id]}">${worldLogo(home.id)}חלק מ${/^[a-z]/i.test(home.label) ? '-' : ''}${home.label}</a>` : ''}
         ${controls ? `<div class="ipage__status">${controls}</div>` : ''}

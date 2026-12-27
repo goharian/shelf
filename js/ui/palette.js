@@ -85,7 +85,7 @@ export function createPalette({ store, actions }) {
     const q = query.trim().toLocaleLowerCase();
     if (!q) {
       const now = entries.filter((e) => e.group === 'פריטים' && e.active).map((e) => ({ ...e, group: 'בתהליך עכשיו' }));
-      return [...now, ...entries.filter((e) => e.group !== 'פריטים')];
+      return [...now, ...entries.filter((e) => e.group === 'פעולות'), ...entries.filter((e) => e.group === 'ניווט')]; // the long list of worlds comes last
     }
     return entries
       .map((e) => ({ e, s: Math.max(score(e.label, q), e.keywords ? score(e.keywords, q) * 0.9 : 0) }))
@@ -158,12 +158,12 @@ export function createPalette({ store, actions }) {
     dialog.setAttribute('aria-label', 'חיפוש ופקודות');
     dialog.innerHTML = `
       <div class="palette__card">
-        <label class="palette__search">
+        <div class="palette__search">
           ${icon('search', { size: 18 })}
-          <input class="palette__input" type="text" placeholder="חיפוש פריט, עמוד או פעולה…" autocomplete="off" spellcheck="false" dir="auto"
+          <input class="palette__input" type="text" aria-label="חיפוש ופקודות" placeholder="חיפוש פריט, עמוד או פעולה…" autocomplete="off" spellcheck="false" dir="auto"
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list">
-          <kbd class="kbd">esc</kbd>
-        </label>
+          <button type="button" class="palette__close" data-close aria-label="סגירה"><kbd class="kbd">esc</kbd>${icon('x', { size: 20 })}</button>
+        </div>
         <ul class="palette__list" id="palette-list" role="listbox"></ul>
         <footer class="palette__foot">
           <span><span class="kbds"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd></span>מעבר</span>
@@ -189,6 +189,7 @@ export function createPalette({ store, actions }) {
       if (li && Number(li.dataset.i) !== active) { active = Number(li.dataset.i); syncActive(); }
     });
     d.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) { close(); return; }
       const li = e.target.closest('.cmd');
       if (li) runEntry(shown[Number(li.dataset.i)]);
     });

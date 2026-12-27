@@ -432,6 +432,8 @@ select option { background: var(--ink-2); }
 
 /* Command palette */
 .palette__search { border-bottom: 3px solid var(--edge); }
+.palette__close { display: grid; place-items: center; flex: none; min-width: 44px; min-height: 44px; margin: -11px -10px; padding: 0; border: 0; background: none; color: var(--text-2); cursor: pointer; }
+.palette__close .icon { display: none; }
 .palette__foot { background: #17131f; border-top: 3px solid var(--edge); }
 .cmd { border-radius: 0; }
 .cmd[aria-selected="true"] { background: #2a2440; box-shadow: inset -3px 0 0 var(--ember); }
@@ -969,6 +971,11 @@ a.tile__cover, span.tile__cover { display: block; }
 .ipage__stars button { padding: 5px 3px; color: var(--edge-hi); }
 .ipage__stars button.on { color: var(--active); }
 .ipage__stars button:hover { color: #ffd97a; }
+
+/* The first Tab on every page. */
+.skip { position: fixed; z-index: 120; inset-block-start: 10px; inset-inline-start: 10px; }
+.skip:not(:focus) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.view:focus, .view h1:focus { outline: none; }
 .ipage__acts { display: flex; flex-wrap: wrap; gap: 14px 12px; }
 .ipage__acts .px-btn, .ipage__status .px-btn { display: inline-flex; align-items: center; gap: 8px; }
 .ipage__cols { display: grid; grid-template-columns: 3fr 2fr; gap: 26px; align-items: start; }
@@ -1274,6 +1281,17 @@ a.tile__cover, span.tile__cover { display: block; }
   .tile__remove { flex-basis: 30px; width: 30px; min-width: 0 !important; }
   .ipage__world, .link-btn { min-height: 36px; align-items: center; }
   .rate span { min-height: 40px; }
+  .choice span { min-height: 44px; }
+  .palette__close .kbd { display: none; }
+  .palette__close .icon { display: block; }
+  .rcard__btn { position: relative; }
+  .rcard__btn::after { content: ''; position: absolute; inset: -7px; }
+  .ipage__status .status-select { height: 44px; }
+  .ipage__status .status-select select { height: 44px; padding-inline: 30px 26px; margin-inline: -30px -26px; }
+  .ipage__rate { width: 100%; }
+  .ipage__stars { width: 100%; max-width: 440px; }
+  .ipage__stars button { flex: 1; display: grid; place-items: center; min-height: 44px; padding: 0; }
+  .toast__action { min-height: 44px; }
   .fr-stage__head h2 button, .timebox__worlds a { min-height: 44px; }
   .block__more { padding-block: 10px; }
   .block__head { flex-wrap: wrap; gap: 4px 12px; }

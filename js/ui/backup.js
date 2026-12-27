@@ -13,7 +13,7 @@ export function exportBackup(store) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('קובץ הגיבוי ירד למחשב', { tone: 'success' });
+  toast('קובץ הגיבוי ירד', { tone: 'success' });
 }
 
 export function importBackup(store, input) {
