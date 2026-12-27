@@ -41,7 +41,7 @@ export function mountPrivacy(root) {
       <section class="credits__box px-frame">
         <h2>שירותים אחרים שהדפדפן פונה אליהם</h2>
         <p>כדי להציג פוסטרים, תקצירים ותוצאות חיפוש, הדפדפן פונה ישירות לשירותים חיצוניים. כמו בכל אתר, הם רואים את כתובת ה-IP, ובחיפוש גם את השם שחיפשת או הוספת. שאר הרשימה, הדירוגים וההערות לא נשלחים אליהם.</p>
-        <p>השירותים: GitHub (שמארח את האתר), Google Fonts, Wikipedia ו-Wikidata, TMDB, TVmaze, IGDB, RAWG, Steam, Open Library, MusicBrainz ו-Cover Art Archive, gpodder.net ו-fyyd. לכל אחד מדיניות פרטיות משלו, והקישורים אליהם נמצאים ב<a href="#/credits">עמוד הקרדיטים</a>.</p>
+        <p>השירותים: GitHub (שמארח את האתר), Google Fonts, Wikipedia ו-Wikidata, TMDB, TVmaze, IGDB, RAWG, Steam, Open Library, TheAudioDB, MusicBrainz ו-Cover Art Archive, gpodder.net ו-fyyd. לכל אחד מדיניות פרטיות משלו, והקישורים אליהם נמצאים ב<a href="#/credits">עמוד הקרדיטים</a>.</p>
       </section>
 
       <section class="credits__box px-frame" id="contact">

@@ -18,6 +18,7 @@ const SOURCES = [
   ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
   ['Steam', 'https://store.steampowered.com', 'עטיפות של משחקים בפרנצ׳ייזים.'],
   ['libretro-thumbnails', 'https://github.com/libretro-thumbnails', 'עטיפות של משחקים ישנים.'],
+  ['TheAudioDB', 'https://www.theaudiodb.com', 'עטיפות של אלבומים.'],
   ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים, רשימות שירים ואורכם. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
   ['gpodder.net', 'https://gpodder.net', 'חיפוש פודקאסטים ועטיפות, כפי שהיוצרים מפרסמים אותן.'],
   ['fyyd', 'https://fyyd.de', 'חיפוש פודקאסטים כשאין תשובה מ-gpodder.net.'],

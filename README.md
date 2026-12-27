@@ -104,7 +104,7 @@ js/data/              Data layer (no DOM)
   authors.js            Authors and their books for the book form (Open Library, Wikidata, Hebrew Wikipedia)
   watch.js              Where to watch in Israel: reads the files of tools/fetch-watch.mjs
   tracks.js             The songs of an album and their lengths (MusicBrainz)
-  covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net, fyyd)
+  covers.js             Album and podcast covers (TheAudioDB, Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net, fyyd)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)

@@ -1,5 +1,5 @@
 // Covers and suggestions for albums and podcasts. Free, no keys; only the title is sent.
-//   albums   → Wikipedia, then MusicBrainz with the Cover Art Archive (the less known ones)
+//   albums   → TheAudioDB, Wikipedia, then MusicBrainz with the Cover Art Archive (the less known ones, slow)
 //   podcasts → Wikipedia, gpodder.net, then the podcast's own picture, found through fyyd
 
 import { bareTitle, getJSON, isHebrew, plain, splitName, titleSearch, wikiQuery } from './wiki.js';
@@ -105,9 +105,28 @@ async function fromWikipedia(category, title, artist) {
     .map((p) => ({ url: p.thumbnail.source.split('?')[0], label: p.title, source: 'Wikipedia' }));
 }
 
+// ---------- TheAudioDB: quick and sharp, 30 searches a minute ----------
+const AUDIODB = 'https://www.theaudiodb.com/api/v1/json/123/searchalbum.php'; // 123 is the key it gives everyone
+let audioRest = 0;
+async function fromAudioDb(title, artist) {
+  if (!artist) return []; // it only searches by artist and album together
+  if (Date.now() < audioRest) throw new Error('TheAudioDB is resting');
+  let found;
+  try { found = await getJSON(`${AUDIODB}?${new URLSearchParams({ s: artist, a: title })}`, AbortSignal.timeout(4000)); } catch (err) {
+    audioRest = Date.now() + 60 * 1000; // over the limit, or down: Wikipedia answers meanwhile
+    throw err;
+  }
+  return (Array.isArray(found?.album) ? found.album : [])
+    .filter((a) => /^https:\/\/\S+$/.test(a.strAlbumThumb ?? '') && hasAll(a.strAlbum ?? '', title) && hasAll(a.strArtist ?? '', artist))
+    .sort((a, b) => startsLike(a.strAlbum, title) - startsLike(b.strAlbum, title))
+    .map((a) => ({ url: a.strAlbumThumb, label: `${a.strAlbum} · ${a.strArtist}`, source: 'TheAudioDB' }));
+}
+
 export const albumSources = (title, artist, limit) => {
   const name = withoutOst(title);
-  return [() => fromWikipedia('albums', name, artist), () => fromMusicBrainz(name, artist, limit)];
+  // It has soundtracks by either name: "Interstellar", "Undertale Soundtrack".
+  const audio = async () => { const list = await fromAudioDb(name, artist); return list.length || name === title ? list : fromAudioDb(title, artist); };
+  return [audio, () => fromWikipedia('albums', name, artist), () => fromMusicBrainz(name, artist, limit)];
 };
 
 // ---------- gpodder.net ----------

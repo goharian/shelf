@@ -252,8 +252,8 @@ async function collect(limit, ...tasks) {
 
 /** Return up to `limit` poster candidates for an entity, best match first. */
 export async function searchPosters({ category, title, format }, limit = 8, part = 'all') {
-  // Of the sources of albums and podcasts, Wikipedia (the first) is quick and the others are slow.
-  const only = (sources) => (part === 'quick' ? sources.slice(0, 1) : part === 'slow' ? sources.slice(1) : sources);
+  // Of the sources of albums and podcasts, the first ones are quick and the others are slow.
+  const only = (sources, quick) => (part === 'quick' ? sources.slice(0, quick) : part === 'slow' ? sources.slice(quick) : sources);
   // Star Wars titles contain " – " as part of the name ("Episode IV – A New Hope"), so don't split them.
   const { main, extra } = category === 'starwars' ? { main: String(title).trim(), extra: '' } : parseTitle(title);
   if (!main || NO_LOOKUP_CATEGORIES.has(category)) return [];
@@ -274,10 +274,10 @@ export async function searchPosters({ category, title, format }, limit = 8, part
       list = await collect(L, () => openLibrary(plain, extra), () => viaHebrew(main, 'ספר', (en) => openLibrary(bareName(en))), () => wikipediaExact(main, 'novel'), () => openLibrary(plain), () => wikipedia(`${plain} novel`, L));
       break;
     case 'albums':
-      list = await collect(L, ...only(albumSources(plain, extra, L)));
+      list = await collect(L, ...only(albumSources(plain, extra, L), 2));
       break;
     case 'podcasts':
-      list = await collect(L, ...only(podcastSources(plain, L)));
+      list = await collect(L, ...only(podcastSources(plain, L), 1));
       break;
     case 'starwars':
       list = format === 'series'
