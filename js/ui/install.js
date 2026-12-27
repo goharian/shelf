@@ -46,7 +46,7 @@ export async function installApp() {
         <ol class="install-steps">
           <li>לוחצים על כפתור השיתוף (ריבוע עם חץ למעלה).</li>
           <li>בוחרים <b>הוספה למסך הבית</b> ואז <b>הוספה</b>.</li>
-          <li>פותחים את "מדף" מהאייקון החדש ומחברים אותו לסנכרון. לאפליקציה יש שמירה נפרדת מ-Safari, אז בלי סנכרון או גיבוי היא תתחיל מנתוני ההתחלה.</li>
+          <li>פותחים את "Baklo" מהאייקון החדש ומחברים אותו לסנכרון. לאפליקציה יש שמירה נפרדת מ-Safari, אז בלי סנכרון או גיבוי היא תתחיל מנתוני ההתחלה.</li>
         </ol>
       </div>
       <footer class="modal__foot"><span class="spacer"></span><button type="button" class="btn btn--primary" data-dialog="close">הבנתי</button></footer>

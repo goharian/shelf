@@ -111,15 +111,6 @@ bdi { unicode-bidi: isolate; }
   scrollbar-color: var(--surface-3) transparent;
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 10px 16px; }
-.brand__mark {
-  width: 36px; height: 36px; border-radius: 11px;
-  display: grid; place-items: center;
-  background: var(--accent); color: #1a1408;
-  box-shadow: 0 6px 20px -6px rgba(233, 199, 123, 0.45);
-}
-.brand__text { display: flex; flex-direction: column; line-height: 1.15; }
-.brand__text b { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
-.brand__text small { color: var(--text-3); font-size: 12.5px; }
 .sidebar .sidebar__close { display: none; margin-inline-start: auto; }
 
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -887,9 +878,8 @@ select option { background: var(--surface-2); color: var(--text); }
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
   }
-  .topbar__brand { display: flex; align-items: baseline; gap: 8px; }
-  .topbar__brand b { font-size: 18px; font-weight: 800; }
-  .topbar__brand small { color: var(--text-3); font-size: 12.5px; }
+  .topbar__brand { display: flex; align-items: center; min-height: 40px; padding: 0 4px; }
+  .topbar__brand .logo { width: 88px; height: 26px; }
   .topbar .icon-btn { color: var(--text); }
 
   .view { padding: 28px 24px 32px; }

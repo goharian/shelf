@@ -92,7 +92,7 @@ function welcomeHTML(state, status) {
   if (!isNew(state)) return '';
   const step = (id, title, text) => `<li><img src="${pixelIcon(id, 3)}" alt="" width="27" height="27"><p><b>${title}</b>${text}</p></li>`;
   return `<div class="welcome px-frame">
-      <h2>ברוכים הבאים למדף</h2>
+      <h2>ברוכים הבאים ל-Baklo</h2>
       <p>כאן מנהלים את כל מה שרוצים לשחק, לראות, לקרוא ולשמוע, ולא זוכרים איפה רשמנו. חינם ובלי פרסומות.</p>
       <ul class="welcome__steps">
         ${step('games', 'מוסיפים', 'כותבים שם של משחק, סרט, סדרה, ספר, פודקאסט או אלבום. הפוסטר והפרטים מגיעים לבד.')}

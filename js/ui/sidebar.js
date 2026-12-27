@@ -6,13 +6,10 @@ import { versionLabel } from './updates.js';
 import { MOD_LABEL } from './palette.js';
 import { relTime } from './syncDialog.js';
 import { pixelIcon, TINT } from '../pixel/theme.js';
-import { spriteURL, setup, animate } from '../pixel/pixel.js';
-import { HUD } from '../pixel/sprites.js';
+import { setup, animate } from '../pixel/pixel.js';
 import { waitingCount } from '../data/releases.js';
 import { isWorldOn, worldsOn } from '../data/franchises.js';
 import { evaluate, summary } from '../data/achievements.js';
-
-const CHEST = spriteURL(HUD.chest.rows, HUD.chest.pal, 3);
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
 
@@ -46,8 +43,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
   const trophySum = summary(evaluate(state));
   el.innerHTML = `
     <div class="brand">
-      <span class="brand__mark" aria-hidden="true"><img src="${CHEST}" alt="" width="36" height="36"></span>
-      <span class="brand__text"><b>מדף</b><small>קובץ שמירה 01</small></span>
+      <a class="brand__home" href="#/" aria-label="Baklo, לעמוד הבית"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg></a>
       <button type="button" class="icon-btn sidebar__close" data-action="close-nav" aria-label="סגירת תפריט">${icon('x')}</button>
     </div>
     <button type="button" class="cmdk-btn" data-action="palette" aria-keyshortcuts="Control+K Meta+K">

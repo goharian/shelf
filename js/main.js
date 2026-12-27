@@ -110,7 +110,7 @@ function navigate({ replaced = false } = {}) {
   el.view.classList.add('view--enter');
   const view = route.mount(el.view, { store, params: route.params ?? {}, toggleDone, openEntity, pick, progress: itemProgress, releases, sync });
   current = { key: route.key, nav: route.nav ?? route.key, view };
-  document.title = `${route.title} · מדף`;
+  document.title = `${route.title} · Baklo`;
   renderNav(store.getState());
   setNavOpen(false);
   window.scrollTo({ top: /^[it]:/.test(from ?? '') && !/^[it]:/.test(route.key) ? scrolls.get(route.key) ?? 0 : 0 });
@@ -168,7 +168,7 @@ store.subscribe((state, meta) => {
   if (meta?.replaced) { navigate({ replaced: true }); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
   const open = current?.key.startsWith('i:') && findEntity(state, current.key.slice(2));
-  if (open) document.title = `${displayTitle(open)} · מדף`; // it may have been renamed
+  if (open) document.title = `${displayTitle(open)} · Baklo`; // it may have been renamed
   renderNav(state);
 });
 

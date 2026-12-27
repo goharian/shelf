@@ -10,23 +10,22 @@
     html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #14111d; }
     .world { width: 1200px; margin: 0; border: 0; box-shadow: none; }
     .card { position: absolute; inset: auto 0 0; height: 270px; display: flex; align-items: center; gap: 36px; padding: 0 64px; background: #14111d; border-top: 6px solid #f2a541; box-sizing: border-box; }
-    .card > img { image-rendering: pixelated; width: 144px; height: 144px; }
-    h1 { margin: 0; font: 900 96px/1 Rubik; color: #fff6e2; text-shadow: 6px 6px 0 #000; }
-    p { margin: 18px 0 0; font: 500 32px/1.4 Rubik; color: #cfc4e0; }
-    .icons { display: flex; gap: 16px; margin-inline-start: auto; flex-wrap: wrap; width: 200px; }
-    .icons img { image-rendering: pixelated; width: 54px; height: 54px; }
+    .mark { flex: none; width: 375px; border-bottom: 14px solid #f4ecda; border-radius: 0 0 7px 7px; }
+    .mark .logo { width: 375px; height: 120px; margin-bottom: 9px; overflow: visible; }
+    .icons { display: flex; gap: 26px; margin-inline-start: auto; }
+    .icons img { image-rendering: pixelated; width: 72px; height: 72px; }
   </style>
 </head>
 <body>
   <header class="world"><canvas data-layer="far"></canvas><canvas data-layer="mid"></canvas><canvas data-layer="front"></canvas><div class="world__spots"></div><canvas data-layer="fx"></canvas></header>
-  <div class="card"><img id="chest" alt=""><div><h1>מדף</h1><p>כל מה שבא לך לשחק, לראות,<br>לקרוא ולשמוע. במקום אחד.</p></div><div class="icons" id="icons"></div></div>
+  <div class="card"><div class="mark"><svg class="logo"><use href="#logo"/></svg></div><div class="icons" id="icons"></div></div>
   <script type="module">
     import { mountWorld } from '../js/pixel/world.js';
-    import { spriteURL } from '../js/pixel/pixel.js';
-    import { HUD } from '../js/pixel/sprites.js';
     import { pixelIcon } from '../js/pixel/theme.js';
     mountWorld(document.querySelector('.world'), { onEgg() {} });
-    document.getElementById('chest').src = spriteURL(HUD.chest.rows, HUD.chest.pal, 12);
+    // The logo is the one in the site.
+    const site = new DOMParser().parseFromString(await (await fetch('../index.html')).text(), 'text/html');
+    document.body.append(document.importNode(site.getElementById('logo').closest('svg'), true));
     document.getElementById('icons').innerHTML = ['games', 'books', 'movies', 'tv', 'podcasts', 'albums'].map((id) => `<img src="${pixelIcon(id, 6)}" alt="">`).join('');
   </script>
 </body>

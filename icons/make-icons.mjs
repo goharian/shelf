@@ -1,35 +1,27 @@
-// Draws the app icons from the pixel chest sprite. Run from the project root: node icons/make-icons.mjs
-import { writeFileSync } from 'node:fs';
-import { deflateSync, crc32 } from 'node:zlib';
-import { HUD } from '../js/pixel/sprites.js';
+// Draws the icons of the site: the b of the logo with the leaning l, on a shelf. The letter comes from the logo in index.html.
+// Run from the project root (needs Chrome; its path can be given in CHROME): node icons/make-icons.mjs
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const { rows, pal } = HUD.chest;
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const BG = rgb('#1d1829');
+const CHROME = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const here = (name) => fileURLToPath(new URL(name, import.meta.url));
+const b = readFileSync(here('../index.html'), 'utf8').match(/id="logo-b"[^>]* d="([^"]+)"/)[1];
+const letter = (x, y, k) => `<path fill="#f6eedd" transform="translate(${x} ${y}) scale(${k})" d="${b}"/>`;
+const lean = (x, y, w, h) => `<rect fill="#f9a93f" transform="translate(${x} ${y}) rotate(-10)" y="${-h}" width="${w}" height="${h}" rx="1.5"/>`;
 
-function chunk(type, data) {
-  const body = Buffer.concat([Buffer.from(type), data]);
-  const out = Buffer.alloc(body.length + 8);
-  out.writeUInt32BE(data.length, 0); body.copy(out, 4); out.writeUInt32BE(crc32(body), body.length + 4);
-  return out;
-}
+const full = `${letter(9.38, 47.5, 0.86)}${lean(42.34, 47.5, 9.5, 37.5)}<rect fill="#f6eedd" x="8" y="51" width="48" height="5.6" rx="2.8"/>`;
+const tab = `${letter(3, 56, 1.12)}${lean(44.37, 56, 13, 48.5)}`; // no shelf: at 16 pixels it only blurs
+const svg = (inside, round, scale = 1) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="${round}" fill="#231b36"/><g transform="translate(${32 - 32 * scale} ${32 - 32 * scale}) scale(${scale})">${inside}</g></svg>\n`;
 
-function png(size, fill) {
-  const cell = Math.floor((size * fill) / 10); // the chest itself is 10 cells wide and 9 tall
-  const x0 = Math.floor((size - cell * 10) / 2) - cell;
-  const y0 = Math.floor((size - cell * 9) / 2) - cell;
-  const raw = Buffer.alloc(size * (size * 3 + 1));
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const c = pal[rows[Math.floor((y - y0) / cell)]?.[Math.floor((x - x0) / cell)]];
-      raw.set(c ? rgb(c) : BG, y * (size * 3 + 1) + 1 + x * 3);
-    }
-  }
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(size, 0); head.writeUInt32BE(size, 4); head.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-}
+writeFileSync(here('favicon.svg'), svg(tab, 13));
 
-for (const [name, size, fill] of [['icon-180', 180, 0.72], ['icon-192', 192, 0.78], ['icon-512', 512, 0.78], ['icon-maskable-512', 512, 0.56]]) {
-  writeFileSync(new URL(`${name}.png`, import.meta.url), png(size, fill));
+// Phones cut the corners themselves; the maskable one also needs room around the drawing.
+const dir = mkdtempSync(join(tmpdir(), 'baklo-icons-'));
+for (const [name, size, art] of [['icon-180', 180, svg(full, 0, 0.94)], ['icon-192', 192, svg(full, 14)], ['icon-512', 512, svg(full, 14)], ['icon-maskable-512', 512, svg(full, 0, 0.74)]]) {
+  const page = join(dir, `${name}.html`);
+  writeFileSync(page, `<!doctype html><style>body{margin:0;overflow:hidden}svg{display:block;width:${size}px;height:${size}px}</style>${art}`);
+  execFileSync(CHROME, ['--headless', '--hide-scrollbars', `--user-data-dir=${join(dir, 'profile')}`, '--default-background-color=00000000', `--window-size=${size},${size}`, `--screenshot=${here(`${name}.png`)}`, pathToFileURL(page).href], { stdio: 'ignore' });
 }

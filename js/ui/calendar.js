@@ -25,7 +25,7 @@ export function icsFile({ title, date, id }, now = new Date()) {
   };
   const alarm = (trigger) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(heading(title))}`, `TRIGGER:${trigger}`, 'END:VALARM'];
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Shelf//Releases//HE', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Baklo//Releases//HE', 'BEGIN:VEVENT',
     `UID:${id}@shelf`, `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d+/g, '')}`,
     `DTSTART;VALUE=DATE:${compact(date)}`, `DTEND;VALUE=DATE:${compact(nextDay(date))}`, `SUMMARY:${text(heading(title))}`, 'TRANSP:TRANSPARENT',
     ...alarm('-PT14H'), ...alarm('PT9H'), // 10:00 the day before, 9:00 on the day

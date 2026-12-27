@@ -162,13 +162,12 @@ select option { background: var(--ink-2); }
   scrollbar-color: var(--edge) transparent;
 }
 .brand { padding: 2px 6px 6px; gap: 12px; }
-.brand__mark {
-  width: 44px; height: 44px; border-radius: 0; background: #1f1a2c;
-  box-shadow: var(--frame2);
-}
-.brand__mark img { width: 36px; height: 36px; }
-.brand__text b { font: 900 26px/1 var(--f-display); text-shadow: 2px 2px 0 var(--hard); }
-.brand__text small { font: 400 12px var(--f-num); color: var(--text-3); text-transform: uppercase; margin-top: 3px; }
+.brand__home { display: block; padding: 6px 4px; }
+.logo { display: block; width: 128px; height: 38px; }
+/* The leaning l stands up when the logo is pointed at, and leans back. (A variable, because the drawing is a shared one.) */
+.logo__l { transform: rotate(var(--lean, -9deg)); transition: transform 0.28s cubic-bezier(0.3, 1.5, 0.6, 1); }
+@media (hover: hover) { :is(.brand__home, .topbar__brand):hover { --lean: 0deg; } }
+@media (prefers-reduced-motion: reduce) { .logo__l { transition: none; } }
 
 .cmdk-btn {
   margin: 0 0 6px; border: 0; border-radius: 0; background: var(--ink-3); color: var(--text-2);
@@ -867,7 +866,6 @@ a.tile__cover, span.tile__cover { display: block; }
     transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.16s; will-change: transform; /* smooth, not in steps: it follows the finger */
   }
   .topbar { background: #110e19; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 3px solid var(--edge); }
-  .topbar__brand b { font: 900 20px/1 var(--f-display); text-shadow: 2px 2px 0 var(--hard); }
   .scrim { background: rgba(7, 6, 11, 0.7); transition-duration: 0.12s; }
   .view { padding: 20px 20px 40px; }
   .soonpage { --pad: 20px; }

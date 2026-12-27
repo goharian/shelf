@@ -1,4 +1,4 @@
-# מדף — Personal Entertainment Dashboard
+# Baklo — Personal Entertainment Dashboard
 
 A personal backlog for games, books, movies, TV series, podcasts, albums and a Star Wars
 release-order checklist. Hebrew, RTL, dark theme. No backend, no build step, no dependencies.
