@@ -5,7 +5,7 @@ import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
+import { askBeforeRemove, statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
 import { filterButton, updateFilterButton, toggleFilters, pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
@@ -158,6 +158,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
   root.innerHTML = shell(cat, ui);
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
+  let gone = false;
   let firstRender = true;
   let stopEmpty = () => {};
 
@@ -207,25 +208,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     }
   }
 
-  /** With a finger the bin is easily hit instead of the status, so the row asks first. "No" is where the bin was: a double tap removes nothing. */
-  let stopAsking = null;
-  function askRemove(bin, id) {
-    stopAsking?.();
-    const bar = bin.closest('.tile__bar, .sw-item__tools');
-    const before = bar.innerHTML;
-    bar.classList.add('is-asking');
-    bar.innerHTML = `<button type="button" class="tile__yes" data-action="delete-yes" data-id="${esc(id)}">${icon('trash', { size: 14 })}<span>להסיר?</span></button><button type="button" class="tile__no" data-action="delete-no">לא</button>`;
-    bar.querySelector('.tile__no').focus({ preventScroll: true });
-    const timer = setTimeout(() => stopAsking?.(), 5000);
-    stopAsking = () => {
-      clearTimeout(timer);
-      stopAsking = null;
-      const hadFocus = bar.contains(document.activeElement);
-      if (bar.querySelector('.tile__yes')) bar.innerHTML = before;
-      if (hadFocus) bar.querySelector('[data-action="delete"]')?.focus({ preventScroll: true });
-      bar.classList.remove('is-asking');
-    };
-  }
+  const asking = askBeforeRemove();
 
   function remove(id) {
     const out = store.removeItem(id);
@@ -233,16 +216,28 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     toast(`"${displayTitle(out.removed)}" הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
   }
 
+  function clearFilters() {
+    onSearch.cancel();
+    Object.assign(ui, { query: '', status: 'all', priority: 'all' });
+    ref('q').value = '';
+    ref('status').value = 'all';
+    ref('priority').value = 'all';
+    render(store.getState());
+  }
+
   async function onClick(e) {
     const el = e.target.closest('[data-action]');
     if (!el || el.tagName === 'SELECT') return;
     const { action, id } = el.dataset;
-    if (action !== 'delete-yes') stopAsking?.();
+    if (action !== 'delete-yes') asking.stop();
     if (action === 'add') {
       const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list() });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        if (item.category !== cat.id) toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+        const name = `"${displayTitle(item)}"`;
+        const hidden = item.category === cat.id && !filterItems([item], { ...ui, category: cat.id }).length;
+        if (hidden) toast(`${name} נוסף, אבל הסינון מסתיר אותו`, { tone: 'success', actionLabel: 'ניקוי סינון', onAction: () => { if (!gone) clearFilters(); } });
+        else toast(`${name} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
     } else if (action === 'filters') {
       toggleFilters(root);
@@ -257,10 +252,9 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     } else if (action === 'edit') {
       openEditor(id);
     } else if (action === 'delete') {
-      if (window.matchMedia('(max-width: 720px), (hover: none)').matches) askRemove(el, id);
-      else remove(id);
+      if (!asking.ask(el, id)) remove(id);
     } else if (action === 'delete-yes') {
-      stopAsking?.();
+      asking.stop();
       remove(id);
     } else if (action === 'toggle-done') {
       const item = store.getState().items.find((i) => i.id === id);
@@ -279,11 +273,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
       root.querySelectorAll('[data-action="view"]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
       render(store.getState());
     } else if (action === 'clear') {
-      Object.assign(ui, { query: '', status: 'all', priority: 'all' });
-      ref('q').value = '';
-      ref('status').value = 'all';
-      ref('priority').value = 'all';
-      render(store.getState());
+      clearFilters();
     }
   }
 
@@ -325,7 +315,8 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     openEditor,
     destroy() {
       onSearch.cancel();
-      stopAsking?.();
+      asking.stop();
+      gone = true;
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       root.removeEventListener('input', onInput);

@@ -27,6 +27,9 @@ export function wireSuggestions(dialog, { name = 'title', getCategory, releases 
   let items = [];
   let active = -1;
   let request = null;
+  let wanted = false; // a name was typed and nothing was picked yet
+  const category = dialog.querySelector('[name=category]');
+  const isHere = () => document.activeElement === input || (name === 'title' && document.activeElement === category);
 
   const open = (on) => { box.hidden = !on; input.setAttribute('aria-expanded', String(on)); if (!on) { active = -1; input.removeAttribute('aria-activedescendant'); } };
   const close = () => { request?.abort(); request = null; open(false); };
@@ -51,7 +54,7 @@ export function wireSuggestions(dialog, { name = 'title', getCategory, releases 
   }
 
   const search = debounce(() => {
-    if (!input.isConnected || document.activeElement !== input || input.value.trim().length < least()) return;
+    if (!input.isConnected || !isHere() || input.value.trim().length < least()) return;
     request?.abort();
     const mine = new AbortController();
     request = mine;
@@ -62,18 +65,21 @@ export function wireSuggestions(dialog, { name = 'title', getCategory, releases 
     const s = items[i];
     if (!s) return;
     close();
+    wanted = false;
     input.value = s.title;
     if (onPick(s) !== false) input.focus();
   }
 
   input.addEventListener('input', () => {
     onEdit?.();
+    wanted = true;
     if (!canSuggest(getCategory()) || input.value.trim().length < least()) { close(); return; }
     // Until the new answer comes, keep only what still fits.
     if (!box.hidden) { request?.abort(); request = null; paint(items.filter((s) => startsWords(`${s.name} ${s.alt ?? ''} ${s.sub ?? ''}`, input.value)), false); }
     search();
   });
-  input.addEventListener('focus', () => { if (least() === 0 && !input.value.trim() && canSuggest(getCategory())) search(); });
+  const typed = () => wanted && input.value.trim().length >= 2 && canSuggest(getCategory());
+  input.addEventListener('focus', () => { if (box.hidden && (typed() || (least() === 0 && !input.value.trim() && canSuggest(getCategory())))) search(); });
   input.addEventListener('keydown', (e) => {
     if (box.hidden) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -84,8 +90,11 @@ export function wireSuggestions(dialog, { name = 'title', getCategory, releases 
   });
   list.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the focus in the field
   list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) pick(Number(li.dataset.i)); });
-  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 120));
-  dialog.querySelector('[name=category]')?.addEventListener('change', close);
+  const leave = () => setTimeout(() => { if (!isHere()) close(); }, 120);
+  input.addEventListener('blur', leave);
+  category?.addEventListener('blur', leave);
+  // Another category: the old suggestions are wrong, and the same name is looked up again.
+  category?.addEventListener('change', () => { close(); items = []; if (name === 'title' && typed()) search(); });
   dialog.addEventListener('close', close);
   return { open: search };
 }

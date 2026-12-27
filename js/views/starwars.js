@@ -3,7 +3,7 @@ import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data
 import { seasonsText } from '../data/episodes.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
+import { askBeforeRemove, progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { swDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
@@ -112,6 +112,7 @@ function row(t, n) {
 export function mountStarWars(root, { store, openEntity }) {
   root.innerHTML = shell();
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
+  const asking = askBeforeRemove();
   let firstRender = true;
   let stopEmpty = () => {};
 
@@ -150,6 +151,7 @@ export function mountStarWars(root, { store, openEntity }) {
     const el = e.target.closest('[data-action]');
     if (!el || el.tagName === 'SELECT') return;
     const { action, id } = el.dataset;
+    if (action !== 'delete-yes') asking.stop();
     switch (action) {
       case 'tab': ui.tab = el.dataset.tab; render(store.getState()); break;
       case 'watched': {
@@ -170,7 +172,8 @@ export function mountStarWars(root, { store, openEntity }) {
       }
       case 'open': openEntity('starwars', id); break;
       case 'edit': openEditor(id); break;
-      case 'delete': remove(id); break;
+      case 'delete': if (!asking.ask(el, id)) remove(id); break;
+      case 'delete-yes': asking.stop(); remove(id); break;
       default: break;
     }
   }
@@ -206,6 +209,7 @@ export function mountStarWars(root, { store, openEntity }) {
     openEditor,
     destroy() {
       onSearch.cancel();
+      asking.stop();
       stopEmpty();
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);

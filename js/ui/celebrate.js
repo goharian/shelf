@@ -3,6 +3,7 @@
 
 import { TIERS } from '../data/achievements.js';
 import { esc } from './dom.js';
+import { holdToasts } from './toast.js';
 import { fanfare, jingle } from './dialogue.js';
 import { setup, animate, reducedMotion } from '../pixel/pixel.js';
 import { trophyIcon } from '../pixel/theme.js';
@@ -33,6 +34,7 @@ export function levelUp(level, completed) {
         <button type="button" class="px-btn px-btn--primary">המשך להרפתקה</button>
       </div>`;
     document.body.appendChild(el);
+    const letToastsGo = holdToasts(); // "undo" is under this
 
     const cv = el.querySelector('canvas');
     const W = 192; const H = 108;
@@ -68,7 +70,7 @@ export function levelUp(level, completed) {
       stop();
       el.classList.add('is-out');
       document.removeEventListener('keydown', onKey, true);
-      setTimeout(() => { el.remove(); resolve(); }, reducedMotion() ? 0 : 220);
+      setTimeout(() => { el.remove(); letToastsGo(); resolve(); }, reducedMotion() ? 0 : 220);
     };
     const onKey = (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(); } };
     document.addEventListener('keydown', onKey, true);

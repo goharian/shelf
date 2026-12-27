@@ -180,3 +180,34 @@ export function installPosterListeners() {
     }
   }, true);
 }
+
+/**
+ * With a finger the bin is easily hit instead of the button beside it, so the row asks first.
+ * "No" is where the bin was: a double tap removes nothing. The page handles `delete-yes` and `delete-no`.
+ */
+export function askBeforeRemove() {
+  let stop = null;
+  return {
+    stop: () => stop?.(),
+    /** False when there is no need to ask (a mouse). */
+    ask(bin, id) {
+      stop?.();
+      if (!window.matchMedia('(max-width: 720px), (hover: none)').matches) return false;
+      const bar = bin.closest('.tile__bar, .sw-item__tools');
+      const before = bar.innerHTML;
+      bar.classList.add('is-asking');
+      bar.innerHTML = `<button type="button" class="tile__yes" data-action="delete-yes" data-id="${esc(id)}">${icon('trash', { size: 14 })}<span>להסיר?</span></button><button type="button" class="tile__no" data-action="delete-no">לא</button>`;
+      bar.querySelector('.tile__no').focus({ preventScroll: true });
+      const timer = setTimeout(() => stop?.(), 5000);
+      stop = () => {
+        clearTimeout(timer);
+        stop = null;
+        const hadFocus = bar.contains(document.activeElement);
+        if (bar.querySelector('.tile__yes')) bar.innerHTML = before;
+        if (hadFocus) bar.querySelector('[data-action="delete"]')?.focus({ preventScroll: true });
+        bar.classList.remove('is-asking');
+      };
+      return true;
+    },
+  };
+}
