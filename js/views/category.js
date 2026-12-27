@@ -197,10 +197,11 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   async function openEditor(id) {
     const item = store.getState().items.find((i) => i.id === id);
     if (!item) return;
-    const res = await itemDialog({ item, media: store.getState().media, releases: releases.list() });
+    const res = await itemDialog({ item, current: () => store.getState().items.find((i) => i.id === id), media: store.getState().media, releases: releases.list() });
     if (res?.action === 'save') {
       const updated = store.updateItem(id, res.data);
-      if (updated && updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
+      if (!updated) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+      else if (updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
     } else if (res?.action === 'delete') {
       remove(id);
     }

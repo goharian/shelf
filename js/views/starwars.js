@@ -179,8 +179,9 @@ export function mountStarWars(root, { store, openEntity }) {
     const t = store.getState().starWars.find((x) => x.id === id);
     if (!t) return;
     const res = await swDialog({ title: t });
-    if (res?.action === 'save') store.updateSwTitle(id, res.data);
-    else if (res?.action === 'delete') remove(id);
+    if (res?.action === 'save') {
+      if (!store.updateSwTitle(id, res.data)) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+    } else if (res?.action === 'delete') remove(id);
   }
 
   function remove(id) {

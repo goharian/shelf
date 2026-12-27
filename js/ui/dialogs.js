@@ -67,6 +67,9 @@ export function openDialog(html, { onReady, onSubmit } = {}) {
   });
 }
 
+/** Only what was changed in the form: the rest may have been updated meanwhile, from another device or by the site. */
+export const changedFields = (before, now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
+
 const head = (title, sub = '') => `
   <header class="modal__head">
     <div><h2 class="modal__title">${esc(title)}</h2>${sub ? `<p class="modal__sub">${sub}</p>` : ''}</div>
@@ -211,7 +214,7 @@ const fullTitle = (root) => {
   return was && joinAlbum(was.album, was.artist) === name ? saved : name;
 };
 
-export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [] } = {}) {
+export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [], current = () => item } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
@@ -289,6 +292,22 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
 
   let progress;
   let release = v.release ?? null; // follows a picked suggestion
+  let opened = null; // the fields as they were when the dialog opened
+  const read = (form) => {
+    const fd = new FormData(form);
+    return {
+      title: fullTitle(form),
+      category: fd.get('category'),
+      status: fd.get('status'),
+      priority: fd.get('priority'),
+      rating: fd.get('rating') || null,
+      progress: progress.read(),
+      hours: fd.get('hours') || null,
+      release: readRelease(release, fd.get('releaseDate')),
+      notes: String(fd.get('notes') ?? ''),
+      poster: fd.get('poster') || null,
+    };
+  };
   return openDialog(html, {
     onReady: (d) => {
       const slot = d.querySelector('[data-progress-slot]');
@@ -387,27 +406,18 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
         },
       });
       artist.addEventListener('change', () => title.dispatchEvent(new Event('change', { bubbles: true })));
-      if (!isEdit) (MAKERS[category.value] ? artist : title).focus();
+      if (isEdit) opened = read(d.querySelector('form'));
+      else (MAKERS[category.value] ? artist : title).focus();
     },
     onSubmit: (form) => {
       const fd = new FormData(form);
       if (!String(fd.get('title') ?? '').trim()) { showError(form, 'title', 'צריך לתת שם'); return null; }
-      const title = fullTitle(form);
-      return {
-        action: 'save',
-        data: {
-          title,
-          category: fd.get('category'),
-          status: fd.get('status'),
-          priority: fd.get('priority'),
-          rating: fd.get('rating') || null,
-          progress: progress.read(),
-          hours: fd.get('hours') || null,
-          release: readRelease(release, fd.get('releaseDate')),
-          notes: String(fd.get('notes') ?? ''),
-          poster: fd.get('poster') || null,
-        },
-      };
+      const data = read(form);
+      if (!isEdit) return { action: 'save', data };
+      const changed = changedFields(opened, data);
+      // The number of episodes is filled in by itself; that must not bring back the place from when the dialog opened.
+      if (changed.progress && !changed.category && changed.progress.cur === (opened.progress?.cur ?? 0)) changed.progress = { ...changed.progress, cur: current()?.progress?.cur ?? changed.progress.cur };
+      return { action: 'save', data: changed };
     },
   });
 }
@@ -419,6 +429,20 @@ export function swDialog({ title = null, defaultFormat = 'film' } = {}) {
   const isEdit = Boolean(title);
   const v = title ?? { title: '', format: defaultFormat, animated: false, released: String(new Date().getFullYear() + 1), seasons: [false], notes: '' };
   const year = v.released.slice(0, 4);
+  let opened = null; // the fields as they were when the dialog opened
+  const read = (form) => {
+    const fd = new FormData(form);
+    const y = String(Number(fd.get('year')));
+    return {
+      title: String(fd.get('title') ?? '').trim(),
+      format: fd.get('format'),
+      animated: fd.get('animated') === 'on',
+      released: y === year && isEdit ? v.released : `${y}-12`,
+      seasonCount: Number(fd.get('seasonCount')) || 1,
+      notes: String(fd.get('notes') ?? ''),
+      poster: fd.get('poster') || null,
+    };
+  };
 
   const html = `
     <form class="modal__card" novalidate>
@@ -468,27 +492,15 @@ export function swDialog({ title = null, defaultFormat = 'film' } = {}) {
       }));
       const field = d.querySelector('[data-seasons-field]');
       d.querySelectorAll('[name=format]').forEach((r) => r.addEventListener('change', () => { field.hidden = r.value === 'film' && r.checked; }));
-      if (!isEdit) d.querySelector('[name=title]').focus();
+      if (isEdit) opened = read(d.querySelector('form'));
+      else d.querySelector('[name=title]').focus();
     },
     onSubmit: (form) => {
-      const fd = new FormData(form);
-      const name = String(fd.get('title') ?? '').trim();
-      if (!name) { showError(form, 'title', 'צריך לתת שם'); return null; }
-      const y = Number(fd.get('year'));
+      const data = read(form);
+      if (!data.title) { showError(form, 'title', 'צריך לתת שם'); return null; }
+      const y = Number(new FormData(form).get('year'));
       if (!Number.isInteger(y) || y < 1977 || y > 2100) { showError(form, 'year', 'שנה לא תקינה'); return null; }
-      const released = String(y) === year && isEdit ? v.released : `${y}-12`;
-      return {
-        action: 'save',
-        data: {
-          title: name,
-          format: fd.get('format'),
-          animated: fd.get('animated') === 'on',
-          released,
-          seasonCount: Number(fd.get('seasonCount')) || 1,
-          notes: String(fd.get('notes') ?? ''),
-          poster: fd.get('poster') || null,
-        },
-      };
+      return { action: 'save', data: isEdit ? changedFields(opened, data) : data };
     },
   });
 }

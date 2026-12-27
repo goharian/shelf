@@ -335,12 +335,13 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   async function edit() {
     const e = entity();
     saveNotes();
-    const res = isSw ? await swDialog({ title: e }) : await itemDialog({ item: entity(), media: store.getState().media, releases: releases.list() });
+    const res = isSw ? await swDialog({ title: e }) : await itemDialog({ item: entity(), current: entity, media: store.getState().media, releases: releases.list() });
     if (res?.action === 'delete') remove();
     else if (res?.action === 'save') {
       const before = e.category;
       const next = isSw ? store.updateSwTitle(id, res.data) : store.updateItem(id, res.data);
-      if (!isSw && next?.category !== before) window.dispatchEvent(new HashChangeEvent('hashchange')); // another world: rebuild the page
+      if (!next) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+      else if (!isSw && next.category !== before) window.dispatchEvent(new HashChangeEvent('hashchange')); // another world: rebuild the page
     }
   }
 
@@ -367,6 +368,11 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (ev.target.dataset.action === 'quick-status') store.updateItem(id, { status: ev.target.value });
     else if (ev.target === notes) saveNotes();
   };
+  // Closing the tab or leaving the app does not wait for the pause after typing.
+  const onLeave = () => { if (!gone && document.visibilityState === 'hidden') saveNotes(); };
+  const onPageHide = () => { if (!gone) saveNotes(); };
+  document.addEventListener('visibilitychange', onLeave);
+  window.addEventListener('pagehide', onPageHide);
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
   notes.addEventListener('input', onNotes);
@@ -382,6 +388,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     destroy({ replaced = false } = {}) {
       if (!gone && !replaced) saveNotes();
       gone = true;
+      document.removeEventListener('visibilitychange', onLeave);
+      window.removeEventListener('pagehide', onPageHide);
       root.removeEventListener('click', onClick);
       root.removeEventListener('change', onChange);
       unsubscribe();

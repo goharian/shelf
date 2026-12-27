@@ -83,7 +83,7 @@ export function createStore(adapter) {
     },
     updateItem(id, patch) {
       const current = state.items.find((i) => i.id === id);
-      if (!current) return null;
+      if (!current || !Object.keys(patch).length) return current ?? null;
       const changed = normalizeItem({ ...current, ...patch, id });
       if (!changed) throw new Error('Invalid item');
       const item = stampEdits(current, stamp(current, changed, 'completed'));
@@ -136,7 +136,7 @@ export function createStore(adapter) {
     },
     updateSwTitle(id, patch) {
       const t = findSw(id);
-      if (!t) return null;
+      if (!t || !Object.keys(patch).length) return t ?? null;
       let seasons = [...t.seasons];
       const count = patch.format === 'film' ? 1 : Math.max(1, Math.min(MAX_SW_SEASONS, Number(patch.seasonCount) || seasons.length));
       if (count > seasons.length) seasons = seasons.concat(Array(count - seasons.length).fill(false));
