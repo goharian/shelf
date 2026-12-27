@@ -3,6 +3,7 @@
 // Best source first: hours typed by the user → what was found online (state.media: film length, book pages,
 // episodes × episode length) → typical length for that kind of thing (`rough: true`).
 
+import { swStarted } from './selectors.js';
 import { CATEGORIES } from './constants.js';
 import { posterKey, showKey } from './media.js';
 
@@ -87,7 +88,7 @@ export function swTime(t, media) {
 export function backlogTime(state) {
   const by = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
   for (const i of state.items) if (i.status !== 'abandoned') by[i.category] += itemTime(i, state.media)?.left ?? 0;
-  for (const t of state.starWars) by.starwars += swTime(t, state.media).left;
+  if (swStarted(state)) for (const t of state.starWars) by.starwars += swTime(t, state.media).left;
   const worlds = Object.entries(by).map(([id, left]) => ({ id, left })).filter((w) => w.left > 0).sort((a, b) => b.left - a.left);
   return { left: worlds.reduce((a, w) => a + w.left, 0), worlds };
 }

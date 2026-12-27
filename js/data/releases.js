@@ -87,7 +87,7 @@ function backlogIndex(state) {
     index.get(key).push(entry);
   };
   for (const item of state.items) if (RELEASE_TYPES.includes(item.category)) add(item.category, item.title, { item, season: item.category === 'tv' ? parseSeriesTitle(item.title).season : null });
-  for (const t of state.starWars) add(t.format === 'series' ? 'tv' : 'movies', t.title, { sw: t, season: null });
+  for (const t of state.starWars) if (t.status !== 'unwatched') add(t.format === 'series' ? 'tv' : 'movies', t.title, { sw: t, season: null });
   return index;
 }
 
@@ -117,7 +117,7 @@ export function seasonNews(state, list) {
     for (const key of new Set([nameKey(r.original, 'tv'), nameKey(r.title, 'tv')])) listed.set(key, [...(listed.get(key) ?? []), { season: r.season, release: { id: r.id, date: r.date, precision: r.precision } }]);
   }
   const news = new Map();
-  const series = [...state.items.filter((i) => i.category === 'tv' && i.status !== 'abandoned'), ...state.starWars.filter((t) => t.format === 'series')];
+  const series = [...state.items.filter((i) => i.category === 'tv' && i.status !== 'abandoned'), ...state.starWars.filter((t) => t.format === 'series' && t.status !== 'unwatched')];
   for (const i of series) {
     const own = parseSeriesTitle(i.title).season ?? 1; // "Ted Lasso – Season 4" is itself season 4
     const next = state.media?.shows?.[showKey(i.title)]?.next;

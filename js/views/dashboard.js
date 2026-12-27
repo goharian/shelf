@@ -3,7 +3,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
-import { overallStats, categoryStats, nowPlaying, completionsByDay, dayKey } from '../data/selectors.js';
+import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey } from '../data/selectors.js';
 import { esc, renderInto } from '../ui/dom.js';
 import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
@@ -65,7 +65,9 @@ function seasonLine(t) {
 }
 
 function questHTML(state) {
-  const list = nowPlaying(state);
+  const active = nowPlaying(state);
+  const next = !active.length; // nothing in progress: offer what was added last
+  const list = next ? upNext(state) : active;
   const rows = list.slice(0, 8).map((e) => {
     const cat = CATEGORY_MAP[e.category];
     const status = e.kind === 'sw' ? SW_LABEL.watching : STATUS_MAP[e.status].label;
@@ -76,11 +78,11 @@ function questHTML(state) {
         <span class="quest__title"><bdi>${esc(displayTitle(e))}</bdi></span>
         <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label}${seasonsTag(e, state.media, 'quest__seasons')}${e.kind === 'sw' && e.format === 'series' && e.seasons.length === 1 ? ' · עונה אחת' : ''} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
       </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e, { words: true })}
-      <span class="quest__act"><button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">${icon('check', { size: 14 })} ${doneLabel}</button></span></div>
+      <span class="quest__act">${next ? `<button type="button" class="px-btn px-btn--sm" data-action="quest-start" data-id="${esc(e.id)}" data-focus-key="start-${esc(e.id)}" aria-label="מתחילים: ${esc(displayTitle(e))}">${icon('play', { size: 14 })} מתחילים</button>` : `<button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">${icon('check', { size: 14 })} ${doneLabel}</button>`}</span></div>
     </li>`;
   }).join('');
   return `<div class="quest__frame">
-      <div class="quest__head"><h2>ממשיכים מכאן</h2><span class="quest__count">${list.length ? (list.length === 1 ? 'אחד בתהליך' : `${list.length} בתהליך`) : ''}</span>
+      <div class="quest__head"><h2>${next && list.length ? 'מה מתחילים?' : 'ממשיכים מכאן'}</h2><span class="quest__count">${next && list.length ? 'נוספו לאחרונה' : list.length ? (list.length === 1 ? 'אחד בתהליך' : `${list.length} בתהליך`) : ''}</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
       ${list.length ? `<ul class="quest__list">${rows}<li class="quest__rest" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 5)}" alt=""></li></ul>` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
     </div>`;
@@ -292,6 +294,11 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       progress?.bump(el.dataset.id);
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
+    } else if (action === 'quest-start') {
+      const item = store.getState().items.find((i) => i.id === el.dataset.id);
+      if (!item) return;
+      store.updateItem(item.id, { status: 'in_progress' });
+      toast(`"${displayTitle(item)}" בתהליך`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
     } else if (action === 'wait') {
       waitFor(store, buildSoon(store.getState(), releases.list()), el.dataset.id);
     } else if (action === 'release-out') {

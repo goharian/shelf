@@ -23,9 +23,12 @@ export function categoryStats(state, categoryId) {
   return tally(state.items.filter((i) => i.category === categoryId), itemDone, itemActive);
 }
 
+/** The Star Wars checklist comes with the site. It is part of the user's list once something in it was marked. */
+export const swStarted = (state) => state.starWars.some((t) => t.status !== 'unwatched' || t.notes || t.seasons.some(Boolean));
+
 export function overallStats(state) {
   const a = tally(state.items, itemDone, itemActive);
-  const b = tally(state.starWars, swDone, swActive);
+  const b = tally(swStarted(state) ? state.starWars : [], swDone, swActive);
   const total = a.total + b.total;
   const completed = a.completed + b.completed;
   return { total, completed, inProgress: a.inProgress + b.inProgress, percent: pct(completed, total) };
@@ -78,6 +81,13 @@ export function nowPlaying(state) {
   const items = state.items.filter(itemActive).map((i) => ({ kind: 'item', ...i }));
   const sw = state.starWars.filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
   return [...items, ...sw];
+}
+
+/** What was added last and not started yet, for when nothing is in progress. */
+export function upNext(state, count = 4) {
+  return state.items.filter((i) => ['to_watch', 'planned', 'considering'].includes(i.status))
+    .map((i, n) => ({ i, n })).sort((a, b) => b.i.createdAt.localeCompare(a.i.createdAt) || b.n - a.n)
+    .slice(0, count).map(({ i }) => ({ kind: 'item', ...i }));
 }
 
 // ---------- Activity ----------
