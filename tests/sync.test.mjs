@@ -36,4 +36,7 @@ otherUser=true; e=null; await A.sync.erase().catch(z=>e=z); await S(100); ok('de
 await A.sync.erase(); ok('account and shared list deleted, this device keeps its list',gone===1&&docs.size===0&&!A.sync.getStatus().connected&&A.store.getState().items.length===kept);
 await S(300); add(B,'After'); await S(1500); ok('another device does not bring the list back',docs.size===0&&!B.sync.getStatus().connected&&has(B,'After')===1);
 await A.sync.connect(); await S(200); ok('signing in again starts a new shared list',docs.size===2&&A.sync.getStatus().connected);
+await B.sync.connect(); await S(200); A.store.applyBackup(A.store.parseBackup(JSON.stringify({items:[{id:'r',title:'Restored',category:'movies'}],starWars:[]}))); await S(1500);
+ok('a restored backup stays, and reaches the other device',[A,B].every(d=>d.store.getState().items.map(i=>i.title).join()==='Restored'));
+B.store.reset(); await S(1500); ok('a reset empties the list everywhere',[A,B].every(d=>d.store.getState().items.length===0));
 });

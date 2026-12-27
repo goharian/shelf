@@ -54,3 +54,18 @@ export function mergeRecord(a, b) {
   }
   return withTimes(out, times);
 }
+
+/** `base` with the parts of `other` that were changed after `since` (and later than in `base`). */
+export function mergeSince(base, other, since) {
+  const out = { ...base };
+  const times = {};
+  for (const p of NAMES) {
+    if (!(PARTS[p][0] in base) && !(PARTS[p][0] in other)) continue;
+    const [x, y] = [timeOf(base, p), timeOf(other, p)];
+    const take = y > since && y > x;
+    if (take) for (const k of PARTS[p]) if (k in other) out[k] = other[k];
+    times[p] = take ? y : x;
+  }
+  const last = Object.values(times).reduce((a, b) => (b > a ? b : a), base.updatedAt ?? '');
+  return withTimes({ ...out, updatedAt: last }, times);
+}

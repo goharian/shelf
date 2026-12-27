@@ -27,7 +27,7 @@ export function importBackup(store, input) {
       const count = next.items.length + next.starWars.length;
       const ok = await confirmDialog({
         title: 'לשחזר מהגיבוי?',
-        message: `הקובץ "${file.name}" מכיל ${count} פריטים. הנתונים הנוכחיים יוחלפו בתוכן הגיבוי.`,
+        message: `הקובץ "${file.name}" מכיל ${count} פריטים. הרשימה הנוכחית תוחלף בתוכן הגיבוי. במכשירים מסונכרנים זה יקרה בכולם, גם במה שעוד לא הספיק להסתנכרן מהם.`,
         confirmLabel: 'שחזור',
       });
       if (!ok) return;
