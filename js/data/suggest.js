@@ -1,6 +1,6 @@
 // Title suggestions for the add form: what the user probably means, with a poster and a year.
 //   films, series, games → the upcoming list (already on this device), Wikipedia, TVmaze
-//   books → Open Library · albums → Wikipedia, MusicBrainz · podcasts → gpodder.net. Only the typed text is sent.
+//   books → Open Library · albums → Wikipedia, MusicBrainz · podcasts → gpodder.net, or fyyd. Only the typed text is sent.
 // Suggestion: { title, name, sub, year, poster, release? }   title = what gets saved, name = what is shown
 
 import { WIKI, bareTitle, getJSON, isHebrew, plain, titleSearch, wikiQuery } from './wiki.js';

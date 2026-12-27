@@ -20,6 +20,7 @@ const SOURCES = [
   ['libretro-thumbnails', 'https://github.com/libretro-thumbnails', 'עטיפות של משחקים ישנים.'],
   ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים, רשימות שירים ואורכם. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
   ['gpodder.net', 'https://gpodder.net', 'חיפוש פודקאסטים ועטיפות, כפי שהיוצרים מפרסמים אותן.'],
+  ['fyyd', 'https://fyyd.de', 'חיפוש פודקאסטים כשאין תשובה מ-gpodder.net.'],
 ];
 
 export function mountCredits(root) {

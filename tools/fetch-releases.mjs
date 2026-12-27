@@ -6,6 +6,7 @@
 // Films: TMDB (Israeli date when there is one). Series: TMDB + TVmaze (new shows and new seasons).
 // Games: IGDB (IGDB_ID + IGDB_SECRET, optional), RAWG and Wikidata (no key). If a source fails or has no key, that type keeps what the previous file had.
 
+import { gameCovers } from '../js/data/games.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { worldOf } from '../js/data/franchises.js';
 import { track } from '../js/data/moves.js';
@@ -282,6 +283,17 @@ async function wikidataGames() {
   return found;
 }
 
+/** Games that only Wikidata listed often have a cover in the IGDB catalog of the site (see js/data/games.js). */
+export async function withCovers(list, find = gameCovers) {
+  let failed = 0;
+  await Promise.all(list.filter((g) => !g.poster).map(async (g) => {
+    const year = g.date === UNDATED ? null : Number(g.date.slice(0, 4));
+    try { g.poster = (await find(g.title, year))[0]?.url ?? null; } catch { failed += 1; } // tried again tomorrow
+  }));
+  if (failed) console.log(`  covers: no answer for ${failed} games`);
+  return list;
+}
+
 /** The same game appears once. The first source that knows it gives the date; the others fill in what is missing. */
 export async function games(previous = []) {
   const sources = [
@@ -309,7 +321,7 @@ export async function games(previous = []) {
       if (g.title.length < same.title.length) Object.assign(same, { title: g.title, original: g.original }); // "Exodus", not "Exodus (Studio)"
     }
   }
-  return [...byKey.values()].filter((g) => !g.adult).map(({ adult: _, ...g }) => g);
+  return withCovers([...byKey.values()].filter((g) => !g.adult).map(({ adult: _, ...g }) => g));
 }
 
 // ---------- Put together ----------

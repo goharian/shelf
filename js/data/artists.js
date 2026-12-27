@@ -1,6 +1,6 @@
 // Artists and their albums, for the album form. From MusicBrainz; only the typed text is sent.
 
-import { musicbrainz } from './covers.js';
+import { musicbrainz, rememberAlbum } from './covers.js';
 import { plain, splitName, startsWords } from './wiki.js';
 import { suggest } from './suggest.js';
 
@@ -53,7 +53,7 @@ async function albumsOf(id, signal) {
     if (all.length >= (j.count ?? 0)) break;
   }
   const list = all.map((g) => ({
-    name: g.title, year: (g['first-release-date'] ?? '').slice(0, 4), sub: g['primary-type'] === 'EP' ? 'EP' : '', ep: g['primary-type'] === 'EP',
+    id: g.id, name: g.title, year: (g['first-release-date'] ?? '').slice(0, 4), sub: g['primary-type'] === 'EP' ? 'EP' : '', ep: g['primary-type'] === 'EP',
     poster: null, thumb: `https://coverartarchive.org/release-group/${g.id}/front-250`,
   })).sort((a, b) => a.ep - b.ep || b.year.localeCompare(a.year));
   albumCache.set(id, list);
@@ -74,6 +74,7 @@ export async function suggestAlbumsOf(artist, text, { signal, onList }) {
     const found = artist.id ? artist : (await findArtists(artist.name, signal)).find((a) => plain(a.name) === plain(artist.name));
     const list = found ? (await albumsOf(found.id, signal)).filter((a) => !q || startsWords(a.name, q)) : [];
     if (signal?.aborted) return;
+    for (const a of list) rememberAlbum(a.name, artist.name, a.id);
     if (list.length || !q) onList(list.slice(0, 80).map((a) => ({ ...a, title: a.name, author: artist.name })), true);
     else await suggest('albums', q, { signal, onList }); // someone else's, a live record or an unusual spelling
   } catch { if (!signal?.aborted) onList([], true, true); }

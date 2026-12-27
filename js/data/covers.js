@@ -1,6 +1,6 @@
 // Covers and suggestions for albums and podcasts. Free, no keys; only the title is sent.
 //   albums   → Wikipedia, then MusicBrainz with the Cover Art Archive (the less known ones)
-//   podcasts → gpodder.net, then Wikipedia
+//   podcasts → Wikipedia, gpodder.net, then the podcast's own picture, found through fyyd
 
 import { bareTitle, getJSON, isHebrew, plain, splitName, titleSearch, wikiQuery } from './wiki.js';
 
@@ -10,15 +10,25 @@ const hasAll = (text, part) => { const t = ` ${plain(text)} `; return words(part
 export const withoutOst = (t) => t.replace(/\s*[([]?\b(OST|original (motion picture |game )?soundtrack|soundtrack|פסקול)\b[)\]]?\s*/i, ' ').trim() || t;
 
 /** Is there really a picture at this address? */
-export function loads(url) {
+export function loads(url, wait = 9000) {
   if (typeof Image === 'undefined') return Promise.resolve(true);
   return new Promise((resolve) => {
     const img = new Image();
-    const timer = setTimeout(() => resolve(false), 9000);
+    const timer = setTimeout(() => resolve(false), wait);
     img.onload = () => { clearTimeout(timer); resolve(img.naturalWidth > 60); };
     img.onerror = () => { clearTimeout(timer); resolve(false); };
     img.src = url;
   });
+}
+
+/** The first `limit` of the pictures that really load. One wanted: tried in turn. A choice of several: all at once. */
+async function working(list, limit, wait) {
+  if (limit > 1) {
+    const good = await Promise.all(list.map((c) => loads(c.url, wait)));
+    return list.filter((_, i) => good[i]).slice(0, limit);
+  }
+  for (const c of list) if (await loads(c.url, wait)) return [c];
+  return [];
 }
 
 // ---------- MusicBrainz: about one request a second is allowed, and it answers 503 when busy ----------
@@ -63,14 +73,21 @@ export function findAlbums(fullTitle) {
   return albumsNamed(withoutOst(name), artist);
 }
 
+// Albums that were offered while typing: their number is known, so the cover needs no second search.
+const offered = new Map();
+const albumKey = (name, artist) => `${plain(name)}|${plain(artist)}`;
+export function rememberAlbum(name, artist, id) { offered.set(albumKey(name, artist), id); }
+
+const ARCHIVE_WAIT = 25000; // the archive often takes several seconds to answer
 async function fromMusicBrainz(title, artist, limit) {
-  const out = [];
-  for (const g of (await albumsNamed(title, artist)).slice(0, limit === 1 ? 3 : 6)) {
-    const url = `https://coverartarchive.org/release-group/${g.id}/front-500`;
-    if (await loads(url)) out.push({ url, label: `${g.name} · ${g.artist}`, source: 'Cover Art Archive' });
-    if (out.length >= limit) break;
+  const cover = (id, name, by) => ({ url: `https://coverartarchive.org/release-group/${id}/front-500`, label: `${name} · ${by}`, source: 'Cover Art Archive' });
+  const id = artist && offered.get(albumKey(title, artist));
+  if (id && limit === 1) {
+    const known = await working([cover(id, title, artist)], 1, ARCHIVE_WAIT);
+    if (known.length) return known;
   }
-  return out;
+  const list = (await albumsNamed(title, artist)).slice(0, limit === 1 ? 3 : 6);
+  return working(list.map((g) => cover(g.id, g.name, g.artist)), limit, ARCHIVE_WAIT);
 }
 
 // ---------- Wikipedia: only articles about an album (or a podcast) ----------
@@ -94,8 +111,20 @@ export const albumSources = (title, artist, limit) => {
 };
 
 // ---------- gpodder.net ----------
+// It is closed for maintenance at times, or very slow. Then it is left alone for a while and the others are asked.
+export const fromGpodderSite = (url) => /^https?:\/\/gpodder\.net\//.test(url ?? '');
+const REST_MS = 5 * 60 * 1000;
+let restUntil = 0;
 async function gpodder(q, signal) {
-  const list = await getJSON(`https://gpodder.net/search.json?${new URLSearchParams({ q })}`, signal);
+  if (Date.now() < restUntil) throw new Error('gpodder.net is resting');
+  const slow = AbortSignal.timeout(4000);
+  let list;
+  try {
+    list = await getJSON(`https://gpodder.net/search.json?${new URLSearchParams({ q })}`, signal && AbortSignal.any ? AbortSignal.any([signal, slow]) : signal ?? slow);
+  } catch (err) {
+    if (!signal?.aborted) restUntil = Date.now() + REST_MS;
+    throw err;
+  }
   const best = new Map(); // the same podcast is often listed several times
   for (const p of list) {
     const key = plain(p.title);
@@ -122,11 +151,29 @@ async function fromGpodder(title, limit) {
   }
   return out;
 }
-export const podcastSources = (title, limit) => [() => fromGpodder(title, limit), () => fromWikipedia('podcasts', title)];
+
+// ---------- fyyd: knows many podcasts, and where each one publishes its picture ----------
+async function fyyd(title, signal) {
+  const { data } = await getJSON(`https://api.fyyd.de/0.2/search/podcast?${new URLSearchParams({ title, count: '12' })}`, signal);
+  const names = new Set();
+  return (Array.isArray(data) ? data : []).filter((p) => p.title && plain(p.title) && !names.has(plain(p.title)) && names.add(plain(p.title)))
+    .map((p) => ({ name: p.title.trim(), author: p.author ?? '', poster: /^https?:\/\//.test(p.imgURL ?? '') ? p.imgURL.replace(/^http:/, 'https:') : null }));
+}
+/** The picture as its makers publish it, often large, so it comes last. */
+async function fromFyyd(title, limit) {
+  const list = (await fyyd(title)).filter((p) => p.poster && hasAll(p.name, title)).sort((a, b) => startsLike(a.name, title) - startsLike(b.name, title));
+  return working(list.slice(0, limit === 1 ? 3 : 6).map((p) => ({ url: p.poster, label: p.name, source: 'fyyd' })), limit, 15000);
+}
+export const podcastSources = (title, limit) => [() => fromWikipedia('podcasts', title), () => fromGpodder(title, limit), () => fromFyyd(title, limit)];
 
 // ---------- Suggestions while typing (same shape as in suggest.js) ----------
 export async function suggestPodcasts(q, signal) {
-  let list = await gpodder(q, signal);
+  let list;
+  try { list = await gpodder(q, signal); } catch (err) {
+    if (signal?.aborted) throw err;
+    // The pictures are large there: the chosen one is looked up afterwards.
+    return (await fyyd(q, signal)).map((p) => ({ name: p.name, title: p.name, sub: p.author, year: '', poster: null }));
+  }
   // It only knows whole words, and the last one may still be half typed.
   const w = q.trim().split(/\s+/);
   if (!list.some((p) => hasAll(p.name, w.slice(0, -1).join(' ') || q)) && w.length > 1) list = await gpodder(w.slice(0, -1).join(' '), signal);
@@ -139,5 +186,6 @@ export async function suggestAlbums(q, signal) {
   const j = await musicbrainz('release-group', { limit: '40', query: `(releasegroup:(${any}) OR artist:${quoted(q)}^2 OR (${w.map((x) => `(releasegroup:${x} OR artist:${x})`).join(' AND ')})) AND ${TYPES} AND status:official` }, signal);
   // No picture yet: it is looked up once the album is chosen.
   return (j['release-groups'] ?? []).map(group).filter((g) => !g.extra) // no live recordings, remixes or compilations
+    .map((g) => { rememberAlbum(g.name, g.artist, g.id); return g; })
     .map((g) => ({ name: g.name, title: g.artist ? `${g.name} – ${g.artist}` : g.name, sub: g.artist, year: g.year, poster: null }));
 }

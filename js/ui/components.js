@@ -3,7 +3,7 @@
 import { displayTitle } from '../data/titles.js';
 import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP } from '../data/constants.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
-import { resolvePoster, lookupPoster, largePoster, posterShape } from '../data/posters.js';
+import { resolvePoster, lookupPoster, replacePoster, largePoster, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 
@@ -144,16 +144,18 @@ export function refreshSeasons(root, state) {
 export function hydratePosters(root) {
   root.querySelectorAll('.poster__img').forEach((img) => { markIfLoaded(img); sharpen(img); });
   root.querySelectorAll('.poster--pending').forEach((el) => {
-    const entity = { category: el.dataset.pcat, title: el.dataset.ptitle, format: el.dataset.pformat || undefined };
-    lookupPoster(entity).then((url) => {
+    lookupPoster(entityOf(el)).then((url) => {
       el.classList.remove('poster--pending');
-      if (url && el.isConnected && !el.querySelector('.poster__img')) {
-        el.insertAdjacentHTML('beforeend', posterImg(url, 'plarge' in el.dataset));
-        markIfLoaded(el.querySelector('.poster__img'));
-        sharpen(el.querySelector('.poster__img'));
-      }
+      showPoster(el, url);
     });
   });
+}
+const entityOf = (el) => ({ category: el.dataset.pcat, title: el.dataset.ptitle, format: el.dataset.pformat || undefined });
+function showPoster(el, url) {
+  if (!url || !el.isConnected || el.querySelector('.poster__img')) return;
+  el.insertAdjacentHTML('beforeend', posterImg(url, 'plarge' in el.dataset));
+  markIfLoaded(el.querySelector('.poster__img'));
+  sharpen(el.querySelector('.poster__img'));
 }
 
 function markIfLoaded(img) {
@@ -170,6 +172,11 @@ export function installPosterListeners() {
   document.addEventListener('error', (e) => {
     const el = e.target;
     if (el.dataset?.broken === 'parent') el.parentElement?.remove(); // no inline handlers: the page's policy blocks them
-    else if (el.dataset?.broken === 'self' || el.classList?.contains('poster__img')) el.remove();
+    else if (el.dataset?.broken === 'self') el.remove();
+    else if (el.classList?.contains('poster__img')) {
+      const frame = el.closest('.poster');
+      el.remove();
+      if (frame) replacePoster(entityOf(frame), el.src).then((url) => showPoster(frame, url));
+    }
   }, true);
 }

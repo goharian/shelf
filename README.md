@@ -25,14 +25,14 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Item page:** every item has its own page with a large poster, a short summary (Hebrew Wikipedia when there is an
   article, otherwise English Wikipedia or TVmaze), a trailer search, rating, progress and notes that save themselves.
 - **Title suggestions:** while typing a name in the add form, matching titles appear with a poster and a year
-  (upcoming list, Wikipedia, TVmaze, Open Library, MusicBrainz, gpodder.net; no keys). Picking one fills in the poster and the release date.
+  (upcoming list, Wikipedia, TVmaze, Open Library, MusicBrainz, gpodder.net, fyyd; no keys). Picking one fills in the poster and the release date.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Franchises:** a page per world (Middle-earth, Marvel, DC, The Witcher, Dune, Star Trek, Harry Potter, Game of Thrones, Alien and Predator, sci-fi classics, Doctor Who, games that became series, Zelda, Final Fantasy, Pokémon, Dragon Ball and Ghost in the Shell) with its books, films, series and games in a recommended order or by
   release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in; the ones turned on
   also get a card on the dashboard. The lists are in `js/data/franchise-lists.js`.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
-  MusicBrainz, gpodder.net; no API keys).
+  MusicBrainz, gpodder.net, fyyd; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
@@ -104,7 +104,7 @@ js/data/              Data layer (no DOM)
   authors.js            Authors and their books for the book form (Open Library, Wikidata, Hebrew Wikipedia)
   watch.js              Where to watch in Israel: reads the files of tools/fetch-watch.mjs
   tracks.js             The songs of an album and their lengths (MusicBrainz)
-  covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net)
+  covers.js             Album and podcast covers (Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net, fyyd)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)

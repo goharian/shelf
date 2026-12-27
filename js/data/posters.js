@@ -12,7 +12,7 @@
 
 import { posterKey, readMedia } from './media.js';
 import { splitName } from './wiki.js';
-import { albumSources, podcastSources } from './covers.js';
+import { albumSources, fromGpodderSite, podcastSources } from './covers.js';
 import { gameCovers, upgradeCovers } from './games.js';
 
 const LEGACY_CACHE_KEY = 'shelf.posters.v1';
@@ -26,8 +26,6 @@ export const posterShape = (category) => (SQUARE_CATEGORIES.has(category) ? 'squ
 let store = null;
 const failed = new Set(); // lookups that failed this session (no connection): not saved, retried when back online
 const inflight = new Map();
-const queue = [];
-let running = 0;
 
 export function connectPosters(appStore) {
   store = appStore;
@@ -46,12 +44,30 @@ export function connectPosters(appStore) {
  */
 export function resolvePoster(entity) {
   if (entity.poster === 'none') return null;
-  if (entity.poster) return entity.poster;
+  if (entity.poster) return swapped.get(entity.poster) ?? entity.poster;
   if (NO_LOOKUP_CATEGORIES.has(entity.category)) return null;
   const key = posterKey(entity);
   const hit = readMedia(store?.getState().media, 'posters', key);
   if (hit) return hit.u;
   return failed.has(key) ? null : undefined;
+}
+
+const swapped = new Map(); // address that didn't load → what is shown instead, until the page is closed
+/** Another picture for a podcast whose saved one is at gpodder.net and doesn't load. Null when there is none. */
+export function replacePoster(entity, bad) {
+  if (entity.category !== 'podcasts' || !fromGpodderSite(bad)) return Promise.resolve(null);
+  if (swapped.has(bad)) return Promise.resolve(swapped.get(bad));
+  if (inflight.has(bad)) return inflight.get(bad);
+  const p = (async () => {
+    const url = await findFirst(entity).catch(() => null);
+    if (!url || url === bad) return null;
+    swapped.set(bad, url);
+    const key = posterKey(entity);
+    if (readMedia(store?.getState().media, 'posters', key)?.u === bad) store.putMedia('posters', key, { u: url, t: Date.now() });
+    return url;
+  })().finally(() => inflight.delete(bad));
+  inflight.set(bad, p);
+  return p;
 }
 
 /** Games from before the IGDB covers get theirs, quietly in the background. */
@@ -75,32 +91,45 @@ export function lookupPoster(entity) {
   if (known !== undefined) return Promise.resolve(known);
   const key = posterKey(entity);
   if (inflight.has(key)) return inflight.get(key);
-  const p = schedule(async () => {
+  const p = (async () => {
     try {
-      const url = (await searchPosters(entity, 1))[0]?.url ?? null;
+      const url = await findFirst(entity);
       store?.putMedia('posters', key, { u: url, t: Date.now() });
       return url;
     } catch {
       failed.add(key);
       return null;
     }
-  }).finally(() => inflight.delete(key));
+  })().finally(() => inflight.delete(key));
   inflight.set(key, p);
   return p;
 }
 
-function schedule(task) {
-  return new Promise((resolve, reject) => {
-    queue.push({ task, resolve, reject });
-    pump();
-  });
+/** Runs a few tasks at a time, the rest wait in line. */
+function line() {
+  const queue = [];
+  let running = 0;
+  const pump = () => {
+    while (running < CONCURRENCY && queue.length) {
+      const { task, resolve, reject } = queue.shift();
+      running += 1;
+      task().then(resolve, reject).finally(() => { running -= 1; pump(); });
+    }
+  };
+  return (task) => new Promise((resolve, reject) => { queue.push({ task, resolve, reject }); pump(); });
 }
-function pump() {
-  while (running < CONCURRENCY && queue.length) {
-    const { task, resolve, reject } = queue.shift();
-    running++;
-    task().then(resolve, reject).finally(() => { running--; pump(); });
-  }
+const schedule = line();
+const scheduleSlow = line();
+
+/** The best picture, or null. The slow sources have a line of their own, so nothing else waits for them. */
+async function findFirst(entity) {
+  const first = async (part) => (await searchPosters(entity, 1, part))[0]?.url ?? null;
+  if (!SQUARE_CATEGORIES.has(entity.category)) return schedule(() => first());
+  let error = null;
+  const quick = await schedule(() => first('quick')).catch((err) => { error = err; return null; });
+  const url = quick ?? await scheduleSlow(() => first('slow'));
+  if (!url && error) throw error;
+  return url;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,7 +251,9 @@ async function collect(limit, ...tasks) {
 }
 
 /** Return up to `limit` poster candidates for an entity, best match first. */
-export async function searchPosters({ category, title, format }, limit = 8) {
+export async function searchPosters({ category, title, format }, limit = 8, part = 'all') {
+  // Of the sources of albums and podcasts, Wikipedia (the first) is quick and the others are slow.
+  const only = (sources) => (part === 'quick' ? sources.slice(0, 1) : part === 'slow' ? sources.slice(1) : sources);
   // Star Wars titles contain " – " as part of the name ("Episode IV – A New Hope"), so don't split them.
   const { main, extra } = category === 'starwars' ? { main: String(title).trim(), extra: '' } : parseTitle(title);
   if (!main || NO_LOOKUP_CATEGORIES.has(category)) return [];
@@ -243,10 +274,10 @@ export async function searchPosters({ category, title, format }, limit = 8) {
       list = await collect(L, () => openLibrary(plain, extra), () => viaHebrew(main, 'ספר', (en) => openLibrary(bareName(en))), () => wikipediaExact(main, 'novel'), () => openLibrary(plain), () => wikipedia(`${plain} novel`, L));
       break;
     case 'albums':
-      list = await collect(L, ...albumSources(plain, extra, L));
+      list = await collect(L, ...only(albumSources(plain, extra, L)));
       break;
     case 'podcasts':
-      list = await collect(L, ...podcastSources(plain, L));
+      list = await collect(L, ...only(podcastSources(plain, L)));
       break;
     case 'starwars':
       list = format === 'series'
