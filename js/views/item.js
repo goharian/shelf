@@ -240,7 +240,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function renderWatch() {
     const e = entity();
     if (!e || !hasWatch(e)) return;
-    const chips = (label, names) => (names.length ? `<div class="watch__row"><span class="watch__kind">${label}</span><ul class="watch__list">${names.map((n) => `<li>${n.logo ? `<img src="${esc(n.logo)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<bdi>${esc(n.name)}</bdi></li>`).join('')}</ul></div>` : '');
+    const chips = (label, names) => (names.length ? `<div class="watch__row"><span class="watch__kind">${label}</span><ul class="watch__list">${names.map((n) => `<li>${n.logo ? `<img src="${esc(n.logo)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer" data-broken="self">` : ''}<bdi>${esc(n.name)}</bdi></li>`).join('')}</ul></div>` : '');
     const f = watch?.found;
     // Nothing to say about a film that isn't out yet, or when the data can't be reached.
     ref('watch').hidden = !watch || watch.state === 'failed' || (watch.state === 'done' && !f && e.status === 'future');
@@ -267,7 +267,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const mine = new Map(store.getState().items.filter((i) => i.category === 'albums').map((i) => { const a = splitAlbum(i.title); return [`${plain(a.album)}|${plain(a.artist)}`, i.id]; }));
     const card = (a) => {
       const own = mine.get(`${plain(a.name)}|${plain(more.artist)}`);
-      const inside = `<span class="more__cover">${icon('disc', { size: 26 })}<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span><b><bdi>${esc(a.name)}</bdi></b><small class="num">${esc(a.year)}</small>`;
+      const inside = `<span class="more__cover">${icon('disc', { size: 26 })}<img src="${esc(a.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-broken="self"></span><b><bdi>${esc(a.name)}</bdi></b><small class="num">${esc(a.year)}</small>`;
       return `<li>${own ? `<a class="more__main" href="#/i/${encodeURIComponent(own)}">${inside}</a><span class="more__own">${icon('check', { size: 13 })} ברשימה</span>`
         : `<div class="more__main">${inside}</div><button type="button" class="px-btn px-btn--sm" data-action="add-album" data-name="${esc(a.name)}" data-focus-key="add-${esc(a.name)}" aria-label="הוספה לרשימה: ${esc(a.name)}">+ הוספה</button>`}</li>`;
     };

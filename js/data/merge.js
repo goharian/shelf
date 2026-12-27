@@ -1,15 +1,15 @@
 // Merging two versions of the app state (this device and the synced copy). Pure functions, no I/O.
 //
 // Rules:
-//  - Each item / Star Wars title is merged by id; the one with the newer `updatedAt` wins.
+//  - Each item / Star Wars title is merged by id, part by part: the later change of each part wins (see edits.js).
 //  - A deletion (state.deleted[id] = time) wins over any version of that record that isn't newer.
 //  - If the two sides have different `epoch`s, someone reset or imported a backup: the side whose
 //    epoch is newer replaces the other entirely.
-
 //  - `media` (posters and episode counts found online) is combined from both sides, always.
 
 import { mergeMedia, normalizeMedia } from './media.js';
 import { mergeWorlds } from './franchises.js';
+import { mergeRecord } from './edits.js';
 
 const newer = (a, b) => ((a ?? '') > (b ?? '') ? a : b);
 
@@ -19,7 +19,7 @@ function mergeList(local, remote, deleted) {
   const out = local.map((x) => {
     seen.add(x.id);
     const y = remoteById.get(x.id);
-    return y && (y.updatedAt ?? '') > (x.updatedAt ?? '') ? y : x;
+    return y ? mergeRecord(x, y) : x;
   });
   remote.forEach((y) => { if (!seen.has(y.id)) out.push(y); });
   return out.filter((x) => !(deleted[x.id] && deleted[x.id] >= (x.updatedAt ?? '')));
@@ -31,7 +31,8 @@ export function mergeStates(local, remote) {
   if (!remote) return local;
   if (!local) return remote;
   if ((local.epoch ?? '') !== (remote.epoch ?? '')) {
-    return withMedia((remote.epochAt ?? '') > (local.epochAt ?? '') ? remote : local, local, remote);
+    const order = (s) => `${s.epochAt ?? ''}|${s.epoch ?? ''}`; // the same choice on both devices, also at the same time
+    return withMedia(order(remote) > order(local) ? remote : local, local, remote);
   }
   const deleted = { ...(local.deleted ?? {}) };
   for (const [id, at] of Object.entries(remote.deleted ?? {})) deleted[id] = newer(deleted[id], at);
@@ -48,16 +49,17 @@ export function mergeStates(local, remote) {
 const plainTitle = (s) => { const t = String(s ?? '').toLowerCase(); return t.normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() || t.trim(); };
 
 /** One record out of two copies of the same title that were added separately. */
-function fuse(a, b, at) {
+function fuse(a, b, now) {
   const [keep, drop] = (a.updatedAt ?? '') >= (b.updatedAt ?? '') ? [a, b] : [b, a];
-  const out = { ...keep, updatedAt: at };
+  const at = [now, keep.updatedAt ?? ''].sort()[1];
+  const { edits: _whole, ...out } = { ...keep, updatedAt: at };
   for (const k of ['rating', 'progress', 'hours', 'release', 'poster']) if (k in drop) out[k] = keep[k] ?? drop[k];
   // Whichever copy got further tells the truth about it (Star Wars titles also carry their seasons along).
   const far = (x) => ({ completed: 2, watched: 2, in_progress: 1, watching: 1 }[x.status] ?? 0);
   if (far(drop) > far(keep)) for (const k of ['status', 'completedAt', 'seasons']) if (k in drop) out[k] = drop[k];
   if (!keep.notes) out.notes = drop.notes;
   else if (drop.notes && !keep.notes.includes(drop.notes)) out.notes = `${keep.notes}\n${drop.notes}`;
-  return { out, dropped: drop.id };
+  return { out, dropped: drop.id, at };
 }
 
 /**
@@ -78,9 +80,9 @@ export function joinStates(local, remote, at = new Date().toISOString()) {
       const x = waiting.get(key(y));
       if (!x) continue;
       waiting.delete(key(y));
-      const { out, dropped } = fuse(x, y, at);
+      const { out, dropped, at: when } = fuse(x, y, at);
       replace.set(x.id, null).set(y.id, null).set(out.id, out);
-      deleted[dropped] = at;
+      deleted[dropped] = when;
     }
     return list.map((x) => (replace.has(x.id) ? replace.get(x.id) : x)).filter(Boolean);
   };

@@ -2,14 +2,15 @@
 // UI code never touches localStorage directly.
 
 import { createSeedState } from './seed.js';
+import { after, stampEdits } from './edits.js';
 import { mergeMedia, normalizeEntry } from './media.js';
 import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
 
 const withoutKey = (obj, key) => { const { [key]: _drop, ...rest } = obj ?? {}; return rest; };
 
 /** A reset or import replaces the data on every synced device instead of being merged. */
-function newEpoch(state) {
-  const at = new Date().toISOString();
+function newEpoch(state, before) {
+  const at = after(before.epochAt);
   return { ...state, deleted: {}, epoch: uid('epoch'), epochAt: at };
 }
 
@@ -45,6 +46,9 @@ export function createStore(adapter) {
   });
 
   const now = () => new Date().toISOString();
+  const justAfter = (x) => new Date((Date.parse(x.updatedAt) || 0) + 1).toISOString();
+  /** Something deleted that returns, as a whole and later than its deletion. */
+  const back = ({ edits: _whole, ...x }) => ({ ...x, updatedAt: after([x.updatedAt, state.deleted?.[x.id] ?? ''].sort()[1]) });
   const findSw = (id) => state.starWars.find((t) => t.id === id);
 
   /** Record when something becomes done (feeds the activity map); clear it when it's undone. */
@@ -60,8 +64,7 @@ export function createStore(adapter) {
   function patchSw(id, fn) {
     const t = findSw(id);
     if (!t) return;
-    const next = stamp(t, fn({ ...t, seasons: [...t.seasons] }), 'watched');
-    next.updatedAt = now();
+    const next = stampEdits(t, stamp(t, fn({ ...t, seasons: [...t.seasons] }), 'watched'));
     commit({ ...state, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
   }
 
@@ -81,45 +84,46 @@ export function createStore(adapter) {
     updateItem(id, patch) {
       const current = state.items.find((i) => i.id === id);
       if (!current) return null;
-      const item = normalizeItem({ ...current, ...patch, id, updatedAt: now() });
-      if (!item) throw new Error('Invalid item');
-      stamp(current, item, 'completed');
+      const changed = normalizeItem({ ...current, ...patch, id });
+      if (!changed) throw new Error('Invalid item');
+      const item = stampEdits(current, stamp(current, changed, 'completed'));
       commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
       return item;
     },
     /** A better picture found for an item. Hardly touches its time, so a real change on another device still wins. */
     improvePoster(id, poster) {
-      const better = (i) => ({ ...i, poster, updatedAt: new Date((Date.parse(i.updatedAt) || 0) + 1).toISOString() });
+      const better = (i) => stampEdits(i, { ...i, poster }, justAfter(i));
       if (state.items.some((i) => i.id === id)) commit({ ...state, items: state.items.map((i) => (i.id === id ? better(i) : i)) }, { media: true });
     },
     /** The release date as published, set by the site itself. Its time hardly moves either, for the same reason. */
     linkRelease(id, release) {
       const current = state.items.find((i) => i.id === id);
-      const item = current && normalizeItem({ ...current, release, updatedAt: new Date((Date.parse(current.updatedAt) || 0) + 1).toISOString() });
+      const linked = current && normalizeItem({ ...current, release });
+      const item = linked && stampEdits(current, linked, justAfter(current));
       if (item) commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
     },
     /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
     revertStatus(before) {
       const list = before.category ? 'items' : 'starWars';
-      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons && { seasons: before.seasons }), updatedAt: now() });
-      if (state[list].some((x) => x.id === before.id)) commit({ ...state, [list]: state[list].map((x) => (x.id === before.id ? back(x) : x)) }, { undo: true });
+      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons && { seasons: before.seasons }) });
+      if (state[list].some((x) => x.id === before.id)) commit({ ...state, [list]: state[list].map((x) => (x.id === before.id ? stampEdits(x, back(x)) : x)) }, { undo: true });
     },
     removeItem(id) {
       const index = state.items.findIndex((i) => i.id === id);
       if (index < 0) return null;
       const removed = state.items[index];
-      commit({ ...state, items: state.items.filter((i) => i.id !== id), deleted: { ...state.deleted, [id]: now() } });
+      commit({ ...state, items: state.items.filter((i) => i.id !== id), deleted: { ...state.deleted, [id]: after(removed.updatedAt) } });
       return { removed, index };
     },
     restoreItem(item, index) {
       const items = state.items.filter((i) => i.id !== item.id); // it may have come back from another device meanwhile
-      items.splice(Math.min(index, items.length), 0, { ...item, updatedAt: now() });
+      items.splice(Math.min(index, items.length), 0, back(item));
       commit({ ...state, items, deleted: withoutKey(state.deleted, item.id) });
     },
 
     // ---------- Franchises ----------
     setWorld(id, on) {
-      commit({ ...state, worlds: { ...state.worlds, [id]: { on, updatedAt: now() } } });
+      commit({ ...state, worlds: { ...state.worlds, [id]: { on, updatedAt: after(state.worlds?.[id]?.updatedAt) } } });
     },
 
     // ---------- Star Wars ----------
@@ -140,9 +144,9 @@ export function createStore(adapter) {
       let status = t.status;
       if (status === 'watched' && !seasons.every(Boolean)) status = seasons.some(Boolean) ? 'watching' : 'unwatched';
       const { seasonCount, ...rest } = patch;
-      const next = normalizeSwTitle({ ...t, ...rest, seasons, status, id, order: t.order, updatedAt: now() });
-      if (!next) throw new Error('Invalid title');
-      stamp(t, next, 'watched');
+      const changed = normalizeSwTitle({ ...t, ...rest, seasons, status, id, order: t.order });
+      if (!changed) throw new Error('Invalid title');
+      const next = stampEdits(t, stamp(t, changed, 'watched'));
       commit({ ...state, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
       return next;
     },
@@ -150,12 +154,12 @@ export function createStore(adapter) {
       const index = state.starWars.findIndex((t) => t.id === id);
       if (index < 0) return null;
       const removed = state.starWars[index];
-      commit({ ...state, starWars: state.starWars.filter((t) => t.id !== id), deleted: { ...state.deleted, [id]: now() } });
+      commit({ ...state, starWars: state.starWars.filter((t) => t.id !== id), deleted: { ...state.deleted, [id]: after(removed.updatedAt) } });
       return { removed, index };
     },
     restoreSwTitle(title, index) {
       const list = state.starWars.filter((t) => t.id !== title.id);
-      list.splice(Math.min(index, list.length), 0, { ...title, updatedAt: now() });
+      list.splice(Math.min(index, list.length), 0, back(title));
       commit({ ...state, starWars: list, deleted: withoutKey(state.deleted, title.id) });
     },
     /** Toggle "watched". Marking watched completes all seasons; un-marking clears them. */
@@ -213,10 +217,10 @@ export function createStore(adapter) {
       return next;
     },
     applyBackup(next) {
-      commit(newEpoch({ ...next, media: mergeMedia(next.media, state.media) }), { replaced: true });
+      commit(newEpoch({ ...next, media: mergeMedia(next.media, state.media) }, state), { replaced: true });
     },
     reset() {
-      commit(newEpoch({ ...normalizeState(createSeedState()), media: state.media }), { replaced: true });
+      commit(newEpoch({ ...normalizeState(createSeedState()), media: state.media }, state), { replaced: true });
     },
 
     // ---------- Sync ----------

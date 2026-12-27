@@ -26,6 +26,8 @@ function explain(err) {
   if (['unauthenticated', 'user-token-expired', 'user-disabled', 'invalid-user-token'].includes(code)) return new SyncError('auth', 'צריך להתחבר שוב');
   if (['unavailable', 'network-request-failed', 'deadline-exceeded'].includes(code) || globalThis.navigator?.onLine === false) return new SyncError('offline', 'אין חיבור לאינטרנט');
   if (code === 'resource-exhausted') return new SyncError('error', 'נגמרה המכסה היומית. הסנכרון ימשיך מחר');
+  if (code === 'list-too-large') return new SyncError('error', 'הרשימה גדולה מדי לסנכרון. היא שמורה במכשיר הזה, ואפשר למחוק פריטים ישנים או לקצר הערות');
+  if (code === 'old-browser') return new SyncError('error', 'הדפדפן ישן מדי בשביל רשימה גדולה כזו. צריך לעדכן אותו');
   return new SyncError('error', `הסנכרון נכשל${code ? ` (${code})` : ''}`);
 }
 

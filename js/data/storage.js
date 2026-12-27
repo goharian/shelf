@@ -27,6 +27,11 @@ export function createLocalStorageAdapter(key = DEFAULT_KEY) {
         localStorage.setItem(key, JSON.stringify(state));
         return true;
       } catch (err) {
+        // No room. The list itself comes first; what was found online can be found again.
+        if (state.media) {
+          try { localStorage.setItem(key, JSON.stringify({ ...state, media: { posters: state.media.posters } })); return true; } catch { /* not even that */ }
+          try { localStorage.setItem(key, JSON.stringify({ ...state, media: {} })); return true; } catch { /* not even that */ }
+        }
         console.error('[storage] failed to save', err);
         return false;
       }

@@ -168,6 +168,8 @@ export function installPosterListeners() {
     if (e.target.classList?.contains('poster__img')) markIfLoaded(e.target);
   }, true);
   document.addEventListener('error', (e) => {
-    if (e.target.classList?.contains('poster__img')) e.target.remove();
+    const el = e.target;
+    if (el.dataset?.broken === 'parent') el.parentElement?.remove(); // no inline handlers: the page's policy blocks them
+    else if (el.dataset?.broken === 'self' || el.classList?.contains('poster__img')) el.remove();
   }, true);
 }

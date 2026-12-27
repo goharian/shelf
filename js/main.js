@@ -344,6 +344,10 @@ setTimeout(upgradeGamePosters, 8000);
 sync.onStatus(() => renderNav(store.getState()));
 sync.start();
 
-if (!store.isPersisting()) {
-  toast('שימו לב: הדפדפן חוסם שמירה מקומית, שינויים לא יישמרו', { tone: 'error', duration: 8000 });
-}
+let saving = store.isPersisting();
+if (!saving) toast('שימו לב: הדפדפן חוסם שמירה מקומית, שינויים לא יישמרו', { tone: 'error', duration: 8000 });
+store.subscribe(() => {
+  if (store.isPersisting() === saving) return;
+  saving = !saving;
+  if (!saving) toast('אין מקום לשמור את השינוי במכשיר הזה. כדאי להוריד גיבוי ולמחוק פריטים ישנים', { tone: 'error', duration: 12000 });
+});

@@ -3,6 +3,8 @@
 //   shelves/{uid}/parts/media  { json, rev }   posters, summaries and lengths found online
 // The Firebase code is loaded only on devices that use sync.
 
+import { pack, unpack } from './pack.js';
+
 const VERSION = '13.5.1';
 const PARTS = ['main', 'media'];
 
@@ -68,15 +70,19 @@ export function createCloud(config, load = loadSdk) {
       await fb.sdk.runTransaction(fb.db, async (t) => {
         const snaps = await Promise.all(docs.map((d) => t.get(d)));
         next = revOf(snaps);
-        const [main, media] = snaps.map((s) => (s.exists() ? JSON.parse(s.data().json) : null));
+        const texts = await Promise.all(snaps.map((s) => (s.exists() ? unpack(s.data().json) : null)));
+        const [main, media] = texts.map((x) => JSON.parse(x));
         const state = change(main ? { ...main, media: media ?? {} } : null);
         if (!state) return;
         const { media: newMedia, ...newMain } = state;
         const rev = crypto.randomUUID();
+        const wanted = [newMain, newMedia].map((x) => JSON.stringify(x));
+        const packed = await Promise.all(wanted.map((text, i) => (text === texts[i] ? null : pack(text))));
+        if (wanted[0] !== texts[0] && !packed[0]) throw Object.assign(new Error('list too large'), { code: 'list-too-large' });
         const written = snaps.map((s, i) => {
-          const json = JSON.stringify(i ? newMedia : newMain);
-          if (s.exists() && s.data().json === json) return s.data().rev;
-          t.set(docs[i], { json, rev });
+          // No room for what was found online: the shared copy of it stays as it was. Each device can find it again.
+          if (!packed[i]) return s.exists() ? s.data().rev : '';
+          t.set(docs[i], { json: packed[i], rev });
           return rev;
         });
         next = written.join('|');

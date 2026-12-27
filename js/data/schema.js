@@ -6,6 +6,7 @@ import { normalizeHours } from './time.js';
 import { normalizeRelease } from './releases.js';
 import { normalizeProgress } from './progress.js';
 import { normalizeWorlds } from './franchises.js';
+import { normalizeEdits } from './edits.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP, SW_STATUSES, DEFAULT_STATUS, DEFAULT_PRIORITY } from './constants.js';
 
 export const SCHEMA_VERSION = 1;
@@ -36,6 +37,8 @@ export function normalizePoster(v) {
 
 const has = (map, key) => typeof key === 'string' && Object.hasOwn(map, key);
 
+const edits = (raw) => { const e = normalizeEdits(raw.edits); return e && { edits: e }; }; // only when there is something to say
+
 export function normalizeItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = str(raw.title, 300);
@@ -57,6 +60,7 @@ export function normalizeItem(raw) {
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,
     updatedAt: str(raw.updatedAt, 40) || now,
+    ...edits(raw),
   };
 }
 
@@ -85,6 +89,7 @@ export function normalizeSwTitle(raw, fallbackOrder = 0) {
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,
     updatedAt: str(raw.updatedAt, 40) || now,
+    ...edits(raw),
   };
 }
 

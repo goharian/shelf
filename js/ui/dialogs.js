@@ -155,7 +155,7 @@ function wirePosterField(dialog, getEntity) {
     results.innerHTML = list.length
       ? `<div class="pf-grid pf-grid--${posterShape(entity.category)}">${list.map((c) => `
           <button type="button" class="pf-cand" data-pf="pick" data-url="${esc(c.url)}" title="${esc(c.label)} · ${esc(c.source)}" aria-pressed="false">
-            <img src="${esc(c.url)}" alt="${esc(c.label)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()">
+            <img src="${esc(c.url)}" alt="${esc(c.label)}" loading="lazy" referrerpolicy="no-referrer" data-broken="parent">
             <span>${esc(c.label)}</span>
           </button>`).join('')}</div>`
       : '<p class="poster-field__msg">לא נמצאו תוצאות. אפשר לשנות את השם או להדביק קישור לתמונה.</p>';

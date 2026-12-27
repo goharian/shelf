@@ -2,6 +2,8 @@
 <html lang="he" dir="rtl" data-theme="pixel">
 <head>
   <meta charset="utf-8">
+  <!-- Only this site's own code runs here, plus Google's for signing in. Anything slipped in through text or a file is blocked. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com/firebasejs/ https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: http: data: blob:; connect-src 'self' https:; frame-src https://shelf-geek.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>מדף · הבקלוג שלי</title>
   <meta name="description" content="אתר חינמי לניהול כל מה שרוצים לשחק, לקרוא, לראות ולשמוע: משחקים, ספרים, סרטים, סדרות, פודקאסטים ואלבומים, עם מעקב, המלצה מה עכשיו ותאריכי יציאה.">
@@ -39,6 +41,7 @@
   <link rel="modulepreload" href="js/data/storage.js">
   <link rel="modulepreload" href="js/data/store.js">
   <link rel="modulepreload" href="js/data/seed.js">
+  <link rel="modulepreload" href="js/data/edits.js">
   <link rel="modulepreload" href="js/data/media.js">
   <link rel="modulepreload" href="js/data/franchise-lists.js">
   <link rel="modulepreload" href="js/data/schema.js">
@@ -51,6 +54,7 @@
   <link rel="modulepreload" href="js/data/sync.js">
   <link rel="modulepreload" href="js/data/merge.js">
   <link rel="modulepreload" href="js/data/cloud.js">
+  <link rel="modulepreload" href="js/data/pack.js">
   <link rel="modulepreload" href="js/data/firebase-config.js">
   <link rel="modulepreload" href="js/ui/syncDialog.js">
   <link rel="modulepreload" href="js/ui/dialogs.js">
