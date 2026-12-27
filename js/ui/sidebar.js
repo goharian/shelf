@@ -63,10 +63,6 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       ${syncButton(sync)}
       ${canInstall() ? `<button type="button" class="nav__link nav__btn" data-action="install"><span class="nav__icon">${icon('download', { size: 17 })}</span><span class="nav__label">התקנה כאפליקציה</span></button>` : ''}
       <button type="button" class="nav__link nav__btn" data-action="update" title="הגרסה הזו עלתה ב־${versionLabel()}"><span class="nav__icon">${icon('refresh', { size: 17 })}</span><span class="nav__label">בדיקת עדכון</span><span class="sync-btn__meta num">${versionLabel().split(',')[0]}</span></button>
-      <p class="nav__section">גיבוי ונתונים</p>
-      <button type="button" class="nav__link nav__btn" data-action="export">${`<span class="nav__icon">${icon('download', { size: 17 })}</span>`}<span class="nav__label">ייצוא ל-JSON</span></button>
-      <button type="button" class="nav__link nav__btn" data-action="import">${`<span class="nav__icon">${icon('upload', { size: 17 })}</span>`}<span class="nav__label">ייבוא מגיבוי</span></button>
-      <button type="button" class="nav__link nav__btn nav__btn--danger" data-action="reset">${`<span class="nav__icon">${icon('reset', { size: 17 })}</span>`}<span class="nav__label">איפוס הרשימה</span></button>
       <div class="save-note">
         <span class="save-fire" aria-hidden="true"></span>
         <span><b>המשחק נשמר</b><small>${sync?.connected ? 'כל שינוי נשמר ומסונכרן' : 'כל שינוי נשמר בדפדפן'}</small></span>

@@ -202,9 +202,6 @@ document.addEventListener('click', (e) => {
     case 'close-nav': setNavOpen(false); break;
     case 'lists': openLists(store.getState(), current?.nav); break;
     case 'quick-add': addNew(); break;
-    case 'export': setNavOpen(false); exportBackup(store); break;
-    case 'import': setNavOpen(false); importBackup(store, el.importInput); break;
-    case 'reset': setNavOpen(false); resetData(store); break;
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
     case 'install': setNavOpen(false); installApp(); break;

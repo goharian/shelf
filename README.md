@@ -64,7 +64,7 @@ does **not** work, because browsers block ES modules on `file://`.
 - **For visitors:** a short introduction until the first item is added, a privacy and contact page (`#/privacy`), and a
   picture for shared links. For a contact form that needs no account, put its address in `js/data/contact.js`.
   The picture is made from `tools/share-image.html` (the command is inside).
-- **Data:** every change is saved to `localStorage` right away. The sidebar has JSON export and import
+- **Data:** every change is saved to `localStorage` right away. The command bar has JSON export and import
   and a reset to the starting data (it asks for confirmation first).
 
 ## Structure
