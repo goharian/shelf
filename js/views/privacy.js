@@ -47,6 +47,7 @@ export function mountPrivacy(root) {
       <section class="credits__box px-frame" id="contact">
         <h2>יצירת קשר</h2>
         <p>שאלה, תקלה, רעיון או בקשה לגבי המידע שלך: ${contactText()}</p>
+        ${CONTACT_FORM ? '<p>הטופס באנגלית, ואפשר לכתוב בו גם בעברית. מה שכותבים בו נשמר ב-Google Forms ומגיע רק למנהל האתר. כתובת מייל משאירים רק אם רוצים תשובה.</p>' : ''}
         <p class="muted">עודכן ב-27 בדצמבר 2026</p>
       </section>
     </div>`;
