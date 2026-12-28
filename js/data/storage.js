@@ -6,6 +6,8 @@
 // To add cloud sync later, implement the same interface (e.g. a RemoteAdapter that saves to an API
 // and keeps localStorage as an offline cache) and pass it to createStore().
 
+import { makeRoom } from './kept.js';
+
 const DEFAULT_KEY = 'shelf.entertainment.v1';
 
 export function createLocalStorageAdapter(key = DEFAULT_KEY) {
@@ -28,6 +30,7 @@ export function createLocalStorageAdapter(key = DEFAULT_KEY) {
         return true;
       } catch (err) {
         // No room. The list itself comes first; what was found online can be found again.
+        if (makeRoom()) try { localStorage.setItem(key, JSON.stringify(state)); return true; } catch { /* more has to go */ }
         if (state.media) {
           try { localStorage.setItem(key, JSON.stringify({ ...state, media: { posters: state.media.posters } })); return true; } catch { /* not even that */ }
           try { localStorage.setItem(key, JSON.stringify({ ...state, media: {} })); return true; } catch { /* not even that */ }

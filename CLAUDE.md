@@ -66,7 +66,7 @@ The `data` branch is written only by the daily workflow (`.github/workflows/rele
 
 **Called only by the daily job,** with keys from the repository secrets: TMDB (also the source of the JustWatch data for Israel), IGDB (through a Twitch token) and RAWG. `fetch-releases.mjs` also uses TVmaze, Wikidata and Wikipedia, which need no key.
 
-Go through the shared clients, `getJSON` / `wikiQuery` in `wiki.js` and `musicbrainz()` in `covers.js`. The second one queues requests about a second apart, and `lengths.js` spaces out its background lookups because of TVmaze's limit. Save answers in `state.media` so they are not fetched again.
+Go through the shared clients, `getJSON` / `wikiQuery` in `wiki.js` and `musicbrainz()` in `covers.js`. The second one queues requests about a second apart, and `lengths.js` spaces out its background lookups because of TVmaze's limit. Save answers in `state.media` so they are not fetched again. Details of films, series and games, which the daily job refreshes, are kept on the device only (`details.js`, `kept.js`).
 
 ## Changes that touch several files
 

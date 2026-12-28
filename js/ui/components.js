@@ -101,7 +101,7 @@ export function animateIn(root) {
 /**
  * Poster frame. Shows the category artwork as a placeholder; the image fades in once loaded.
  * Unknown posters are marked pending and filled by hydratePosters() after render.
- * `large`: the small picture shows at once, and a sharper copy takes its place when it arrives.
+ * `large`: the small picture shows at once, and a sharper copy takes its place when it is ready to be drawn.
  */
 export function poster(entity, { cls = '', shape, large = false } = {}) {
   const cat = CATEGORY_MAP[entity.category];
@@ -117,7 +117,7 @@ export function poster(entity, { cls = '', shape, large = false } = {}) {
 const sharp = new Set(); // large copies that already arrived
 function posterImg(url, large = false) {
   const big = large ? largePoster(url) : null;
-  return `<img class="poster__img" src="${esc(sharp.has(big) ? big : url)}" ${big && !sharp.has(big) ? `data-large="${esc(big)}"` : ''} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  return `<img class="poster__img" src="${esc(sharp.has(big) ? big : url)}" ${big && !sharp.has(big) ? `data-large="${esc(big)}"` : ''} alt="" ${large ? 'decoding="sync"' : 'loading="lazy" decoding="async"'} referrerpolicy="no-referrer">`;
 }
 
 function sharpen(img) {
@@ -125,9 +125,13 @@ function sharpen(img) {
   if (!big) return;
   delete img.dataset.large;
   const copy = new Image();
+  copy.className = 'poster__img';
+  copy.alt = '';
+  copy.decoding = 'sync';
   copy.referrerPolicy = 'no-referrer';
-  copy.onload = () => { sharp.add(big); if (img.isConnected) img.src = big; }; // on error the small one stays
   copy.src = big;
+  // A new address on the picture itself would leave it empty for a moment, so the finished copy is put in its place.
+  copy.decode().then(() => { sharp.add(big); markIfLoaded(copy); if (img.isConnected) img.replaceWith(copy); }, () => { /* the small one stays */ });
 }
 
 /** "5 seasons" on a series. Stays in the page while unknown, so refreshSeasons() can fill it in. */

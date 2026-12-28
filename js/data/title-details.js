@@ -21,12 +21,20 @@ export const cleanDetails = (d) => ({
 /** The first one's details, with what it doesn't know taken from the second. */
 export const mergeDetails = (a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, (Array.isArray(a[k]) ? a[k].length : a[k]) ? a[k] : b[k]]));
 
-/** Resolves to the details of a title; empty ones when there is nothing. Never rejects. */
-export async function titleDetails(world, id) {
+/** The file of a world, null when there is none. Rejects when there is no answer. The world's page asks ahead, so its titles open complete. */
+export function worldFile(world) {
   if (!files.has(world)) {
-    files.set(world, fetch(`${BASE}${world}.json`, { signal: AbortSignal.timeout(12000) })
-      .then((r) => (r.ok ? r.json() : null)).catch(() => { files.delete(world); return null; }));
+    files.set(world, fetch(`${BASE}${world}.json`, { signal: AbortSignal.timeout(12000) }).then((r) => {
+      if (r.ok) return r.json();
+      if (r.status === 404) return null;
+      throw new Error(`HTTP ${r.status}`);
+    }).catch((err) => { files.delete(world); throw err; }));
   }
-  const file = await files.get(world);
+  return files.get(world);
+}
+
+/** Resolves to the details of a title; empty ones when there is nothing. Rejects when there is no answer. */
+export async function titleDetails(world, id) {
+  const file = await worldFile(world);
   return cleanDetails(file && Object.hasOwn(file, id) ? file[id] : null);
 }

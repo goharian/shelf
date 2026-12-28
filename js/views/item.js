@@ -11,19 +11,18 @@ import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { itemTime, timeText, formatExact, formatTime } from '../data/time.js';
-import { posterShape } from '../data/posters.js';
+import { posterShape, resolvePoster } from '../data/posters.js';
 import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { findAbout, hasAbout, lookupAbout, savedAbout } from '../data/about.js';
 import { parseSeriesTitle, seasonCount } from '../data/episodes.js';
 import { savedTracks, lookupTracks } from '../data/tracks.js';
 import { albumsBy, joinAlbum, splitAlbum } from '../data/artists.js';
-import { hasWatch, searchUrl, whereToWatch } from '../data/watch.js';
+import { hasWatch, searchUrl } from '../data/watch.js';
 import { plain } from '../data/wiki.js';
 import { FRANCHISE_MAP, franchiseHref, placeOf, titleHref, titleOf, worldOf, worldTitles } from '../data/franchises.js';
-import { cleanDetails, mergeDetails, titleDetails } from '../data/title-details.js';
-import { gameDetails } from '../data/games.js';
-import { screenDetails } from '../data/screen.js';
-import { isKnown, liveDetails } from '../data/live.js';
+import { cleanDetails } from '../data/title-details.js';
+import { findDetails, findWatch, savedDetails, savedWatch } from '../data/details.js';
+import { isFresh, keep, kept } from '../data/kept.js';
 import { factsOf, hasFacts } from '../data/facts.js';
 import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
 import { DOING, DONE, markTitle } from '../ui/markTitle.js';
@@ -61,7 +60,9 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   /** Which details to read; they change with the title. */
   const detailsKey = (e, at = spot(e)) => at?.title.id ?? (e.category === 'games' ? `${e.title}|${e.poster ?? ''}` : `${e.category}|${e.title}|${e.release?.id ?? ''}`);
   let details = null; // { key, …what the daily job knows }
-  let guestAbout; // undefined | null | { text, url, src }
+  const guestKey = `${params.world}/${params.title}`;
+  const keptAbout = world && kept('about', guestKey); // nothing about a guest is saved with the list
+  let guestAbout = isFresh(keptAbout, 7 * 864e5) ? keptAbout.v : undefined; // undefined | null | { text, url, src }
   let aboutState = ''; // '' | loading | failed
   let tracksState = ''; // the same
   let gone = false;
@@ -74,7 +75,10 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   root.innerHTML = `
     <div class="ipage" style="--tint:${TINT[cat.id]}">
       <a class="ipage__back" href="${world ? franchiseHref(world.id) : categoryHref(cat.id)}">${icon('chevronRight', { size: 16 })}${world ? worldLogo(world.id) : `<img src="${pixelIcon(cat.id)}" alt="" width="18" height="18">`}<span>${world ? world.label : cat.label}</span></a>
-      <section class="ipage__hero px-frame" data-ref="hero"></section>
+      <section class="ipage__hero px-frame" data-ref="hero">
+        <div class="ipage__poster ipage__poster--${posterShape(cat.id)}" data-ref="art"></div>
+        <div class="ipage__main" data-ref="main"></div>
+      </section>
       <div data-ref="season"></div>
       <nav class="place" data-ref="place" aria-label="המקום בעולם" hidden></nav>
       <section class="ipage__box px-frame" data-ref="watch" hidden></section>
@@ -145,8 +149,6 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const waiting = e.guest && !e.via && e.status === 'future';
     const guestButtons = `${e.via ? '' : mark('planned', false, waiting ? 'hourglass' : 'bookmark', waiting ? 'מחכים לזה' : 'לרשימה', 'px-btn--primary')}${waiting ? '' : `${mark('in_progress', e.status === 'in_progress', 'play', DOING[e.category])}${mark('completed', done, 'check', DONE[e.category])}`}`;
     return `
-      <div class="ipage__poster ipage__poster--${posterShape(e.category)}">${poster(e, { cls: 'poster--fill', large: true })}</div>
-      <div class="ipage__main">
         <span class="soon__type">${icon(isSw ? (e.format === 'series' ? 'tv' : 'film') : cat.icon, { size: 15 })}${isSw ? (e.format === 'series' ? 'סדרה' : 'סרט') : cat.singular}</span>
         <h1 class="ipage__title" tabindex="-1" data-focus-key="page-title"><bdi>${esc(displayTitle(e))}</bdi></h1>
         ${at?.title.he && at.title.he !== displayTitle(e) ? `<p class="fr-he">${esc(at.title.he)}</p>` : ''}
@@ -163,8 +165,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
           ${!isSw && !e.guest && e.status === 'future' ? remindButton({ title: displayTitle(e), release: e.release, id: e.id }, { cls: 'px-btn' }) : ''}
           ${e.guest ? '' : `<button type="button" class="px-btn" data-action="edit" data-focus-key="edit">${icon('pencil', { size: 14 })}<span>עריכה</span></button>`}
           ${isSw || world ? '' : `<button type="button" class="px-btn ipage__remove" data-action="remove">${icon('trash', { size: 14 })}<span>הסרה מהרשימה</span></button>`}
-        </div>
-      </div>`;
+        </div>`;
   }
 
   function seasonHTML(e, state) {
@@ -192,27 +193,23 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
         <span><small>${label}</small><b><bdi>${esc(displayTitle(t))}</bdi></b>${mine.get(t.id).done ? `<i>${icon('check', { size: 12 })}${DONE[t.category]}</i>` : ''}</span></a>` : '<span></span>');
     const html = `<p class="place__at"><a href="${franchiseHref(at.world.id)}">${at.world.label}</a>${stage ? `<span>${stage}</span>` : ''}<span class="num">${n}/${of}</span></p>
       <div class="place__row">${card(prev, 'לפני כן', 'prev')}${card(next, 'אחר כך', 'next')}</div>`;
-    if (ref('place').dataset.html === html) return;
-    ref('place').dataset.html = html;
-    renderInto(ref('place'), html);
-    hydratePosters(ref('place'));
+    if (put('place', html)) hydratePosters(ref('place'));
   }
+  /** The kept details at once, then new ones when those are old. */
   async function loadDetails() {
     const e = entity();
     const at = spot(e);
     const key = detailsKey(e, at);
     if (!key || details?.key === key) return;
-    const none = cleanDetails(null);
-    details = { key, wait: true, ...none };
-    const [own, catalog] = await Promise.all([
-      at ? titleDetails(at.world.id, key) : none,
-      hasFacts(e) ? factsOf(store, e) : (e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date) : at ? Promise.resolve(none) : screenDetails(e)).catch(() => none)
-        .then((d) => (at || isKnown(d) ? d : liveDetails(e))).catch(() => none), // no connection: the page does without
-    ]);
-    const found = mergeDetails(own, catalog);
-    if (gone || details.key !== key) return;
-    details = { key, ...found };
-    render();
+    const facts = hasFacts(e);
+    const had = facts ? null : savedDetails(e, at);
+    details = { key, wait: !had, ...(had?.details ?? cleanDetails(null)) };
+    if (had?.fresh) return;
+    const mine = () => !gone && details.key === key;
+    const show = (d, wait) => { details = { key, wait, ...d }; render(); };
+    if (facts) { const d = await factsOf(store, e); if (mine()) show(d, false); return; }
+    const { details: found, whole } = await findDetails(e, at, (part) => { if (!had && mine()) show(part, true); });
+    if (mine() && (whole || !had)) show(found, false); // without a full answer the kept ones are better
   }
 
   function aboutHTML(e, state) {
@@ -233,12 +230,12 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     if (!e || !hasAbout(e) || (spot(e) && !hasFacts(e) && (!details || details.wait || HEBREW.test(details.about))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English
     if (e.guest ? guestAbout !== undefined : savedAbout(store.getState(), e)) return;
     aboutState = 'loading';
-    try { if (e.guest) guestAbout = await findAbout(e); else await lookupAbout(store, e); aboutState = ''; } catch { aboutState = 'failed'; }
+    try { if (e.guest) { guestAbout = await findAbout(e); keep('about', guestKey, guestAbout); } else await lookupAbout(store, e); aboutState = ''; } catch { aboutState = 'failed'; }
     if (!gone) renderAbout();
   }
   function renderAbout() {
     const e = entity();
-    if (e) renderInto(ref('about'), aboutHTML(e, store.getState()));
+    if (e) put('about', aboutHTML(e, store.getState()));
   }
 
   const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -271,7 +268,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const f = watch?.found;
     // Nothing to say about a film that isn't out yet, or when the data can't be reached.
     ref('watch').hidden = !watch || watch.state === 'failed' || (watch.state === 'done' && !f && e.status === 'future');
-    renderInto(ref('watch'), `<h2>איפה לצפות <span class="tracks__sum">בישראל</span></h2>${watch?.state === 'loading' ? '<p class="muted"><span class="spinner"></span> בודק…</p>'
+    put('watch', `<h2>איפה לצפות <span class="tracks__sum">בישראל</span></h2>${watch?.state === 'loading' ? '<p class="muted"><span class="spinner"></span> בודק…</p>'
       : f ? `${chips('במנוי', f.stream)}${chips('השכרה או קנייה', f.store)}
         <p class="watch__src">${f.year ? `לפי הגרסה מ-${f.year}. ` : ''}המידע מ-JustWatch ומתעדכן פעם ביום. <a class="link-btn" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">מחירים ופרטים ${icon('external', { size: 12 })}</a></p>`
         : `<p class="muted">לא מצאנו את זה בשירותים שפועלים בישראל. <a class="link-btn" href="${esc(searchUrl(e))}" target="_blank" rel="noopener noreferrer">חיפוש ב-JustWatch ${icon('external', { size: 12 })}</a></p>`}`);
@@ -279,10 +276,12 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   async function loadWatch() {
     const e = entity();
     if (!e || !hasWatch(e) || watch?.title === e.title) return;
-    const mine = { title: e.title, state: 'loading', found: null };
+    const at = spot(e);
+    const had = savedWatch(e, at);
+    const mine = { title: e.title, state: had ? 'done' : 'loading', found: had?.found ?? null };
     watch = mine;
-    const t = spot(e)?.title; // its year tells namesakes apart
-    try { mine.found = await whereToWatch(t ? { category: e.category, title: /\(\d{4}\)$/.test(t.title) ? t.title : `${t.title} (${t.date.slice(0, 4)})` } : e); mine.state = 'done'; } catch { mine.state = 'failed'; }
+    if (had?.fresh) return;
+    try { mine.found = await findWatch(e, at); mine.state = 'done'; } catch { if (!had) mine.state = 'failed'; }
     if (!gone && watch === mine) renderWatch();
   }
 
@@ -299,7 +298,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
         : `<div class="more__main">${inside}</div><button type="button" class="px-btn px-btn--sm" data-action="add-album" data-name="${esc(a.name)}" data-focus-key="add-${esc(a.name)}" aria-label="הוספה לרשימה: ${esc(a.name)}">+ הוספה</button>`}</li>`;
     };
     const list = more.all ? more.list : more.list.slice(0, MORE);
-    renderInto(ref('more'), `<h2>עוד של <bdi>${esc(more.artist)}</bdi></h2>${more.state === 'loading' ? '<p class="muted"><span class="spinner"></span> מחפש אלבומים…</p>'
+    put('more', `<h2>עוד של <bdi>${esc(more.artist)}</bdi></h2>${more.state === 'loading' ? '<p class="muted"><span class="spinner"></span> מחפש אלבומים…</p>'
       : `<ul class="more">${list.map(card).join('')}</ul>${more.list.length > list.length ? `<button type="button" class="px-btn px-btn--sm" data-action="more-all">כל ${more.list.length} האלבומים</button>` : ''}`}`);
   }
   async function loadMore() {
@@ -318,18 +317,35 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     toast(`"${displayTitle(item)}" נוסף לאלבומים`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
   }
 
-  let last = '';
+  /** Draws a part of the page only when it changed, so its pictures don't blink. True when it was drawn. */
+  const drawn = {};
+  function put(name, html) {
+    if (drawn[name] === html) return false;
+    drawn[name] = html;
+    renderInto(ref(name), html);
+    return true;
+  }
+  /** The poster stays in place whatever else changes; only another picture replaces it. */
+  let art = '';
+  function renderArt(e) {
+    const now = [e.category, e.title, resolvePoster(e)].join('|');
+    if (now === art) return;
+    art = now;
+    ref('art').innerHTML = poster(e, { cls: 'poster--fill', large: true });
+    hydratePosters(ref('art'));
+  }
+
   function render() {
     const state = store.getState();
     const e = entity();
     if (!e || (e.category === 'starwars') !== isSw) { if (!gone) { gone = true; location.replace(categoryHref(cat.id)); } return; }
-    const html = heroHTML(e, state);
-    if (html !== last) { last = html; renderInto(ref('hero'), html); hydratePosters(ref('hero')); }
-    renderInto(ref('season'), seasonHTML(e, state));
+    loadDetails(); // first: what is kept is part of the first drawing
+    renderArt(e);
+    put('main', heroHTML(e, state));
+    put('season', seasonHTML(e, state));
     ref('notesbox').hidden = Boolean(e.guest);
     renderPlace(e);
-    loadDetails();
-    if (e.category === 'albums') renderInto(ref('tracks'), tracksHTML(e, state));
+    if (e.category === 'albums') put('tracks', tracksHTML(e, state));
     renderAbout();
     if (!typed && notes.value.trim() !== e.notes.trim()) notes.value = e.notes;
     loadAbout();
@@ -403,9 +419,10 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
   notes.addEventListener('input', onNotes);
+  const worldPosters = loadWorldPosters(); // the saved ones are put on the titles at once, before the first drawing
   render();
   const unsubscribe = releases.subscribe(render);
-  loadWorldPosters().then((changed) => { if (changed && !gone) render(); });
+  worldPosters.then((changed) => { if (changed && !gone) render(); });
 
   return {
     update: render,

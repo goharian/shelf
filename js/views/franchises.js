@@ -16,6 +16,7 @@ import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
 import { loadWorldPosters } from '../data/world-posters.js';
+import { worldFile } from '../data/title-details.js';
 import { TINT, pixelIcon, segBar, worldLogo } from '../pixel/theme.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
@@ -272,6 +273,7 @@ export function mountFranchise(root, { store, params, progress }) {
   render(store.getState());
   let gone = false;
   loadWorldPosters().then((changed) => { if (changed && !gone) render(store.getState()); });
+  worldFile(w.id).catch(() => { /* the title's page asks again */ });
   const stopBanner = mountPagetop(root, w.id);
   return {
     update: render,

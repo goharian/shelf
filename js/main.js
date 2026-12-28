@@ -37,6 +37,7 @@ import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
 import { setupUpdates, checkNow } from './ui/updates.js';
 import { createLengthFinder } from './data/lengths.js';
+import { createDetailsFinder } from './data/details.js';
 import { evaluate, levelOf } from './data/achievements.js';
 import { overallStats } from './data/selectors.js';
 
@@ -342,6 +343,9 @@ setupInstall({ onChange: () => renderNav(store.getState()) });
 
 // ---- Film lengths, book pages and episodes, for the time estimate ----
 createLengthFinder(store);
+
+// ---- Details of films, series and games, so their pages open complete ----
+createDetailsFinder(store);
 
 // ---- Upcoming releases (after the first paint; the page also asks when opened) ----
 setTimeout(() => releases.refresh(), 4000);
