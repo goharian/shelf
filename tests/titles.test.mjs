@@ -1,6 +1,6 @@
 // The page of a franchise title: the daily collector against pretend TMDB and IGDB, and its place in the world.
 import { ok } from './ok.mjs';
-import { collectTitles } from '../tools/fetch-titles.mjs';
+import { collectTitles, gameFacts } from '../tools/fetch-titles.mjs';
 import { cleanDetails } from '../js/data/title-details.js';
 import { FRANCHISES, placeOf, titleOf } from '../js/data/franchises.js';
 
@@ -36,6 +36,8 @@ ok('details of a page that was wrong are dropped', !(await collectTitles(moved, 
 const clean = cleanDetails({ o: 5, g: ['a', 7], m: -3, y: '"><script>', by: 'x' });
 ok('the site takes only what it expects', clean.about === '' && clean.genres.join() === 'a' && clean.minutes === 0 && clean.trailer === '' && !clean.by.length);
 ok('platforms have names people know', cleanDetails({ on: ['PC', 'XONE', 'Series X|S', 'constructor'] }).platforms.join() === 'PC,Xbox One,Xbox Series X|S,constructor');
+const many = Array.from({ length: 12 }, (_, i) => `P${i}`);
+ok('every platform is kept', gameFacts({ platforms: many.map((name) => ({ name })) }).on.length === 12 && cleanDetails({ on: many }).platforms.length === 12);
 ok('nothing collected yet', cleanDetails(null).about === '' && cleanDetails(undefined).platforms.length === 0);
 
 ok('every title has a place, and neighbours point at each other', FRANCHISES.every((w) => w.titles.every((t) => {

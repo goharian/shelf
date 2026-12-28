@@ -7,13 +7,13 @@ const BASE = 'https://raw.githubusercontent.com/goharian/shelf/data/titles/';
 const files = new Map();
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)).slice(0, 6) : []);
+const list = (v, max = 6) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)).slice(0, max) : []);
 const count = (v) => (Number.isInteger(v) && v > 0 && v < 100000 ? v : 0);
 
 /** The file is public and may be from another version: only what is expected goes on. */
 export const cleanDetails = (d) => ({
   released: /^\d{4}-\d{2}-\d{2}$/.test(d?.r ?? '') ? d.r : '', time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), episodes: count(d?.e),
-  trailer: /^[\w-]{6,15}$/.test(d?.y ?? '') ? d.y : '', by: list(d?.by), platforms: list(d?.on).map(platformName),
+  trailer: /^[\w-]{6,15}$/.test(d?.y ?? '') ? d.y : '', by: list(d?.by), platforms: list(d?.on, 50).map(platformName),
 });
 
 /** The first one's details, with what it doesn't know taken from the second. */

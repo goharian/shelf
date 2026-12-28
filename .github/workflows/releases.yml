@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
+    inputs:
+      games:
+        description: Collect the games now, also when a week has not passed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -71,6 +76,7 @@ jobs:
         env:
           IGDB_ID: ${{ secrets.IGDB_ID }}
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
+          GAMES_NOW: ${{ inputs.games }}
         run: node tools/fetch-games.mjs out/games
 
       - name: Save

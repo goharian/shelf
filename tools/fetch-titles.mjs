@@ -45,7 +45,7 @@ export const gameFacts = (g) => tidy({
   g: [...new Set((g.genres ?? []).map((x) => GAME_GENRES[x.name] ?? x.name))].slice(0, 3),
   y: (g.videos?.find((v) => /trailer/i.test(v.name ?? '')) ?? g.videos?.[0])?.video_id,
   by: names(g.involved_companies?.filter((c) => c.developer).map((c) => c.company), 2),
-  on: [...new Set((g.platforms ?? []).map((p) => p.abbreviation ?? p.name).filter(Boolean))].slice(0, 6),
+  on: [...new Set((g.platforms ?? []).map((p) => p.abbreviation ?? p.name).filter(Boolean))],
 });
 
 async function fromIgdb(urls) {

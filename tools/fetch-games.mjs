@@ -1,7 +1,7 @@
 // Collects the known games from IGDB, for games people add on the site: names and covers, and what their page tells
 // (release, genres, developer, platforms, trailer, how long it takes).
 // Runs in GitHub Actions, so the site never needs the key. The job starts every day, but this hardly changes, so the
-// list is collected once a week; after a failure the next run tries again.
+// list is collected once a week; after a failure the next run tries again. GAMES_NOW=true collects without waiting.
 //
 //   IGDB_ID=… IGDB_SECRET=… node tools/fetch-games.mjs out-folder
 //
@@ -110,7 +110,7 @@ if (process.argv[1]?.endsWith('fetch-games.mjs')) {
   for (const f of readdirSync(dir).filter((x) => /^\d{3}\.json$/.test(x))) { try { old[f] = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { /* rewritten below */ } }
   let stamp = null;
   try { stamp = JSON.parse(readFileSync(join(dir, STAMP), 'utf8')); } catch { /* first run */ }
-  if (complete && !isDue(stamp)) { console.log(`game covers: collected ${stamp.at.slice(0, 10)}, next time in a week from then`); process.exit(0); }
+  if (complete && process.env.GAMES_NOW !== 'true' && !isDue(stamp)) { console.log(`game covers: collected ${stamp.at.slice(0, 10)}, next time in a week from then`); process.exit(0); }
   const games = await collectGames();
   const files = toFiles(games);
   const [was, now] = [countNames(old), countNames(files)];
