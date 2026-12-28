@@ -10,10 +10,12 @@ const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const list = (v, max = 6) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 60)).slice(0, max) : []);
 const count = (v) => (Number.isInteger(v) && v > 0 && v < 100000 ? v : 0);
 
+const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '');
 /** The file is public and may be from another version: only what is expected goes on. */
 export const cleanDetails = (d) => ({
-  released: /^\d{4}-\d{2}-\d{2}$/.test(d?.r ?? '') ? d.r : '', time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), seasons: count(d?.s), episodes: count(d?.e),
+  released: date(d?.r), time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), seasons: count(d?.s), episodes: count(d?.e),
   trailer: /^[\w-]{6,15}$/.test(d?.y ?? '') ? d.y : '', by: list(d?.by), platforms: list(d?.on, 50).map(platformName),
+  pages: count(d?.p), series: text(d?.in, 120), label: text(d?.l, 80), language: /^[a-z]{2,3}$/.test(d?.la ?? '') ? d.la : '', latest: date(d?.z), // books, albums and podcasts (facts.js)
 });
 
 /** The first one's details, with what it doesn't know taken from the second. */

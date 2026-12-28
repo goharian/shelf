@@ -5,10 +5,13 @@
 //   shows:   { [showKey]: { name, year, season, total, seasons, runtime, next, t } | { miss: true, t } }
 //            next = the coming (or just released) season { s, d, id }, or null
 //   tracks:  { [posterKey]: { list: [[song, seconds]], t } }     albums only; an empty list = nothing found
+//   facts:   { [posterKey]: { r: came out, g: genres, by: makers, p: pages, in: series, l: label, e: episodes, z: last episode, la: language, t } }
+//            books, albums and podcasts; see facts.js. Only what is known; nothing but t = nothing found
 //   about:   { [posterKey]: { text: summary | '', url, src, t } }
 // Pure functions, no I/O.
 
 import { FRANCHISES } from './franchise-lists.js';
+import { cleanDetails } from './title-details.js';
 
 const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // look again for things that weren't found after 3 days
 
@@ -25,6 +28,11 @@ const NORMALIZE = {
   },
   lengths: (raw) => ({ n: count(raw.n) || null, t: raw.t }),
   tracks: (raw) => ({ list: (Array.isArray(raw.list) ? raw.list : []).slice(0, 300).filter((x) => Array.isArray(x) && x[0]).map(([name, s]) => [String(name).slice(0, 200), count(s) ?? 0]), t: raw.t }),
+  facts(raw) {
+    const d = cleanDetails(raw);
+    const all = { r: d.released, g: d.genres, by: d.by, p: d.pages, in: d.series, l: d.label, e: d.episodes, z: d.latest, la: d.language };
+    return { ...Object.fromEntries(Object.entries(all).filter(([, v]) => (Array.isArray(v) ? v.length : v))), t: raw.t };
+  },
   about(raw) {
     const text = typeof raw.text === 'string' ? raw.text.slice(0, 1000) : '';
     const url = /^https:\/\/[^\s"<>]+$/i.test(raw.url ?? '') ? raw.url.slice(0, 1000) : null;
@@ -38,7 +46,7 @@ const NORMALIZE = {
   },
 };
 const KINDS = Object.keys(NORMALIZE);
-const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : kind === 'about' ? !e.text : kind === 'tracks' ? !e.list.length : Boolean(e.miss));
+const isMiss = (kind, e) => (kind === 'posters' ? !e.u : kind === 'lengths' ? !e.n : kind === 'about' ? !e.text : kind === 'tracks' ? !e.list.length : kind === 'facts' ? Object.keys(e).length < 2 : Boolean(e.miss));
 
 // Covers saved by earlier versions from iTunes, whose terms don't fit this site: looked up again elsewhere.
 export const retiredPoster = (url) => /^https?:\/\/[^/]*mzstatic\.com\//i.test(url ?? '');
@@ -58,6 +66,7 @@ export function normalizeMedia(raw, { items, starWars }) {
     posters: new Set([...all.map(posterKey), ...worldKeys]),
     lengths: new Set(all.filter((i) => ['books', 'movies', 'games', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
     tracks: new Set(all.filter((i) => i.category === 'albums').map(posterKey)),
+    facts: new Set(all.filter((i) => ['books', 'albums', 'podcasts'].includes(i.category)).map(posterKey)),
     about: new Set(all.map(posterKey)),
     shows: new Set(all.filter(isSeries).map((i) => showKey(i.title))),
   };

@@ -5,7 +5,7 @@
 import { findArticle } from './about.js';
 import { cleanDetails } from './title-details.js';
 import { parseSeriesTitle } from './episodes.js';
-import { getJSON, plain } from './wiki.js';
+import { getJSON, isHebrew, plain } from './wiki.js';
 
 const GENRES = {
   Action: 'פעולה', Adventure: 'הרפתקה', Anime: 'אנימה', Children: 'ילדים', Comedy: 'קומדיה', Crime: 'פשע', Drama: 'דרמה', Espionage: 'ריגול', Family: 'משפחה',
@@ -37,23 +37,31 @@ function values(claims, property) {
 const firstDate = (list) => list.map((v) => v.time?.match(/^\+(\d{4})-(\d\d)-(\d\d)/)).filter(Boolean)
   .map(([, y, m, d]) => `${y}-${m === '00' ? '01' : m}-${d === '00' ? '01' : d}`).sort()[0];
 
-async function fromWikidata(e) {
+const MAKERS = { games: 'P178', books: 'P50', albums: 'P162', podcasts: 'P371' };
+/** Also for books, albums and podcasts (facts.js). Null when there is no article about it. */
+export async function fromWikidata(e) {
   const id = (await findArticle(e)).page?.pageprops?.wikibase_item;
   if (!id) return null;
   const claims = (await wikidata({ ids: id, props: 'claims' })).entities?.[id]?.claims;
   if (!claims) return null;
   const series = e.category === 'tv' || e.format === 'series';
   const ids = (property, n) => [...new Set(values(claims, property).map((v) => v.id).filter(Boolean))].slice(0, n);
-  const [genres, makers, platforms] = [ids('P136', 3), ids(e.category === 'games' ? 'P178' : series ? 'P170' : 'P57', 3), e.category === 'games' ? ids('P400', 20) : []];
-  const all = [...new Set([...genres, ...makers, ...platforms])];
+  const [genres, makers, platforms] = [ids('P136', 3), ids(MAKERS[e.category] ?? (series ? 'P170' : 'P57'), 3), e.category === 'games' ? ids('P400', 20) : []];
+  const [label, set] = [e.category === 'albums' ? ids('P264', 1) : [], e.category === 'books' ? ids('P179', 1) : []];
+  const all = [...new Set([...genres, ...makers, ...platforms, ...label, ...set])];
   const { entities = {} } = all.length ? await wikidata({ ids: all.join('|'), props: 'labels', languages: 'he|en|mul' }) : {};
   const names = (list, first = 'he') => list.map((x) => entities[x]?.labels).map((l) => (l?.[first] ?? l?.en ?? l?.mul ?? l?.he)?.value).filter(Boolean);
-  const short = (list) => [...new Set(list.map((g) => g.replace(/^(סרט|סדרת טלוויזיה|סדרת)\s+/, '')))]; // "סרט דרמה" → "דרמה"
+  // "סרט דרמה" → "דרמה"; names in English only when there is none in Hebrew.
+  const short = (list) => {
+    const all = [...new Set(list.map((g) => g.replace(/^(סרט|סדרת טלוויזיה|סדרת|מוזיקת|הסכת)\s+/, '').replace(/\s+podcast$/i, '')))];
+    return all.some(isHebrew) ? all.filter(isHebrew) : all;
+  };
   const number = (property) => Math.max(0, ...values(claims, property).map((v) => Number(v.amount)).filter(Number.isInteger));
   const [length] = values(claims, 'P2047');
   return {
-    r: (series && firstDate(values(claims, 'P580'))) || firstDate(values(claims, 'P577')), g: short(names(genres)), by: names(makers), on: names(platforms, 'en'),
-    m: e.category !== 'games' && !series && length ? Math.round(Number(length.amount) * (MINUTES[length.unit?.split('/').pop()] ?? 0)) : 0,
+    r: ((series || e.category === 'podcasts') && firstDate(values(claims, 'P580'))) || firstDate(values(claims, 'P577')), g: short(names(genres)), by: names(makers), on: names(platforms, 'en'),
+    m: ['movies', 'starwars'].includes(e.category) && !series && length ? Math.round(Number(length.amount) * (MINUTES[length.unit?.split('/').pop()] ?? 0)) : 0,
+    ...(e.category === 'books' && { p: number('P1104'), in: names(set)[0] }), ...(e.category === 'albums' && { l: names(label)[0] }),
     ...(series && { s: number('P2437'), e: number('P1113') }),
   };
 }

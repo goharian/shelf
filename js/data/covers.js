@@ -108,7 +108,7 @@ async function fromWikipedia(category, title, artist) {
 // ---------- TheAudioDB: quick and sharp, 30 searches a minute ----------
 const AUDIODB = 'https://www.theaudiodb.com/api/v1/json/123/searchalbum.php'; // 123 is the key it gives everyone
 let audioRest = 0;
-async function fromAudioDb(title, artist) {
+async function askAudioDb(title, artist) {
   if (!artist) return []; // it only searches by artist and album together
   if (Date.now() < audioRest) throw new Error('TheAudioDB is resting');
   let found;
@@ -117,9 +117,23 @@ async function fromAudioDb(title, artist) {
     throw err;
   }
   return (Array.isArray(found?.album) ? found.album : [])
-    .filter((a) => /^https:\/\/\S+$/.test(a.strAlbumThumb ?? '') && hasAll(a.strAlbum ?? '', title) && hasAll(a.strArtist ?? '', artist))
-    .sort((a, b) => startsLike(a.strAlbum, title) - startsLike(b.strAlbum, title))
-    .map((a) => ({ url: a.strAlbumThumb, label: `${a.strAlbum} · ${a.strArtist}`, source: 'TheAudioDB' }));
+    .filter((a) => hasAll(a.strAlbum ?? '', title) && hasAll(a.strArtist ?? '', artist))
+    .sort((a, b) => startsLike(a.strAlbum, title) - startsLike(b.strAlbum, title));
+}
+const fromAudioDb = async (title, artist) => (await askAudioDb(title, artist)).filter((a) => /^https:\/\/\S+$/.test(a.strAlbumThumb ?? ''))
+  .map((a) => ({ url: a.strAlbumThumb, label: `${a.strAlbum} · ${a.strArtist}`, source: 'TheAudioDB' }));
+
+const MUSIC = {
+  House: 'האוס', Electronic: 'אלקטרוני', Techno: 'טכנו', Ambient: 'אמביינט', Rock: 'רוק', 'Alternative Rock': 'רוק אלטרנטיבי', 'Progressive Rock': 'רוק מתקדם', Pop: 'פופ', 'Hip-Hop': 'היפ הופ', Jazz: 'ג׳אז', Blues: 'בלוז',
+  Soul: 'סול', Folk: 'פולק', Country: 'קאנטרי', Classical: 'קלאסית', Metal: 'מטאל', 'Heavy Metal': 'הבי מטאל', Indie: 'אינדי', Reggae: 'רגאיי', Soundtrack: 'פסקול',
+};
+/** Year, genre and label of "Album – Artist" (see facts.js); null when it isn't there. */
+export async function albumFacts(fullTitle) {
+  const [name, artist] = splitName(fullTitle);
+  const album = (await askAudioDb(withoutOst(name), artist)).find((a) => plain(a.strAlbum) === plain(name) || plain(a.strAlbum) === plain(withoutOst(name)));
+  if (!album) return null;
+  const genre = album.strGenre || album.strStyle;
+  return { r: /^[12]\d{3}$/.test(album.intYearReleased ?? '') ? `${album.intYearReleased}-01-01` : '', g: genre ? [Object.hasOwn(MUSIC, genre) ? MUSIC[genre] : genre] : [], l: album.strLabel ?? '' };
 }
 
 export const albumSources = (title, artist, limit) => {
@@ -176,12 +190,22 @@ async function fyyd(title, signal) {
   const { data } = await getJSON(`https://api.fyyd.de/0.2/search/podcast?${new URLSearchParams({ title, count: '12' })}`, signal);
   const names = new Set();
   return (Array.isArray(data) ? data : []).filter((p) => p.title && plain(p.title) && !names.has(plain(p.title)) && names.add(plain(p.title)))
-    .map((p) => ({ name: p.title.trim(), author: p.author ?? '', poster: /^https?:\/\//.test(p.imgURL ?? '') ? p.imgURL.replace(/^http:/, 'https:') : null }));
+    .map((p) => ({ name: p.title.trim(), author: p.author ?? '', poster: /^https?:\/\//.test(p.imgURL ?? '') ? p.imgURL.replace(/^http:/, 'https:') : null, episodes: p.episode_count, latest: p.lastpub, language: p.language, topics: p.categories }));
 }
 /** The picture as its makers publish it, often large, so it comes last. */
 async function fromFyyd(title, limit) {
   const list = (await fyyd(title)).filter((p) => p.poster && hasAll(p.name, title)).sort((a, b) => startsLike(a.name, title) - startsLike(b.name, title));
   return working(list.slice(0, limit === 1 ? 3 : 6).map((p) => ({ url: p.poster, label: p.name, source: 'fyyd' })), limit, 15000);
+}
+// The first number of every subject there; its parts follow it.
+const TOPICS = [[100, 'אמנות'], [108, 'עסקים'], [115, 'קומדיה'], [119, 'חינוך'], [124, 'סיפורת'], [128, 'ממשל'], [129, 'היסטוריה'], [130, 'בריאות וכושר'], [137, 'ילדים ומשפחה'], [142, 'פנאי'], [151, 'מוזיקה'], [155, 'חדשות'],
+  [163, 'דת ורוחניות'], [171, 'מדע'], [181, 'חברה ותרבות'], [187, 'ספורט'], [203, 'טכנולוגיה'], [204, 'פשע אמיתי'], [205, 'טלוויזיה וקולנוע'], [211, '']];
+/** Makers, subjects, language and episodes of the podcast with exactly this name (see facts.js); null when it isn't there. */
+export async function podcastFacts(title) {
+  const p = (await fyyd(title)).find((x) => plain(x.name) === plain(title));
+  if (!p) return null;
+  const topics = (Array.isArray(p.topics) ? p.topics : []).map((n) => TOPICS.findLast(([from]) => n >= from)?.[1]).filter(Boolean);
+  return { by: p.author ? [p.author] : [], g: [...new Set(topics)].slice(0, 3), la: String(p.language ?? '').toLowerCase().split(/[-_]/)[0], e: p.episodes, z: String(p.latest ?? '').slice(0, 10) };
 }
 export const podcastSources = (title, limit) => [() => fromWikipedia('podcasts', title), () => fromGpodder(title, limit), () => fromFyyd(title, limit)];
 

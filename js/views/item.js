@@ -24,6 +24,7 @@ import { cleanDetails, mergeDetails, titleDetails } from '../data/title-details.
 import { gameDetails } from '../data/games.js';
 import { screenDetails } from '../data/screen.js';
 import { isKnown, liveDetails } from '../data/live.js';
+import { factsOf, hasFacts } from '../data/facts.js';
 import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
 import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { TINT, pixelIcon, worldLogo } from '../pixel/theme.js';
@@ -42,6 +43,8 @@ export function findEntity(state, id) {
 
 const day = (iso) => new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
 
+function languageName(code) { try { return new Intl.DisplayNames(['he'], { type: 'language' }).of(code); } catch { return code; } }
+
 export function mountItem(root, { store, params, toggleDone, progress, releases }) {
   const world = params.world ? FRANCHISE_MAP[params.world] : null; // came from a franchise
   let { id } = params;
@@ -55,8 +58,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   }
   /** { world, title } when this is a franchise title. */
   const spot = (e) => (world ? { world, title: world.titles.find((t) => t.id === params.title) } : e.category === 'starwars' ? null : titleOf(e));
-  /** Whose details to read: a franchise title's, or a game's, film's or series'. */
-  const detailsKey = (e, at = spot(e)) => at?.title.id ?? (e.category === 'games' ? `${e.title}|${e.poster ?? ''}` : hasWatch(e) ? `${e.category}|${e.title}|${e.release?.id ?? ''}` : null);
+  /** Which details to read; they change with the title. */
+  const detailsKey = (e, at = spot(e)) => at?.title.id ?? (e.category === 'games' ? `${e.title}|${e.poster ?? ''}` : `${e.category}|${e.title}|${e.release?.id ?? ''}`);
   let details = null; // { key, …what the daily job knows }
   let guestAbout; // undefined | null | { text, url, src }
   let aboutState = ''; // '' | loading | failed
@@ -102,20 +105,26 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const minutes = e.hours ? 0 : d?.minutes; // what the user typed comes first
     const seasonsN = seasonCount(e, state.media) ?? (at?.title.category === 'tv' ? at.title.seasons : null) ?? (oneSeason ? null : d?.seasons);
     const whole = time && time.left >= time.total; // not started: the real length, when known, is better than an estimate
-    const makers = e.category === 'games' ? 'פיתוח' : series ? 'יצירה' : 'בימוי';
+    const makers = { games: 'פיתוח', books: 'כתיבה', albums: 'הפקה', podcasts: 'מאת' }[e.category] ?? (series ? 'יצירה' : 'בימוי');
+    const began = { books: 'יצא לאור', podcasts: 'התחיל' }[e.category] ?? (series ? 'שידור ראשון' : 'יצא');
     const timeFact = time && time.left > 0 && !(whole && (minutes || e.guest)) ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${timeText(e.category, time)}`]
       : d?.time && !e.hours ? ['משך', `בערך ${formatTime(d.time)}`] : null;
     const facts = [
       at ? [e.status === 'future' ? 'יציאה' : e.category === 'tv' ? 'שידור ראשון' : 'יצא', e.status === 'future' ? dateLabel({ date: at.title.date, precision: at.title.precision ?? 'day' }) : at.title.date.slice(0, 4)] : null,
-      !at && !isSw && d?.released && !(e.release && e.status === 'future') ? [!isOut({ date: d.released, precision: 'day' }) ? 'יציאה' : series ? 'שידור ראשון' : 'יצא', d.released.slice(0, 4)] : null,
+      !at && !isSw && d?.released && !(e.release && e.status === 'future') ? [!isOut({ date: d.released, precision: 'day' }) ? 'יציאה' : began, d.released.slice(0, 4)] : null,
       minutes ? ['אורך', formatExact(minutes)] : null,
       isSw ? ['יצא לראשונה', e.released.slice(0, 4)] : null,
       e.release && e.status === 'future' && !at ? ['יציאה', `${dateLabel(e.release)}${isOut(e.release) ? ' · כבר יצא!' : countdown(e.release) ? ` · ${countdown(e.release)}` : ''}`] : null,
       timeFact,
       seasonsN && !(isSw && e.seasons.length > 1) ? ['עונות', String(seasonsN)] : null,
+      d?.pages && !e.progress?.total ? ['עמודים', String(d.pages)] : null,
       d?.episodes && !oneSeason ? ['פרקים', String(d.episodes)] : null,
+      d?.latest ? ['פרק אחרון', day(d.latest)] : null,
       d?.genres.length ? ['ז׳אנר', d.genres.join(', ')] : null,
       d?.by.length && makers ? [makers, d.by.join(', ')] : null,
+      d?.series ? ['מתוך הסדרה', d.series] : null,
+      d?.label ? ['חברת תקליטים', d.label] : null,
+      d?.language ? ['שפה', languageName(d.language)] : null,
       d?.platforms.length ? ['זמין על', d.platforms.join(', ')] : null,
       savedTracks(state, e)?.list.length ? ['שירים', String(savedTracks(state, e).list.length)] : null,
       e.completedAt ? ['הושלם', day(e.completedAt)] : null,
@@ -197,7 +206,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     details = { key, wait: true, ...none };
     const [own, catalog] = await Promise.all([
       at ? titleDetails(at.world.id, key) : none,
-      (e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date) : at ? Promise.resolve(none) : screenDetails(e)).catch(() => none)
+      hasFacts(e) ? factsOf(store, e) : (e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date) : at ? Promise.resolve(none) : screenDetails(e)).catch(() => none)
         .then((d) => (at || isKnown(d) ? d : liveDetails(e))).catch(() => none), // no connection: the page does without
     ]);
     const found = mergeDetails(own, catalog);
@@ -221,7 +230,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
 
   async function loadAbout() {
     const e = entity();
-    if (!e || !hasAbout(e) || (spot(e) && (!details || details.wait || HEBREW.test(details.about))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English
+    if (!e || !hasAbout(e) || (spot(e) && !hasFacts(e) && (!details || details.wait || HEBREW.test(details.about))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English
     if (e.guest ? guestAbout !== undefined : savedAbout(store.getState(), e)) return;
     aboutState = 'loading';
     try { if (e.guest) guestAbout = await findAbout(e); else await lookupAbout(store, e); aboutState = ''; } catch { aboutState = 'failed'; }

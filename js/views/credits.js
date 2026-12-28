@@ -14,14 +14,14 @@ const SOURCES = [
   ['IGDB', 'https://www.igdb.com', 'משחקים שעומדים לצאת, תאריכים ועטיפות, ופרטי משחקים: עטיפה, שנת יציאה, ז׳אנר, מפתח, פלטפורמות, טריילר ומשך.'],
   ['RAWG', 'https://rawg.io', 'מידע ותמונות של משחקים שעומדים לצאת.'],
   ['Wikipedia', 'https://www.wikipedia.org', `תקצירים ותמונות. הטקסטים ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
-  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה, מזהים, שמות של סופרים, ופרטים של סרטים, סדרות ומשחקים פחות מוכרים.'],
-  ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
+  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה, מזהים, שמות של סופרים, ופרטים של ספרים, אלבומים ופודקאסטים, ושל סרטים, סדרות ומשחקים פחות מוכרים.'],
+  ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות, שנות יציאה ומספרי עמודים.'],
   ['Steam', 'https://store.steampowered.com', 'עטיפות של משחקים בפרנצ׳ייזים.'],
   ['libretro-thumbnails', 'https://github.com/libretro-thumbnails', 'עטיפות של משחקים ישנים.'],
-  ['TheAudioDB', 'https://www.theaudiodb.com', 'עטיפות של אלבומים.'],
+  ['TheAudioDB', 'https://www.theaudiodb.com', 'עטיפות של אלבומים, שנת יציאה, ז׳אנר וחברת תקליטים.'],
   ['MusicBrainz', 'https://musicbrainz.org', `פרטי אלבומים, רשימות שירים ואורכם. עטיפות מגיעות גם מ-${link('https://coverartarchive.org', 'Cover Art Archive')}.`],
   ['gpodder.net', 'https://gpodder.net', 'חיפוש פודקאסטים ועטיפות, כפי שהיוצרים מפרסמים אותן.'],
-  ['fyyd', 'https://fyyd.de', 'חיפוש פודקאסטים כשאין תשובה מ-gpodder.net.'],
+  ['fyyd', 'https://fyyd.de', 'פרטים של פודקאסטים: יוצרים, נושאים, שפה ופרקים, וחיפוש כשאין תשובה מ-gpodder.net.'],
 ];
 
 export function mountCredits(root) {

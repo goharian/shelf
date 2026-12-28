@@ -36,7 +36,7 @@ globalThis.fetch = async (u) => {
 const show = await liveDetails({ category: 'tv', title: 'Small Show – Season 2' });
 ok('a series from TVmaze: only with exactly this name', show.released === '2019-03-04' && show.genres.join() === 'דרמה,מדע בדיוני,constructor' && show.seasons === 2 && show.episodes === 3 && !asked.includes('www.wikidata.org'), JSON.stringify(show));
 const film = await liveDetails({ category: 'movies', title: 'Small Film' });
-ok('a film from Wikidata: first date, Hebrew names when there are, director, length', film.released === '2015-09-10' && film.genres.join() === 'דרמה,mumblecore' && film.by.join() === 'במאית' && film.minutes === 88, JSON.stringify(film));
+ok('a film from Wikidata: first date, Hebrew names when there are, director, length', film.released === '2015-09-10' && film.genres.join() === 'דרמה' && film.by.join() === 'במאית' && film.minutes === 88, JSON.stringify(film));
 const game = await liveDetails({ category: 'games', title: 'Small Game' });
 ok('a game: only the year is known, developer, platforms, no film length', game.released === '2012-01-01' && game.by.join() === 'Tiny Studio' && game.platforms.join() === 'Nintendo Switch' && game.minutes === 0, JSON.stringify(game));
 const hebrew = await liveDetails({ category: 'tv', title: 'סדרה קטנה' });
