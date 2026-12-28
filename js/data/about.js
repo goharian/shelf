@@ -6,7 +6,7 @@ import { parseSeriesTitle } from './episodes.js';
 import { withoutOst } from './covers.js';
 import { WIKI, bareTitle, getJSON, isHebrew, plain, splitName, titleSearch, wikiQuery } from './wiki.js';
 
-const TEXT = { prop: 'extracts|langlinks|description|pageprops', ppprop: 'disambiguation', exintro: '1', explaintext: '1', exlimit: '10', lllang: 'he', lllimit: '20' };
+const TEXT = { prop: 'extracts|langlinks|description|pageprops', ppprop: 'disambiguation|wikibase_item', exintro: '1', explaintext: '1', exlimit: '10', lllang: 'he', lllimit: '20' };
 const articleURL = (lang, title) => `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 
 export function shorten(text, max = 700) {
@@ -44,7 +44,7 @@ async function article(lang, category, name, year, artist = '') {
   return Object.values(pages).sort((a, b) => a.index - b.index).find((p) => good(p) && plain(bareTitle(p.title)) === plain(name) && (!year || `${p.title} ${p.description} ${p.extract.slice(0, 300)}`.includes(year))) ?? null;
 }
 
-async function find({ category, title, format }) {
+async function searchArticle({ category, title, format }) {
   const series = category === 'tv' || format === 'series';
   const type = category === 'starwars' ? (series ? 'tv' : 'movies') : category;
   let name; let year = null; let artist = '';
@@ -58,7 +58,19 @@ async function find({ category, title, format }) {
     if (artist && isHebrew(name) !== isHebrew(artist)) artist = ''; // the article spells it in the other alphabet
   }
   const lang = isHebrew(name) ? 'he' : 'en';
-  const page = await article(lang, type, name, year, artist);
+  return { page: await article(lang, type, name, year, artist), lang, name, year, series };
+}
+
+const articles = new Map(); // of this visit: the summary and the details (live.js) of one page need the same article
+/** The Wikipedia article about an item: { page, lang, name, year, series }; page is null when there is none. */
+export function findArticle(entity) {
+  const key = posterKey(entity);
+  if (!articles.has(key)) articles.set(key, searchArticle(entity).catch((err) => { articles.delete(key); throw err; }));
+  return articles.get(key);
+}
+
+async function find(entity) {
+  const { page, lang, name, year, series } = await findArticle(entity);
   if (page && lang === 'he') return { text: shorten(page.extract), url: articleURL('he', page.title), src: 'ויקיפדיה' };
   const heTitle = page?.langlinks?.find((l) => l.lang === 'he')?.['*'];
   if (heTitle) {

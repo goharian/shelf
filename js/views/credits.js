@@ -10,11 +10,11 @@ const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener nore
 const SOURCES = [
   ['TMDB', 'https://www.themoviedb.org', 'סרטים וסדרות שעומדים לצאת, תאריכים ופוסטרים, ופרטי סרטים וסדרות: שנת יציאה, ז׳אנר, אורך, יוצרים, מספר עונות ופרקים וטריילר. בפרנצ׳ייזים גם פוסטרים ותקצירים.'],
   ['JustWatch', 'https://www.justwatch.com/il', 'איפה אפשר לצפות בישראל. המידע מגיע דרך TMDB.'],
-  ['TVmaze', 'https://www.tvmaze.com', `עונות, פרקים, תאריכי שידור ופוסטרים של סדרות. המידע ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
+  ['TVmaze', 'https://www.tvmaze.com', `עונות, פרקים, תאריכי שידור, ז׳אנרים ופוסטרים של סדרות. המידע ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
   ['IGDB', 'https://www.igdb.com', 'משחקים שעומדים לצאת, תאריכים ועטיפות, ופרטי משחקים: עטיפה, שנת יציאה, ז׳אנר, מפתח, פלטפורמות, טריילר ומשך.'],
   ['RAWG', 'https://rawg.io', 'מידע ותמונות של משחקים שעומדים לצאת.'],
   ['Wikipedia', 'https://www.wikipedia.org', `תקצירים ותמונות. הטקסטים ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
-  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה, מזהים ושמות של סופרים.'],
+  ['Wikidata', 'https://www.wikidata.org', 'תאריכי יציאה, מזהים, שמות של סופרים, ופרטים של סרטים, סדרות ומשחקים פחות מוכרים.'],
   ['Open Library', 'https://openlibrary.org', 'ספרים, כריכות ומספרי עמודים.'],
   ['Steam', 'https://store.steampowered.com', 'עטיפות של משחקים בפרנצ׳ייזים.'],
   ['libretro-thumbnails', 'https://github.com/libretro-thumbnails', 'עטיפות של משחקים ישנים.'],

@@ -96,5 +96,8 @@ jobs:
           if ls titles/*.json > /dev/null 2>&1; then git add titles; fi
           if ls screen/*.json > /dev/null 2>&1; then git add screen; fi
           if ls games/*.json > /dev/null 2>&1; then git add games; fi
-          git commit -m "Upcoming releases $(date -u +%F)"
-          git push origin data
+          # Only the latest version is kept: a commit without a parent replaces the branch, unless someone else changed it meanwhile.
+          before=$(git ls-remote origin refs/heads/data | cut -f1)
+          if [ -n "$before" ] && [ "$before" != "$(git rev-parse -q --verify HEAD || true)" ]; then echo "The data branch changed during the run"; exit 1; fi
+          commit=$(git commit-tree "$(git write-tree)" -m "Upcoming releases $(date -u +%F)")
+          git push --force-with-lease="refs/heads/data:$before" origin "$commit:refs/heads/data"

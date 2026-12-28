@@ -23,6 +23,7 @@ import { FRANCHISE_MAP, franchiseHref, placeOf, titleHref, titleOf, worldOf, wor
 import { cleanDetails, mergeDetails, titleDetails } from '../data/title-details.js';
 import { gameDetails } from '../data/games.js';
 import { screenDetails } from '../data/screen.js';
+import { isKnown, liveDetails } from '../data/live.js';
 import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
 import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { TINT, pixelIcon, worldLogo } from '../pixel/theme.js';
@@ -196,7 +197,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     details = { key, wait: true, ...none };
     const [own, catalog] = await Promise.all([
       at ? titleDetails(at.world.id, key) : none,
-      (e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date) : at ? Promise.resolve(none) : screenDetails(e)).catch(() => none), // no connection: the page does without
+      (e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date) : at ? Promise.resolve(none) : screenDetails(e)).catch(() => none)
+        .then((d) => (at || isKnown(d) ? d : liveDetails(e))).catch(() => none), // no connection: the page does without
     ]);
     const found = mergeDetails(own, catalog);
     if (gone || details.key !== key) return;
