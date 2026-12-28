@@ -22,7 +22,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
 
@@ -70,6 +70,13 @@ jobs:
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-titles.mjs out/posters.json out/titles
 
+      - name: Collect details of films and series
+        continue-on-error: true # the previous files stay
+        timeout-minutes: 20 # the script itself stops asking after 12
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+        run: node tools/fetch-screen.mjs out/screen
+
       - name: Collect game covers and details # by itself, once a week
         continue-on-error: true # the previous files stay
         timeout-minutes: 12
@@ -87,6 +94,7 @@ jobs:
           git add releases.json watch
           if [ -f posters.json ]; then git add posters.json; fi
           if ls titles/*.json > /dev/null 2>&1; then git add titles; fi
+          if ls screen/*.json > /dev/null 2>&1; then git add screen; fi
           if ls games/*.json > /dev/null 2>&1; then git add games; fi
           git commit -m "Upcoming releases $(date -u +%F)"
           git push origin data

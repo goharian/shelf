@@ -84,6 +84,8 @@ tools/fetch-releases.mjs   Collects upcoming films, series and games (TMDB, TVma
 tools/fetch-posters.mjs    Finds the franchise titles in TMDB and IGDB (poster, page, seasons), in the same daily job
 tools/fetch-games.mjs      Saves names, covers and details of known games (IGDB: release, genres, developer, platforms, trailer,
                         time to finish), for games people add; once a week, in the same job
+tools/fetch-screen.mjs     Saves details of known films and series (TMDB: release, genres, length, seasons, makers, trailer), for
+                        the ones people add; in the same daily job, a part of them every day
 tools/fetch-watch.mjs      Collects what streaming services and stores in Israel have (JustWatch data through TMDB), in the
                         same daily job. Saved as small files under watch/ on the `data` branch
 tests/                Run with `npm test`; GitHub runs them on every update (.github/workflows/tests.yml)

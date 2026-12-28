@@ -8,7 +8,7 @@ const TMDB_LOGO = 'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b
 const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
 
 const SOURCES = [
-  ['TMDB', 'https://www.themoviedb.org', 'סרטים וסדרות שעומדים לצאת, תאריכים ופוסטרים, ובפרנצ׳ייזים גם פוסטרים, תקצירים, טריילרים ומספר עונות.'],
+  ['TMDB', 'https://www.themoviedb.org', 'סרטים וסדרות שעומדים לצאת, תאריכים ופוסטרים, ופרטי סרטים וסדרות: שנת יציאה, ז׳אנר, אורך, יוצרים, מספר עונות ופרקים וטריילר. בפרנצ׳ייזים גם פוסטרים ותקצירים.'],
   ['JustWatch', 'https://www.justwatch.com/il', 'איפה אפשר לצפות בישראל. המידע מגיע דרך TMDB.'],
   ['TVmaze', 'https://www.tvmaze.com', `עונות, פרקים, תאריכי שידור ופוסטרים של סדרות. המידע ברישיון ${link('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0')}.`],
   ['IGDB', 'https://www.igdb.com', 'משחקים שעומדים לצאת, תאריכים ועטיפות, ופרטי משחקים: עטיפה, שנת יציאה, ז׳אנר, מפתח, פלטפורמות, טריילר ומשך.'],

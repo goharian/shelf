@@ -12,7 +12,7 @@ const count = (v) => (Number.isInteger(v) && v > 0 && v < 100000 ? v : 0);
 
 /** The file is public and may be from another version: only what is expected goes on. */
 export const cleanDetails = (d) => ({
-  released: /^\d{4}-\d{2}-\d{2}$/.test(d?.r ?? '') ? d.r : '', time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), episodes: count(d?.e),
+  released: /^\d{4}-\d{2}-\d{2}$/.test(d?.r ?? '') ? d.r : '', time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), seasons: count(d?.s), episodes: count(d?.e),
   trailer: /^[\w-]{6,15}$/.test(d?.y ?? '') ? d.y : '', by: list(d?.by), platforms: list(d?.on, 50).map(platformName),
 });
 

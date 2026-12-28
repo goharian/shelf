@@ -29,14 +29,19 @@ function trailer(videos) {
   return list.sort((a, b) => score(b) - score(a))[0]?.key;
 }
 
+/** The same for TMDB; also used for the films and series people add (tools/fetch-screen.mjs). */
+export const SCREEN_DETAILS = { append_to_response: 'videos,translations,credits', include_video_language: 'he,en,null' };
+export const screenFacts = (type, r) => tidy({
+  r: type === 'tv' ? r.first_air_date : r.release_date, g: names(r.genres), m: type === 'movie' ? r.runtime : 0,
+  s: type === 'tv' ? r.number_of_seasons : 0, e: type === 'tv' ? r.number_of_episodes : 0, y: trailer(r.videos?.results),
+  by: type === 'tv' ? names(r.created_by) : names(r.credits?.crew?.filter((c) => c.job === 'Director')),
+});
+
 async function fromTmdb(url) {
   const [type, id] = url.split('/').slice(-2);
-  const r = await tmdb(`/${type}/${id}`, { append_to_response: 'videos,translations,credits', include_video_language: 'he,en,null' });
+  const r = await tmdb(`/${type}/${id}`, SCREEN_DETAILS);
   const english = r.translations?.translations?.find((t) => t.iso_639_1 === 'en')?.data?.overview;
-  return tidy({
-    o: shorten(r.overview || english), g: names(r.genres), m: type === 'movie' ? r.runtime : 0, e: type === 'tv' ? r.number_of_episodes : 0, y: trailer(r.videos?.results),
-    by: type === 'tv' ? names(r.created_by) : names(r.credits?.crew?.filter((c) => c.job === 'Director')),
-  });
+  return { ...tidy({ o: shorten(r.overview || english) }), ...screenFacts(type, r) };
 }
 
 /** What IGDB is asked for, and what is kept of it. Also used for the games people add (tools/fetch-games.mjs). */

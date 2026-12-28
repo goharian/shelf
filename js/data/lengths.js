@@ -1,4 +1,4 @@
-// Finds, once per item, how long things are: film minutes (Wikipedia → Wikidata), book pages (Open Library),
+// Finds, once per item, how long things are: film minutes (Wikipedia → Wikidata, else TMDB, see screen.js), book pages (Open Library),
 // how long a game takes (IGDB, see games.js), episodes (TVmaze) and the songs of an album (MusicBrainz). Runs quietly in the background, one request at a time; answers are saved in state.media.
 
 import { posterKey, readMedia, showKey } from './media.js';
@@ -6,6 +6,7 @@ import { lookupEpisodes } from './episodes.js';
 import { lookupTracks } from './tracks.js';
 import { splitName } from './wiki.js';
 import { gameDetails } from './games.js';
+import { screenDetails } from './screen.js';
 import { titleOf } from './franchises.js';
 
 const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
@@ -71,7 +72,7 @@ export function createLengthFinder(store) {
         if (!readMedia(media, 'tracks', posterKey(i))) return { id: i.id, run: () => lookupTracks(store, i) };
       } else if (['completed', 'watched'].includes(i.status)) continue;
       else if (['books', 'movies', 'games', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
-        const find = () => (i.category === 'games' ? gameMinutes(i) : i.category === 'books' ? bookPages(i.title) : filmMinutes(i.title));
+        const find = () => (i.category === 'games' ? gameMinutes(i) : i.category === 'books' ? bookPages(i.title) : filmMinutes(i.title).then(async (n) => n ?? ((await screenDetails(i)).minutes || null)));
         return { id: i.id, run: async () => store.putMedia('lengths', posterKey(i), { n: await find(), t: Date.now() }) };
       }
     }
