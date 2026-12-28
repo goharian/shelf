@@ -46,3 +46,11 @@ export const CATEGORY_MAP = byId(CATEGORIES);
 export const STATUS_MAP = byId(STATUSES);
 export const PRIORITY_MAP = byId(PRIORITIES);
 export const STATUS_ORDER = Object.fromEntries(STATUSES.map((s, i) => [s.id, i]));
+
+/** IGDB's short names that people don't use, in full. The clear ones (PC, PS5, Switch) stay as they are. */
+const PLATFORMS = {
+  XONE: 'Xbox One', X360: 'Xbox 360', XBOX: 'Xbox', 'Series X|S': 'Xbox Series X|S', WiiU: 'Wii U', NGC: 'GameCube', N64: 'Nintendo 64', NDS: 'Nintendo DS', '3DS': 'Nintendo 3DS', 'New 3DS': 'New Nintendo 3DS',
+  GBA: 'Game Boy Advance', GBC: 'Game Boy Color', SFAM: 'Super Famicom', famicom: 'Famicom', fds: 'Famicom Disk System', '64DD': 'Nintendo 64DD', DC: 'Dreamcast', SMS: 'Master System',
+  Vita: 'PS Vita', 'Win Phone': 'Windows Phone', blackberry: 'BlackBerry', browser: 'דפדפן',
+};
+export const platformName = (p) => (Object.hasOwn(PLATFORMS, p) ? PLATFORMS[p] : p);

@@ -1,7 +1,7 @@
 // What was found online for the items: automatic poster links and series episode counts.
 // Part of the saved data (`state.media`), so it is synced and backed up instead of being fetched again.
 //   posters: { [posterKey]: { u: url | null, t: time } }          u = null: looked up, nothing found
-//   lengths: { [posterKey]: { n: film minutes / book pages | null, t } }
+//   lengths: { [posterKey]: { n: film or game minutes / book pages | null, t } }
 //   shows:   { [showKey]: { name, year, season, total, seasons, runtime, next, t } | { miss: true, t } }
 //            next = the coming (or just released) season { s, d, id }, or null
 //   tracks:  { [posterKey]: { list: [[song, seconds]], t } }     albums only; an empty list = nothing found
@@ -56,7 +56,7 @@ export function normalizeMedia(raw, { items, starWars }) {
   const isSeries = (i) => i.category === 'tv' || i.format === 'series';
   const wanted = {
     posters: new Set([...all.map(posterKey), ...worldKeys]),
-    lengths: new Set(all.filter((i) => ['books', 'movies', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
+    lengths: new Set(all.filter((i) => ['books', 'movies', 'games', 'starwars'].includes(i.category) && !isSeries(i)).map(posterKey)),
     tracks: new Set(all.filter((i) => i.category === 'albums').map(posterKey)),
     about: new Set(all.map(posterKey)),
     shows: new Set(all.filter(isSeries).map((i) => showKey(i.title))),

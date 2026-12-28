@@ -1,6 +1,6 @@
 // How long things take. Pure functions: an estimate per item and the time left in the whole backlog.
 //
-// Best source first: hours typed by the user → what was found online (state.media: film length, book pages,
+// Best source first: hours typed by the user → what was found online (state.media: film length, game length, book pages,
 // episodes × episode length) → typical length for that kind of thing (`rough: true`).
 
 import { swStarted } from './selectors.js';
@@ -13,7 +13,7 @@ const TYPICAL = { games: 25 * 60, books: 350 * MIN_PER_PAGE, movies: 120, tv: 10
 const SW_FILM = 130;
 const SW_SEASON = 8 * EPISODE.starwars;
 
-// No free source has game lengths, so these are approximate hours for a normal playthrough with some side content.
+// For games whose length wasn't found: approximate hours for a normal playthrough with some side content.
 const GAMES = [
   [/witcher\s*(1\b|:? enhanced)/i, 45], [/witcher\s*2/i, 35], [/witcher\s*3/i, 100], [/baldur.?s gate\s*(3|iii)/i, 110],
   [/god of war.*ragnar/i, 40], [/god of war/i, 32], [/^hades(?!\s*(2|ii))/i, 45], [/outer wilds/i, 22], [/assassin.?s creed:? origins/i, 50],
@@ -37,11 +37,12 @@ function itemTotal(item, media) {
     return episodes ? [episodes * (s?.runtime || EPISODE.tv), !s?.runtime] : [TYPICAL.tv, true];
   }
   if (category === 'podcasts') return progress?.total ? [progress.total * EPISODE.podcasts, true] : null; // open-ended
+  const found = get(media?.lengths, posterKey(item))?.n;
   if (category === 'games') {
+    if (found) return [found, true]; // an average of what players reported
     const known = GAMES.find(([re]) => re.test(item.title));
     return [known ? known[1] * 60 : TYPICAL.games, true];
   }
-  const found = get(media?.lengths, posterKey(item))?.n;
   if (category === 'books') {
     const pages = progress?.total ?? found;
     return pages ? [pages * MIN_PER_PAGE, false] : [TYPICAL.books, true];

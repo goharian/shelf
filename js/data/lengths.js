@@ -1,10 +1,12 @@
 // Finds, once per item, how long things are: film minutes (Wikipedia → Wikidata), book pages (Open Library),
-// episodes (TVmaze) and the songs of an album (MusicBrainz). Runs quietly in the background, one request at a time; answers are saved in state.media.
+// how long a game takes (IGDB, see games.js), episodes (TVmaze) and the songs of an album (MusicBrainz). Runs quietly in the background, one request at a time; answers are saved in state.media.
 
 import { posterKey, readMedia, showKey } from './media.js';
 import { lookupEpisodes } from './episodes.js';
 import { lookupTracks } from './tracks.js';
 import { splitName } from './wiki.js';
+import { gameDetails } from './games.js';
+import { titleOf } from './franchises.js';
 
 const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
 const GAP = 1200; // TVmaze allows 20 requests per 10 seconds
@@ -49,6 +51,8 @@ export async function bookPages(title) {
     ?? search({ q: `${main.split(':').pop().trim()} ${author}`.trim() }); // "Series: Book" → "Book"
 }
 
+const gameMinutes = async (item) => (await gameDetails(item, titleOf(item)?.title.date ?? item.release?.date)).time || null;
+
 export function createLengthFinder(store) {
   const failed = new Set(); // no connection: tried again next time
   let running = false;
@@ -66,9 +70,9 @@ export function createLengthFinder(store) {
       } else if (i.category === 'albums') { // finished ones too: their page lists the songs
         if (!readMedia(media, 'tracks', posterKey(i))) return { id: i.id, run: () => lookupTracks(store, i) };
       } else if (['completed', 'watched'].includes(i.status)) continue;
-      else if (['books', 'movies', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
-        const find = i.category === 'books' ? bookPages : filmMinutes;
-        return { id: i.id, run: async () => store.putMedia('lengths', posterKey(i), { n: await find(i.title), t: Date.now() }) };
+      else if (['books', 'movies', 'games', 'starwars'].includes(i.category) && !readMedia(media, 'lengths', posterKey(i))) {
+        const find = () => (i.category === 'games' ? gameMinutes(i) : i.category === 'books' ? bookPages(i.title) : filmMinutes(i.title));
+        return { id: i.id, run: async () => store.putMedia('lengths', posterKey(i), { n: await find(), t: Date.now() }) };
       }
     }
     return null;

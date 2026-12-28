@@ -35,6 +35,7 @@ ok('details of a page that was wrong are dropped', !(await collectTitles(moved, 
 
 const clean = cleanDetails({ o: 5, g: ['a', 7], m: -3, y: '"><script>', by: 'x' });
 ok('the site takes only what it expects', clean.about === '' && clean.genres.join() === 'a' && clean.minutes === 0 && clean.trailer === '' && !clean.by.length);
+ok('platforms have names people know', cleanDetails({ on: ['PC', 'XONE', 'Series X|S', 'constructor'] }).platforms.join() === 'PC,Xbox One,Xbox Series X|S,constructor');
 ok('nothing collected yet', cleanDetails(null).about === '' && cleanDetails(undefined).platforms.length === 0);
 
 ok('every title has a place, and neighbours point at each other', FRANCHISES.every((w) => w.titles.every((t) => {

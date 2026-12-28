@@ -39,20 +39,22 @@ async function fromTmdb(url) {
   });
 }
 
+/** What IGDB is asked for, and what is kept of it. Also used for the games people add (tools/fetch-games.mjs). */
+export const GAME_FIELDS = 'genres.name,platforms.name,platforms.abbreviation,videos.name,videos.video_id,involved_companies.developer,involved_companies.company.name';
+export const gameFacts = (g) => tidy({
+  g: [...new Set((g.genres ?? []).map((x) => GAME_GENRES[x.name] ?? x.name))].slice(0, 3),
+  y: (g.videos?.find((v) => /trailer/i.test(v.name ?? '')) ?? g.videos?.[0])?.video_id,
+  by: names(g.involved_companies?.filter((c) => c.developer).map((c) => c.company), 2),
+  on: [...new Set((g.platforms ?? []).map((p) => p.abbreviation ?? p.name).filter(Boolean))].slice(0, 6),
+});
+
 async function fromIgdb(urls) {
   const headers = await igdbHeaders();
   const out = new Map();
   for (let i = 0; i < urls.length; i += 100) {
     const slugs = urls.slice(i, i + 100).map((u) => `"${u.split('/').pop()}"`).join(',');
-    const list = await getJSON('https://api.igdb.com/v4/games', headers, { method: 'POST', body: `fields url,summary,genres.name,platforms.name,platforms.abbreviation,videos.name,videos.video_id,involved_companies.developer,involved_companies.company.name; where slug = (${slugs}); limit 200;` });
-    for (const g of list) {
-      out.set(g.url, tidy({
-        o: shorten(g.summary), g: [...new Set((g.genres ?? []).map((x) => GAME_GENRES[x.name] ?? x.name))].slice(0, 3),
-        y: (g.videos?.find((v) => /trailer/i.test(v.name ?? '')) ?? g.videos?.[0])?.video_id,
-        by: names(g.involved_companies?.filter((c) => c.developer).map((c) => c.company), 2),
-        on: [...new Set((g.platforms ?? []).map((p) => p.abbreviation ?? p.name).filter(Boolean))].slice(0, 6),
-      }));
-    }
+    const list = await getJSON('https://api.igdb.com/v4/games', headers, { method: 'POST', body: `fields url,summary,${GAME_FIELDS}; where slug = (${slugs}); limit 200;` });
+    for (const g of list) out.set(g.url, { ...tidy({ o: shorten(g.summary) }), ...gameFacts(g) });
   }
   return out;
 }

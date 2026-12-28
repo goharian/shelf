@@ -10,7 +10,7 @@ import { itemDialog, swDialog } from '../ui/dialogs.js';
 import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
 import { progressLine } from '../ui/progressDialog.js';
-import { itemTime, timeText, formatExact } from '../data/time.js';
+import { itemTime, timeText, formatExact, formatTime } from '../data/time.js';
 import { posterShape } from '../data/posters.js';
 import { countdown, dateLabel, daysUntil, isOut, seasonNews } from '../data/releases.js';
 import { findAbout, hasAbout, lookupAbout, savedAbout } from '../data/about.js';
@@ -20,7 +20,8 @@ import { albumsBy, joinAlbum, splitAlbum } from '../data/artists.js';
 import { hasWatch, searchUrl, whereToWatch } from '../data/watch.js';
 import { plain } from '../data/wiki.js';
 import { FRANCHISE_MAP, franchiseHref, placeOf, titleHref, titleOf, worldOf, worldTitles } from '../data/franchises.js';
-import { titleDetails } from '../data/title-details.js';
+import { cleanDetails, mergeDetails, titleDetails } from '../data/title-details.js';
+import { gameDetails } from '../data/games.js';
 import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
 import { DOING, DONE, markTitle } from '../ui/markTitle.js';
 import { TINT, pixelIcon, worldLogo } from '../pixel/theme.js';
@@ -52,6 +53,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   }
   /** { world, title } when this is a franchise title. */
   const spot = (e) => (world ? { world, title: world.titles.find((t) => t.id === params.title) } : e.category === 'starwars' ? null : titleOf(e));
+  /** Whose details to read: a franchise title's, or a game's. */
+  const detailsKey = (e, at = spot(e)) => at?.title.id ?? (e.category === 'games' ? `${e.title}|${e.poster ?? ''}` : null);
   let details = null; // { key, …what the daily job knows }
   let guestAbout; // undefined | null | { text, url, src }
   let aboutState = ''; // '' | loading | failed
@@ -91,16 +94,19 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const watching = e.status === 'watching';
     const at = spot(e);
     const home = at?.world ?? (isSw ? null : worldOf(e));
-    const d = at && details?.key === at.title.id ? details : null;
+    const d = details && details.key === detailsKey(e, at) ? details : null;
     const seasonsN = seasonCount(e, state.media) ?? (at?.title.category === 'tv' ? at.title.seasons : null);
     const whole = time && time.left >= time.total; // not started: the real length, when known, is better than an estimate
     const makers = { movies: 'בימוי', tv: 'יצירה', games: 'פיתוח' }[e.category];
+    const timeFact = time && time.left > 0 && !(whole && (d?.minutes || e.guest)) ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${timeText(e.category, time)}`]
+      : d?.time && !e.hours ? ['משך', `בערך ${formatTime(d.time)}`] : null;
     const facts = [
       at ? [e.status === 'future' ? 'יציאה' : e.category === 'tv' ? 'שידור ראשון' : 'יצא', e.status === 'future' ? dateLabel({ date: at.title.date, precision: at.title.precision ?? 'day' }) : at.title.date.slice(0, 4)] : null,
+      !at && d?.released && !(e.release && e.status === 'future') ? [isOut({ date: d.released, precision: 'day' }) ? 'יצא' : 'יציאה', d.released.slice(0, 4)] : null,
       d?.minutes ? ['אורך', formatExact(d.minutes)] : null,
       isSw ? ['יצא לראשונה', e.released.slice(0, 4)] : null,
       e.release && e.status === 'future' && !at ? ['יציאה', `${dateLabel(e.release)}${isOut(e.release) ? ' · כבר יצא!' : countdown(e.release) ? ` · ${countdown(e.release)}` : ''}`] : null,
-      time && time.left > 0 && !(whole && (d?.minutes || e.guest)) ? [time.left < time.total ? 'נשאר' : 'משך', `${time.rough ? 'בערך ' : ''}${timeText(e.category, time)}`] : null,
+      timeFact,
       seasonsN && !(isSw && e.seasons.length > 1) ? ['עונות', String(seasonsN)] : null,
       d?.episodes ? ['פרקים', String(d.episodes)] : null,
       d?.genres.length ? ['ז׳אנר', d.genres.join(', ')] : null,
@@ -178,11 +184,17 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     hydratePosters(ref('place'));
   }
   async function loadDetails() {
-    const at = spot(entity());
-    if (!at || details?.key === at.title.id) return;
-    const key = at.title.id;
-    details = { key, wait: true, about: '', genres: [], by: [], platforms: [] };
-    const found = await titleDetails(at.world.id, key);
+    const e = entity();
+    const at = spot(e);
+    const key = detailsKey(e, at);
+    if (!key || details?.key === key) return;
+    const none = cleanDetails(null);
+    details = { key, wait: true, ...none };
+    const [own, game] = await Promise.all([
+      at ? titleDetails(at.world.id, key) : none,
+      e.category === 'games' ? gameDetails(e, at?.title.date ?? e.release?.date).catch(() => none) : none, // no connection: the page does without
+    ]);
+    const found = mergeDetails(own, game);
     if (gone || details.key !== key) return;
     details = { key, ...found };
     render();

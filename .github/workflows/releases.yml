@@ -65,9 +65,9 @@ jobs:
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}
         run: node tools/fetch-titles.mjs out/posters.json out/titles
 
-      - name: Collect game covers # by itself, once a week
+      - name: Collect game covers and details # by itself, once a week
         continue-on-error: true # the previous files stay
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           IGDB_ID: ${{ secrets.IGDB_ID }}
           IGDB_SECRET: ${{ secrets.IGDB_SECRET }}

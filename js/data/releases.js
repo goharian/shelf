@@ -5,6 +5,7 @@
 //   'none': announced without any date; its date is 9999-12-31, so it sorts last
 
 import { parseSeriesTitle } from './episodes.js';
+import { platformName } from './constants.js';
 import { showKey } from './media.js';
 import { readMoves } from './moves.js';
 
@@ -31,7 +32,7 @@ function normalizeEntry(raw) {
   return {
     ...release, type: raw.type, title, original: text(raw.original) || title, rank: Number(raw.rank) || 999, top: raw.top ?? raw.rank <= 40,
     season: Number.isInteger(raw.season) ? raw.season : null, poster: https(raw.poster), url: https(raw.url),
-    platforms: Array.isArray(raw.platforms) ? raw.platforms.slice(0, 6).map(text) : [],
+    platforms: Array.isArray(raw.platforms) ? raw.platforms.slice(0, 6).map(text).map(platformName) : [],
   };
 }
 
