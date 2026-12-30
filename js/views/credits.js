@@ -48,7 +48,7 @@ export function mountCredits(root) {
 
       <section class="credits__box px-frame">
         <h2>בקשה להסרת תמונה</h2>
-        <p>יש לך זכויות בתמונה שמופיעה כאן ורוצים שתוסר? כותבים איזו תמונה ובאיזה עמוד: ${contactText()}</p>
+        <p>יש לך זכויות בתמונה שמופיעה כאן, והיא צריכה לרדת? כותבים איזו תמונה ובאיזה עמוד: ${contactText()}</p>
       </section>
     </div>`;
   return { update() {}, destroy() {} };

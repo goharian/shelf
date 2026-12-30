@@ -25,7 +25,7 @@ function plaque(a, i) {
         ${a.world && !hidden ? `<img class="ach__world" src="${pixelIcon(a.world, 1)}" alt="" width="9" height="9">` : ''}</span>
       <div class="ach__body">
         <h3 class="ach__name">${hidden ? '???' : esc(a.name)}</h3>
-        <p class="ach__desc">${hidden ? 'הישג סודי. ימשיך להיות סוד עד שתגיע אליו.' : esc(a.desc)}</p>
+        <p class="ach__desc">${hidden ? 'הישג סודי. ימשיך להיות סוד עד שמגיעים אליו.' : esc(a.desc)}</p>
         <div class="ach__foot">${foot}<span class="ach__tier">${TIERS[a.tier].label} · <span class="num">${TIERS[a.tier].points}</span></span></div>
       </div>
     </article>`;

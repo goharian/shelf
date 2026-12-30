@@ -3,7 +3,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, STATUS_MAP, PRIORITY_MAP } from '../data/constants.js';
-import { esc, renderInto, debounce } from '../ui/dom.js';
+import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { poster, hydratePosters, statusSelect, priorityBadge } from '../ui/components.js';
 import { itemDialog, swDialog } from '../ui/dialogs.js';
@@ -145,7 +145,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const page = at ? sourcePage(at.title) : null;
     const source = page ? `<a class="px-btn" href="${esc(page.url)}" target="_blank" rel="noopener noreferrer">${icon('external', { size: 14 })}<span>עוד ב-${page.site}</span></a>` : '';
     const mark = (status, on, ic, label, main = '') => `<button type="button" class="px-btn ${main} ${on ? 'is-on' : ''}" data-action="mark" data-status="${status}" data-focus-key="mark-${status}" aria-pressed="${on}">${icon(ic, { size: 15 })}<span>${label}</span></button>`;
-    const doneButton = `<button type="button" class="px-btn px-btn--primary" data-action="done" data-focus-key="done" aria-pressed="${done}">${icon('check', { size: 15 })}<span>${done ? (isSw ? 'נצפה · ביטול' : 'הושלם · ביטול') : isSw ? 'סמן כנצפה' : 'סמן כהושלם'}</span></button>`;
+    const doneButton = `<button type="button" class="px-btn px-btn--primary" data-action="done" data-focus-key="done" aria-pressed="${done}">${icon('check', { size: 15 })}<span>${done ? (isSw ? 'נצפה · ביטול' : 'הושלם · ביטול') : isSw ? 'סימון כנצפה' : 'סימון כהושלם'}</span></button>`;
     const waiting = e.guest && !e.via && e.status === 'future';
     const guestButtons = `${e.via ? '' : mark('planned', false, waiting ? 'hourglass' : 'bookmark', waiting ? 'מחכים לזה' : 'לרשימה', 'px-btn--primary')}${waiting ? '' : `${mark('in_progress', e.status === 'in_progress', 'play', DOING[e.category])}${mark('completed', done, 'check', DONE[e.category])}`}`;
     return `
@@ -218,7 +218,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     const looked = e.guest ? (guestAbout === null ? {} : guestAbout) : savedAbout(state, e) ?? savedSummary(e);
     const a = known && (HEBREW.test(known.text) || !HEBREW.test(looked?.text ?? '')) ? known : looked;
     const body = a?.text
-      ? `<p dir="auto">${esc(a.text)}</p>${a.url ? `<a class="link-btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">עוד ב-${esc(a.src)} ${icon('external', { size: 12 })}</a>` : ''}`
+      ? `<p dir="${textDir(a.text)}">${esc(a.text)}</p>${a.url ? `<a class="link-btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">עוד ב-${esc(a.src)} ${icon('external', { size: 12 })}</a>` : ''}`
       : a ? '<p class="muted">לא נמצא תקציר לכותר הזה.</p>'
         : aboutState === 'failed' ? '<p class="muted">אין חיבור כרגע. <button type="button" class="link-btn" data-action="about">לנסות שוב</button></p>'
           : '<p class="muted"><span class="spinner"></span> מחפש תקציר…</p>';
@@ -314,7 +314,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   }
   function addAlbum(name) {
     const item = store.addItem({ category: 'albums', title: joinAlbum(name, more.artist) });
-    toast(`"${displayTitle(item)}" נוסף לאלבומים`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
+    toast(`${quoted(displayTitle(item))} נוסף לאלבומים`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
   }
 
   /** Draws a part of the page only when it changed, so its pictures don't blink. True when it was drawn. */
@@ -372,7 +372,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   function remove() {
     const out = isSw ? store.removeSwTitle(id) : store.removeItem(id);
     if (!out) return;
-    toast(`"${displayTitle(out.removed)}" הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
+    toast(`${quoted(displayTitle(out.removed))} הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => (isSw ? store.restoreSwTitle : store.restoreItem)(out.removed, out.index) });
   }
 
   async function edit() {
@@ -383,7 +383,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (res?.action === 'save') {
       const before = e.category;
       const next = isSw ? store.updateSwTitle(id, res.data) : store.updateItem(id, res.data);
-      if (!next) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+      if (!next) toast('הפריט הוסר בינתיים במכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
       else if (!isSw && next.category !== before) window.dispatchEvent(new HashChangeEvent('hashchange')); // another world: rebuild the page
     }
   }
@@ -405,7 +405,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
     else if (action === 'add-album') addAlbum(el.dataset.name);
     else if (action === 'more-all') { more.all = true; renderMore(); }
     else if (action === 'tracks') { tracksState = ''; render(); }
-    else if (action === 'rewatch') { const before = entity(); store.updateItem(id, { status: 'to_watch' }); toast(`"${entity().title}" חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(before) }); }
+    else if (action === 'rewatch') { const before = entity(); store.updateItem(id, { status: 'to_watch' }); toast(`${quoted(entity().title)} חזר לרשימת הצפייה`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(before) }); }
   }
   const onChange = (ev) => {
     if (ev.target.dataset.action === 'quick-status') store.updateItem(id, { status: ev.target.value });

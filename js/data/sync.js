@@ -72,7 +72,7 @@ export function createSync({ store, cloud, storage = globalThis.localStorage, no
       // This device already synced, so a missing list means the account was deleted elsewhere. Don't bring it back.
       if (!raw && mine.lastSyncAt) throw new SyncError('gone', 'החשבון נמחק');
       const remote = raw && normalizeState(raw);
-      if (raw && !remote) throw new SyncError('error', 'הרשימה השמורה לא קריאה, אז לא נגעתי בה');
+      if (raw && !remote) throw new SyncError('error', 'הרשימה השמורה לא קריאה, אז לא נגענו בה');
       shared = merge(store.getState(), remote);
       return fingerprint(shared) === fingerprint(remote) ? null : shared;
     });

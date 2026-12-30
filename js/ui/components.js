@@ -34,7 +34,7 @@ export function priorityBadge(priorityId, { withLabel = true } = {}) {
 
 export function ratingBadge(rating) {
   if (!rating) return '';
-  return `<span class="rating" title="דירוג ${rating} מתוך 10">${icon('star', { size: 13, fill: true })}<b>${rating}</b><span class="rating__of">/10</span></span>`;
+  return `<span class="rating" title="דירוג ${rating} מתוך 10">${icon('star', { size: 13, fill: true })}<bdi dir="ltr"><b>${rating}</b><span class="rating__of">/10</span></bdi></span>`;
 }
 
 export function categoryChip(categoryId, size = 40) {

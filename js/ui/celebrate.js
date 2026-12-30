@@ -94,7 +94,7 @@ export function achievementUnlocked(a) {
         <b class="achpop__name">${esc(a.name)}</b>
         <span class="achpop__desc">${esc(a.desc)}</span>
       </span>
-      <span class="achpop__pts num">+${TIERS[a.tier].points}</span>`;
+      <span class="achpop__pts num" dir="ltr">+${TIERS[a.tier].points}</span>`;
     document.body.appendChild(el);
     jingle();
     let closed = false;

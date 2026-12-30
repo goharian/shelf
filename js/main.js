@@ -8,6 +8,7 @@ import { createSync } from './data/sync.js';
 import { createCloud } from './data/cloud.js';
 import { FIREBASE_CONFIG } from './data/firebase-config.js';
 import { syncDialog } from './ui/syncDialog.js';
+import { quoted } from './ui/dom.js';
 import { renderSidebar } from './ui/sidebar.js';
 import { renderBottomNav, openLists } from './ui/bottomnav.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
@@ -148,7 +149,7 @@ const itemProgress = {
   save(id, progress) {
     const item = store.updateItem(id, { progress });
     if (item && item.status !== 'completed' && progressView(item)?.atEnd) {
-      toast(`הגעת לסוף של "${item.title}"`, { tone: 'success', duration: 8000, actionLabel: 'סמן כהושלם', onAction: () => store.updateItem(id, { status: 'completed' }) });
+      toast(`הגעת לסוף של ${quoted(item.title)}`, { tone: 'success', duration: 8000, actionLabel: 'סימון כהושלם', onAction: () => store.updateItem(id, { status: 'completed' }) });
     }
   },
   async bump(id) {
@@ -239,14 +240,14 @@ function toggleDone(kind, id) {
     if (!item) return;
     const next = item.status === 'completed' ? item.statusBefore ?? 'planned' : 'completed';
     store.updateItem(id, { status: next });
-    closeDone = toast(next === 'completed' ? `"${displayTitle(item)}" סומן כהושלם` : `"${displayTitle(item)}" חזר לסטטוס "${statusLabel(next, item.category)}"`,
+    closeDone = toast(next === 'completed' ? `${quoted(displayTitle(item))} סומן כהושלם` : `${quoted(displayTitle(item))} חזר לסטטוס "${statusLabel(next, item.category)}"`,
       { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
   } else {
     const before = state.starWars.find((t) => t.id === id);
     if (!before) return;
     store.toggleSwWatched(id);
     const watched = store.getState().starWars.find((t) => t.id === id)?.status === 'watched';
-    closeDone = toast(watched ? `"${before.title}" סומן כנצפה` : `"${before.title}" סומן כלא נצפה`, {
+    closeDone = toast(watched ? `${quoted(before.title)} סומן כנצפה` : `${quoted(before.title)} סומן כלא נצפה`, {
       tone: 'success', actionLabel: 'ביטול',
       onAction: () => store.revertStatus(before),
     });
@@ -261,7 +262,7 @@ async function addNew() {
   const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
   if (res?.action !== 'save') return;
   const item = store.addItem(res.data);
-  toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
+  toast(`${quoted(displayTitle(item))} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
 }
 
 const palette = createPalette({
@@ -324,7 +325,7 @@ document.addEventListener('keydown', (e) => {
     current.view.summonDragon();
     say('דרקון זומן. +30 חיים לכל הבקלוג.', '↑↑↓↓←→←→BA');
   } else {
-    say('הדרקון גר בנקודת השמירה. חזור לשם ונסה שוב.', '↑↑↓↓←→←→BA');
+    say('הדרקון גר בנקודת השמירה. כדאי לחזור לשם ולנסות שוב.', '↑↑↓↓←→←→BA');
   }
 });
 

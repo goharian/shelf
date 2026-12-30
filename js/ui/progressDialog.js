@@ -75,7 +75,7 @@ export function wireProgressFields(root, { getCategory, getTitle, seasons = null
     const marks = !differs && found.seasons?.length > 1
       ? `<div class="progf__seasons" role="group" aria-label="סיימתי עד סוף עונה"><span>סיימתי עד סוף עונה</span>${found.seasons.map((_, i) => `<button type="button" class="chip num" data-season-end="${i}">${i + 1}</button>`).join('')}</div>` : '';
     info.innerHTML = `<p><bdi>${esc(name)}${year ? ` (${year})` : ''}</bdi> · ${what} <button type="button" class="link-btn" data-refresh-found title="בדיקה אם נוספו פרקים ב-TVmaze">רענון</button>
-      ${differs ? `<button type="button" class="link-btn" data-use-found>להשתמש ב-${total}</button>` : ''}</p>${marks}`;
+      ${differs ? `· <button type="button" class="link-btn" data-use-found>להשתמש ב-${total}</button>` : ''}</p>${marks}`;
   }
   /** Fill in the number of episodes; a number the user typed is kept, with an offer to replace it. */
   async function lookup({ refresh = false } = {}) {

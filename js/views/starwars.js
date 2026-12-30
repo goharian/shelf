@@ -1,7 +1,7 @@
 import { SW_STATUSES } from '../data/constants.js';
 import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data/selectors.js';
 import { seasonsText } from '../data/episodes.js';
-import { esc, renderInto, debounce } from '../ui/dom.js';
+import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { askBeforeRemove, progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { swDialog } from '../ui/dialogs.js';
@@ -12,7 +12,7 @@ import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 const ui = { tab: 'all', query: '', filter: 'all' };
 
 const TABS = [
-  { id: 'all', label: 'הכל', hint: 'סדר יציאה' },
+  { id: 'all', label: 'הכול', hint: 'סדר יציאה' },
   { id: 'films', label: 'סרטים' },
   { id: 'series', label: 'סדרות ואנימציה' },
 ];
@@ -92,13 +92,13 @@ function row(t, n) {
         <h3 class="sw-item__title"><a href="#/i/${encodeURIComponent(t.id)}"><bdi>${esc(t.title)}</bdi></a></h3>
         <div class="sw-item__tags">${tags}</div>
         ${seasons}
-        ${t.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(t.notes)}</span></p>` : ''}
+        ${t.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="${textDir(t.notes)}">${esc(t.notes)}</span></p>` : ''}
       </div>
       <div class="sw-item__actions">
-        <button type="button" class="sw-btn sw-btn--watching" data-action="watching" data-id="${id}" data-focus-key="watching-${id}" aria-pressed="${watching}" title="${watching ? 'הפסקת סימון צפייה' : 'סמן שאני צופה עכשיו'}">
+        <button type="button" class="sw-btn sw-btn--watching" data-action="watching" data-id="${id}" data-focus-key="watching-${id}" aria-pressed="${watching}" title="${watching ? 'הפסקת סימון צפייה' : 'סימון שזה בצפייה עכשיו'}">
           ${icon('play', { size: 14 })}<span>צופה</span>
         </button>
-        <button type="button" class="sw-btn sw-btn--watched" data-action="watched" data-id="${id}" data-focus-key="watched-${id}" aria-pressed="${watched}" title="${watched ? 'ביטול סימון נצפה' : 'סמן כנצפה'}">
+        <button type="button" class="sw-btn sw-btn--watched" data-action="watched" data-id="${id}" data-focus-key="watched-${id}" aria-pressed="${watched}" title="${watched ? 'ביטול סימון נצפה' : 'סימון כנצפה'}">
           ${icon('check', { size: 14 })}<span>נצפה</span>
         </button>
         <span class="sw-item__tools">
@@ -161,7 +161,7 @@ export function mountStarWars(root, { store, openEntity, toggleDone }) {
         const res = await swDialog({ defaultFormat: ui.tab === 'series' ? 'series' : 'film' });
         if (res?.action === 'save') {
           const t = store.addSwTitle({ ...res.data, seasons: Array(res.data.format === 'series' ? res.data.seasonCount : 1).fill(false) });
-          toast(`"${t.title}" נוסף לרשימה`, { tone: 'success' });
+          toast(`${quoted(t.title)} נוסף לרשימה`, { tone: 'success' });
         }
         break;
       }
@@ -178,13 +178,13 @@ export function mountStarWars(root, { store, openEntity, toggleDone }) {
     if (!t) return;
     const res = await swDialog({ title: t });
     if (res?.action === 'save') {
-      if (!store.updateSwTitle(id, res.data)) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+      if (!store.updateSwTitle(id, res.data)) toast('הפריט הוסר בינתיים במכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
     } else if (res?.action === 'delete') remove(id);
   }
 
   function remove(id) {
     const out = store.removeSwTitle(id);
-    if (out) toast(`"${out.removed.title}" הוסר`, { actionLabel: 'ביטול', onAction: () => store.restoreSwTitle(out.removed, out.index) });
+    if (out) toast(`${quoted(out.removed.title)} הוסר`, { actionLabel: 'ביטול', onAction: () => store.restoreSwTitle(out.removed, out.index) });
   }
 
   function onChange(e) {

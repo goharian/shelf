@@ -63,7 +63,10 @@ export function countdown({ date, precision }) {
   if (n < 0) return 'יצא';
   if (n < 3) return ['היום', 'מחר', 'מחרתיים'][n];
   if (n <= 60) return `בעוד ${n} ימים`;
-  return n < 700 ? `בעוד כ-${Math.round(n / 30.4)} חודשים` : `בעוד כ-${Math.round(n / 182.5) / 2} שנים`;
+  const months = Math.round(n / 30.4);
+  if (n < 700) return months === 2 ? 'בעוד כחודשיים' : months === 12 ? 'בעוד כשנה' : `בעוד כ-${months} חודשים`;
+  const years = Math.round(n / 182.5) / 2;
+  return years === 2 ? 'בעוד כשנתיים' : `בעוד כ-${years} שנים`;
 }
 
 export const isOut = (release) => daysUntil(release.date) <= (release.precision === 'day' ? 0 : -1);

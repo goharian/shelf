@@ -199,6 +199,8 @@ bdi { unicode-bidi: isolate; }
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
 }
 .input::placeholder { color: var(--text-3); }
+/* An empty field with dir="auto" counts as English, but its hint is in Hebrew. */
+:is(input, textarea)[dir="auto"]:placeholder-shown { direction: rtl; }
 .input:hover { border-color: var(--line-3); }
 .input:focus { outline: none; border-color: rgba(233, 199, 123, 0.55); box-shadow: 0 0 0 3px rgba(233, 199, 123, 0.12); }
 textarea.input { height: auto; padding: 11px 14px; resize: vertical; min-height: 84px; line-height: 1.6; }

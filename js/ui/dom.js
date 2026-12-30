@@ -3,6 +3,15 @@
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
+/** A name in quotes inside a sentence. The invisible isolates keep an English name whole, brackets and marks included, in Hebrew text. */
+export const quoted = (name) => `"\u2068${name}\u2069"`;
+
+/** The direction of a text that may mix languages: a Hebrew text that opens with an English name is still Hebrew (dir="auto" looks only at the first letter). */
+export function textDir(text) {
+  const count = (re) => (String(text ?? '').match(re) ?? []).length;
+  return count(/[א-ת]/g) * 3 >= count(/[a-z]/gi) ? 'rtl' : 'ltr';
+}
+
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 

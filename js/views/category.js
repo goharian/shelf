@@ -3,7 +3,7 @@ import { TINT } from '../pixel/theme.js';
 import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES, statusLabel } from '../data/constants.js';
 import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
-import { esc, renderInto, debounce } from '../ui/dom.js';
+import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { askBeforeRemove, statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
@@ -67,7 +67,7 @@ function shell(cat, ui) {
 const doneButton = (item) => {
   const done = item.status === 'completed';
   return `<button type="button" class="tile__done" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="done-${esc(item.id)}"
-        aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
+        aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סימון כהושלם'}">
         <i>${icon('check', { size: 14 })}</i><span>${statusLabel(item.status, item.category)}</span>
       </button>`;
 };
@@ -77,7 +77,7 @@ function timeBadge(item, media) {
   const t = item.status === 'completed' || item.status === 'abandoned' ? null : itemTime(item, media);
   if (!t || t.left <= 0) return '';
   const started = t.left < t.total;
-  return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? '~' : ''}${timeText(item.category, t)}</span>`;
+  return `<span class="time-badge" title="${started ? 'נשאר' : 'משך'}${t.rough ? ' · הערכה גסה, אפשר לדייק בעריכה' : ''}">${icon('hourglass', { size: 12 })}${t.rough ? 'כ-' : ''}${timeText(item.category, t)}</span>`;
 }
 
 /** Not out yet: when it comes. */
@@ -137,10 +137,10 @@ function itemRow(item, i, media, news) {
           ${seasonBadge(item, news)}
         </div>
         ${progressLine(item)}
-        ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="auto">${esc(item.notes)}</span></p>` : ''}
+        ${item.notes ? `<p class="item__notes">${icon('notes', { size: 13 })}<span dir="${textDir(item.notes)}">${esc(item.notes)}</span></p>` : ''}
       </div>
       <div class="sw-item__actions">
-        <button type="button" class="sw-btn sw-btn--watched" data-action="toggle-done" data-id="${id}" data-focus-key="done-${id}" aria-pressed="${done}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
+        <button type="button" class="sw-btn sw-btn--watched" data-action="toggle-done" data-id="${id}" data-focus-key="done-${id}" aria-pressed="${done}" title="${done ? 'ביטול סימון' : 'סימון כהושלם'}">
           ${icon('check', { size: 14 })}<span>הושלם</span>
         </button>
         <span class="sw-item__tools">
@@ -199,7 +199,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     const res = await itemDialog({ item, current: () => store.getState().items.find((i) => i.id === id), media: store.getState().media, releases: releases.list() });
     if (res?.action === 'save') {
       const updated = store.updateItem(id, res.data);
-      if (!updated) toast('הפריט הוסר בינתיים ממכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
+      if (!updated) toast('הפריט הוסר בינתיים במכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
       else if (updated.category !== cat.id) toast(`הועבר ל${CATEGORY_MAP[updated.category].label}`, { tone: 'success' });
     } else if (res?.action === 'delete') {
       remove(id);
@@ -211,7 +211,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   function remove(id) {
     const out = store.removeItem(id);
     if (!out) return;
-    toast(`"${displayTitle(out.removed)}" הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
+    toast(`${quoted(displayTitle(out.removed))} הוסר מהרשימה`, { actionLabel: 'ביטול', onAction: () => store.restoreItem(out.removed, out.index) });
   }
 
   function clearFilters() {
@@ -232,7 +232,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
       const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        const name = `"${displayTitle(item)}"`;
+        const name = quoted(displayTitle(item));
         const hidden = item.category === cat.id && !filterItems([item], { ...ui, category: cat.id }).length;
         if (hidden) toast(`${name} נוסף, אבל הסינון מסתיר אותו`, { tone: 'success', actionLabel: 'ניקוי סינון', onAction: () => { if (!gone) clearFilters(); } });
         else toast(`${name} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });

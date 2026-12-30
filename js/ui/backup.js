@@ -2,6 +2,7 @@
 
 import { confirmDialog } from './dialogs.js';
 import { toast } from './toast.js';
+import { quoted } from './dom.js';
 
 export function exportBackup(store) {
   const blob = new Blob([store.exportData()], { type: 'application/json' });
@@ -27,14 +28,14 @@ export function importBackup(store, input) {
       const count = next.items.length + next.starWars.length;
       const ok = await confirmDialog({
         title: 'לשחזר מהגיבוי?',
-        message: `הקובץ "${file.name}" מכיל ${count} פריטים. הרשימה הנוכחית תוחלף בתוכן הגיבוי. במכשירים מסונכרנים זה יקרה בכולם, גם במה שעוד לא הספיק להסתנכרן מהם.`,
+        message: `הקובץ ${quoted(file.name)} מכיל ${count === 1 ? 'פריט אחד' : `${count} פריטים`}. הרשימה הנוכחית תוחלף בתוכן הגיבוי. במכשירים מסונכרנים זה יקרה בכולם, גם במה שעוד לא הספיק להסתנכרן מהם.`,
         confirmLabel: 'שחזור',
       });
       if (!ok) return;
       store.applyBackup(next);
       toast('הנתונים שוחזרו מהגיבוי', { tone: 'success' });
     } catch (err) {
-      toast(err.message || 'הייבוא נכשל', { tone: 'error' });
+      toast(err.message || 'השחזור נכשל', { tone: 'error' });
     }
   };
   input.click();
@@ -43,7 +44,7 @@ export function importBackup(store, input) {
 export async function resetData(store) {
   const ok = await confirmDialog({
     title: 'לאפס את כל הנתונים?',
-    message: 'כל הפריטים וההתקדמות יימחקו, והרשימה תהיה ריקה. במכשירים מסונכרנים זה יקרה בכולם. מומלץ לייצא גיבוי לפני כן.',
+    message: 'כל הפריטים וההתקדמות יימחקו, והרשימה תהיה ריקה. במכשירים מסונכרנים זה יקרה בכולם. מומלץ להוריד גיבוי לפני כן.',
     confirmLabel: 'איפוס',
     danger: true,
   });

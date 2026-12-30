@@ -32,9 +32,9 @@ export function franchiseCard(state, w, on = true) {
   return `<a class="wcard ${on ? '' : 'wcard--off'}" href="${franchiseHref(w.id)}" style="--tint:${TINT[w.id]}" data-world="${w.id}">
       <span class="wcard__scene"><canvas data-diorama="${w.id}" aria-hidden="true"></canvas></span>
       <span class="wcard__body">
-        <span class="wcard__head">${worldLogo(w.id)}<span class="wcard__title">${w.label}</span><span class="wcard__pct ${on ? 'num' : ''}">${on ? `${s.percent}%` : 'עוד לא ברשימה שלי'}</span></span>
+        <span class="wcard__head">${worldLogo(w.id)}<span class="wcard__title">${w.label}</span>${on ? `<span class="wcard__pct num">${s.percent}%</span>` : ''}</span>
         ${on ? segBar(s.percent) : `<span class="wcard__ext">${w.about}</span>`}
-        <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'הושלמו' : 'כותרים'}</span>
+        <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'הושלמו' : 'כותרים'}</span>${on ? '' : '<span>עוד לא ברשימה שלי</span>'}
           ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> בתהליך</span>` : ''}</span>
       </span>
     </a>`;
@@ -116,7 +116,7 @@ export function mountFranchise(root, { store, params, progress }) {
     <div class="reveal" data-ref="next"></div>
     <div class="toolbar fr-toolbar">
       <div class="tabs fr-types" role="group" aria-label="סוג">
-        ${[{ id: 'all', label: 'הכל' }, ...parts].map((p) => `<button type="button" class="tab" data-action="type" data-type="${p.id}">${p.label}<span class="tab__count"></span></button>`).join('')}
+        ${[{ id: 'all', label: 'הכול' }, ...parts].map((p) => `<button type="button" class="tab" data-action="type" data-type="${p.id}">${p.label}<span class="tab__count"></span></button>`).join('')}
       </div>
       ${orders.length > 1 ? `<div class="tabs" role="group" aria-label="סדר">
         ${orders.map(([id, label]) => `<button type="button" class="tab" data-action="order" data-order="${id}">${label}</button>`).join('')}

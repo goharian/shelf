@@ -7,7 +7,7 @@ import { titleOf } from '../data/franchises.js';
 import { plain } from '../data/wiki.js';
 import { buildSoon, byDate, countdown, dateLabel, highlights, isOut, monthName, tabsOf, timeline, toItem, RELEASE_TYPES } from '../data/releases.js';
 import { moveKey, moveKind, moveLabel, moveOf, recentMoves } from '../data/moves.js';
-import { esc, renderInto, debounce, prefersReducedMotion } from '../ui/dom.js';
+import { esc, renderInto, debounce, prefersReducedMotion, quoted } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { poster, hydratePosters } from '../ui/components.js';
 import { itemDialog, openDialog } from '../ui/dialogs.js';
@@ -132,7 +132,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
       html = ui.mine && !q ? '<p class="soon__msg">עוד לא בחרת למה לחכות. לחיצה על ה-+ שליד כותר מוסיפה אותו לכאן.</p>'
         : data.all.length ? emptyScene('search', '<button type="button" class="btn btn--ghost" data-action="clear">ניקוי סינון</button>') + add
           : status === 'loading' ? '<p class="soon__msg"><span class="spinner"></span>טוען את הרשימה…</p>'
-            : '<p class="soon__msg">לא הצלחתי לטעון את הרשימה. <button type="button" class="link-btn" data-action="retry">לנסות שוב</button></p>';
+            : '<p class="soon__msg">לא הצלחנו לטעון את הרשימה. <button type="button" class="link-btn" data-action="retry">לנסות שוב</button></p>';
     }
     stopEmpty();
     renderInto(ref('list'), html);
@@ -244,7 +244,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
     else if (action === 'retry') { el.disabled = true; releases.refresh({ force: true }); }
     else if (action === 'add') {
       const res = await itemDialog({ category: ui.type === 'all' ? 'games' : ui.type, status: 'future', media: store.getState().media, releases: releases.list(), items: store.getState().items });
-      if (res?.action === 'save') { const item = store.addItem(res.data); toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' }); }
+      if (res?.action === 'save') { const item = store.addItem(res.data); toast(`${quoted(displayTitle(item))} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' }); }
     }
   }
   const onSearch = debounce((v) => { ui.query = v; renderList(); }, 150);
@@ -277,18 +277,18 @@ export function waitFor(store, { all, mine }, key) {
   const r = [...all, ...mine].find((e) => e.key === key)?.source;
   if (!r) return;
   const item = store.addItem(toItem(r));
-  toast(`"${r.title}" נוסף ל${CATEGORY_MAP[r.type].label} כ"עתידי"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
+  toast(`${quoted(r.title)} נוסף ל${CATEGORY_MAP[r.type].label} כ"עתידי"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
 }
 export function moveOut(store, id) {
   const item = store.updateItem(id, { status: 'planned' });
-  if (item) toast(`"${displayTitle(item)}" עבר ל"בתכנון"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'future' }) });
+  if (item) toast(`${quoted(displayTitle(item))} עבר ל"בתכנון"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'future' }) });
 }
 
 function outRows(list) {
   return `<ul class="soonbox__list px-frame soonbox">${list.map((e) => `<li style="--tint:${TINT[e.type]}">
       ${poster(e.item)}
       <a class="soonbox__main" href="#/c/${e.item.category}" data-action="open" data-cat="${e.item.category}" data-id="${esc(e.item.id)}"><b><bdi>${esc(displayTitle({ category: e.type, title: e.title }))}</bdi></b><span>יצא ב-${dateLabel(e.release)}</span></a>
-      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="release-out" data-id="${esc(e.item.id)}">להעביר לבתכנון</button></li>`).join('')}</ul>`;
+      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="release-out" data-id="${esc(e.item.id)}">להעביר ל"בתכנון"</button></li>`).join('')}</ul>`;
 }
 
 /** The dashboard's block: what just came out, and one row of posters: first what is waited for, then the best known. */

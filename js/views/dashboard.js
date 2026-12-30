@@ -4,7 +4,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, SW_STATUSES, statusLabel } from '../data/constants.js';
 import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey } from '../data/selectors.js';
-import { esc, renderInto } from '../ui/dom.js';
+import { esc, renderInto, quoted, textDir } from '../ui/dom.js';
 import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
 import { icon } from '../ui/icons.js';
@@ -29,11 +29,17 @@ const NOTE_KEY = 'shelf.syncnote.off';
 const HUD_IMG = {};
 const hudImg = (k) => (HUD_IMG[k] ??= spriteURL(S.HUD[k].rows, S.HUD[k].pal, 2));
 
+const yearsText = (years) => {
+  const n = years.toFixed(1);
+  return n === '1.0' ? 'בערך שנה' : n === '2.0' ? 'בערך שנתיים' : `בערך <span class="num">${n}</span> שנים`;
+};
+
 function hudHTML(state) {
   const s = overallStats(state);
   const SEG = 40;
   const lit = Math.round((s.percent / 100) * SEG);
   const level = levelOf(s.completed);
+  const left = Math.max(0, level * 5 - s.completed);
   const t = summary(evaluate(state));
   const slot = (img, value, label, cls = '') => `
     <div class="slot ${cls}" title="${label}"><span class="slot__icon"><img src="${img}" alt=""></span>
@@ -47,7 +53,7 @@ function hudHTML(state) {
       </div>
       <div class="xp__bar" role="progressbar" aria-valuenow="${s.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות כללית">
         ${Array.from({ length: SEG }, (_, i) => `<i class="${i < lit ? 'on' : ''}"></i>`).join('')}</div>
-      <p class="xp__hint">עוד ${Math.max(0, level * 5 - s.completed)} השלמות לרמה הבאה
+      <p class="xp__hint">${left === 1 ? 'עוד השלמה אחת' : `עוד ${left} השלמות`} לרמה הבאה
         <a class="xp__trophies" href="#/trophies"><img src="${trophyIcon('gold', t.unlocked > 0, 1)}" alt="" width="12" height="12"><span class="num">${t.unlocked}/${t.total}</span> גביעים · ${t.rank.name}</a></p>
     </div>
     <div class="slots">
@@ -75,12 +81,12 @@ function questHTML(state, { order = [], all = false } = {}) {
   const rows = (all ? list : list.slice(0, QUESTS)).map((e) => {
     const cat = CATEGORY_MAP[e.category];
     const status = e.kind === 'sw' ? SW_LABEL.watching : statusLabel(e.status, e.category);
-    const doneLabel = e.kind === 'sw' ? 'נצפה' : 'הושלם';
+    const doneLabel = 'סיימתי'; // what the button does; "completed" next to "in progress" read like a status
     return `<li class="quest__row" style="--tint:${TINT[e.category]}">
       <a class="quest__poster" href="#/i/${encodeURIComponent(e.id)}" tabindex="-1" aria-hidden="true">${poster(e)}</a>
       <div class="quest__main"><a class="quest__text" href="#/i/${encodeURIComponent(e.id)}" data-action="open" data-cat="${e.category}" data-id="${esc(e.id)}">
         <span class="quest__title"><bdi>${esc(displayTitle(e))}</bdi></span>
-        <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label}${seasonsTag(e, state.media, 'quest__seasons')}${e.kind === 'sw' && e.format === 'series' && e.seasons.length === 1 ? ' · עונה אחת' : ''} · ${status}${e.notes ? ` · <i dir="auto">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
+        <span class="quest__sub"><img src="${pixelIcon(e.category, 1)}" alt="" width="9" height="9"> ${cat.label}${seasonsTag(e, state.media, 'quest__seasons')}${e.kind === 'sw' && e.format === 'series' && e.seasons.length === 1 ? ' · עונה אחת' : ''} · ${status}${e.notes ? ` · <i dir="${textDir(e.notes)}">${esc(e.notes.slice(0, 40))}</i>` : ''}</span>
       </a>${e.kind === 'sw' ? seasonLine(e) : progressLine(e, { words: true })}
       <span class="quest__act">${next ? `<button type="button" class="px-btn px-btn--sm" data-action="quest-start" data-id="${esc(e.id)}" data-focus-key="start-${esc(e.id)}" aria-label="מתחילים: ${esc(displayTitle(e))}">${icon('play', { size: 14 })} מתחילים</button>` : `<button type="button" class="px-btn px-btn--sm" data-action="quest-done" data-kind="${e.kind}" data-id="${esc(e.id)}" aria-label="${doneLabel}: ${esc(displayTitle(e))}">${icon('check', { size: 14 })} ${doneLabel}</button>`}</span></div>
     </li>`;
@@ -126,7 +132,7 @@ function timeHTML(state) {
   return `<div class="timebox px-frame">
       <div class="timebox__sum">
         <img src="${spriteURL(HOURGLASS.rows, HOURGLASS.pal, 4)}" alt="" width="36" height="40">
-        <p><span>נשארו בבקלוג בערך</span><b><span class="num">${hours.toLocaleString('en-US')}</span> שעות</b><small>שעה ביום זה ${hours >= 365 ? `בערך <span class="num">${(hours / 365).toFixed(1)}</span> שנים` : `<span class="num">${hours}</span> ימים`}</small></p>
+        <p><span>נשארו בבקלוג בערך</span><b><span class="num">${hours.toLocaleString('en-US')}</span> שעות</b><small>שעה ביום זה ${hours >= 365 ? yearsText(hours / 365) : `<span class="num">${hours}</span> ימים`}</small></p>
       </div>
       <ul class="timebox__worlds">${t.worlds.map((w) => `<li><a href="${href(w.id)}" style="--tint:${TINT[w.id]}">
         <img src="${pixelIcon(w.id)}" alt="" width="18" height="18"><span>${CATEGORY_MAP[w.id].label}</span>${segBar(Math.max(4, (w.left / max) * 100), 24)}<span class="timebox__h">${formatTime(w.left)}</span></a></li>`).join('')}</ul>
@@ -135,9 +141,10 @@ function timeHTML(state) {
 }
 
 function cardMeta(s, id) {
-  const unit = id === 'starwars' ? 'כותרים' : 'פריטים';
+  const one = s.completed === 1;
+  const unit = id === 'starwars' ? 'כותרים' : s.total === 1 ? 'פריט' : 'פריטים';
   return `<span><b class="num">${s.total}</b> ${unit}</span>
-    <span class="dot-done"><b class="num">${s.completed}</b> ${id === 'starwars' ? 'נצפו' : 'הושלמו'}</span>
+    <span class="dot-done"><b class="num">${s.completed}</b> ${id === 'starwars' ? (one ? 'נצפה' : 'נצפו') : one ? 'הושלם' : 'הושלמו'}</span>
     ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> ${id === 'starwars' ? 'בצפייה' : 'בתהליך'}</span>` : ''}`;
 }
 
@@ -277,7 +284,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   const world = mountWorld(ref('world'), {
     onEgg(kind) {
       if (kind === 'fire') say('נקודת שמירה. ההתקדמות נשמרה.', 'מדורה');
-      if (kind === 'chest') say('זו לא הייתה תיבה. היא מימיק. בפעם הבאה תבדוק פעמיים.', 'תיבה?');
+      if (kind === 'chest') say('זו לא הייתה תיבה. היא מימיק. בפעם הבאה כדאי לבדוק פעמיים.', 'תיבה?');
       if (kind === 'hole') say(`ליד החור השחור, שעה אחת שווה שבע שנים. כאן הבקלוג חיכה רק <b class="num">${days}</b> ימים.`, 'אופק אירועים');
     },
   });
@@ -293,7 +300,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
+        toast(`${quoted(displayTitle(item))} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
       }
     } else if (action === 'pick') {
       pick?.();
@@ -312,7 +319,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       const item = store.getState().items.find((i) => i.id === el.dataset.id);
       if (!item) return;
       store.updateItem(item.id, { status: 'in_progress' });
-      toast(`"${displayTitle(item)}" בתהליך`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
+      toast(`${quoted(displayTitle(item))} בתהליך`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
     } else if (action === 'wait') {
       waitFor(store, buildSoon(store.getState(), releases.list()), el.dataset.id);
     } else if (action === 'release-out') {

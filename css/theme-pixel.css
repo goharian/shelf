@@ -1102,7 +1102,6 @@ a.tile__cover, span.tile__cover { display: block; }
 .pagehead__about { margin: 0; color: var(--text-2); font-size: 14.5px; line-height: 1.6; max-width: 62ch; }
 .block__more { margin-inline-start: auto; color: var(--text-2); font-size: 13.5px; text-decoration: underline; text-underline-offset: 4px; }
 .block__more:hover { color: var(--text); }
-.wcard--off .wcard__pct { font-size: 12.5px; color: var(--text-3); }
 .sw-progress:has(.fr-bonus) { flex-direction: column; align-items: stretch; gap: 14px; }
 .sw-progress__meters--fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .sw-meter .sw-meter__label .icon { color: var(--mc); }
@@ -1213,6 +1212,7 @@ a.tile__cover, span.tile__cover { display: block; }
   .world__title h1 { font-size: 21px; }
 
   .pagetop .pagehead { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; padding: 10px 12px; }
+  .pagetop .pagehead.hallhead { grid-template-columns: minmax(0, 1fr); }
   .pagetop .pagehead__id { gap: 10px; }
   .pagetop .pagehead .eyebrow { display: none; }
   .pagetop .pagehead .page-title { font-size: 23px; }
@@ -1287,7 +1287,7 @@ a.tile__cover, span.tile__cover { display: block; }
   .ipage__world, .link-btn { min-height: 36px; align-items: center; }
   .rate span { min-height: 40px; }
   .choice span { min-height: 44px; }
-  .palette__close .kbd { display: none; }
+  .palette__close .kbd, .cmd .kbd, .cmdk-btn__keys { display: none; } /* no keyboard on a phone */
   .palette__close .icon { display: block; }
   .rcard__btn { position: relative; }
   .rcard__btn::after { content: ''; position: absolute; inset: -7px; }

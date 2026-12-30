@@ -58,8 +58,8 @@ export function createPalette({ store, actions }) {
       { group: 'פעולות', label: 'מה עכשיו? הגרלת ההרפתקה הבאה', keywords: 'random pick roll dice הגרלה מה עכשיו', iconHtml: icon('sparkle', { size: 16 }), kbd: 'R', run: actions.pick },
       { group: 'פעולות', label: 'קיצורי מקלדת', keywords: 'shortcuts keyboard help', iconHtml: icon('help', { size: 16 }), kbd: '?', run: actions.showShortcuts },
       { group: 'פעולות', label: 'סנכרון בין מכשירים', keywords: 'sync google cloud login התחברות טלפון', iconHtml: icon('cloud', { size: 16 }), run: actions.openSync },
-      { group: 'פעולות', label: 'ייצוא גיבוי ל-JSON', keywords: 'export backup', iconHtml: icon('download', { size: 16 }), run: actions.exportData },
-      { group: 'פעולות', label: 'ייבוא מגיבוי', keywords: 'import restore', iconHtml: icon('upload', { size: 16 }), run: actions.importData },
+      { group: 'פעולות', label: 'הורדת גיבוי', keywords: 'export backup json ייצוא', iconHtml: icon('download', { size: 16 }), run: actions.exportData },
+      { group: 'פעולות', label: 'שחזור מגיבוי', keywords: 'import restore json ייבוא', iconHtml: icon('upload', { size: 16 }), run: actions.importData },
       { group: 'פעולות', label: 'איפוס הרשימה', keywords: 'reset', iconHtml: icon('reset', { size: 16 }), run: actions.resetData },
     ];
     return [...nav, ...act];

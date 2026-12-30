@@ -299,7 +299,7 @@ export function createHall(getData) {
       {
         label: 'דרקון',
         rect: (g) => [g.dragon[0], g.dragon[1] - 2, 24, 12],
-        hit: (st) => { st.wake = 22; return ['אל תעיר דרקון ישן. הוא שומר על האוצר שלך.', 'דרקון']; },
+        hit: (st) => { st.wake = 22; return ['לא מעירים דרקון ישן. הוא שומר על האוצר שלך.', 'דרקון']; },
       },
       {
         label: 'תיבה',

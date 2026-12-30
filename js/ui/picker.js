@@ -7,7 +7,7 @@ import { CATEGORIES, CATEGORY_MAP, PRIORITY_MAP } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
 import { openDialog } from './dialogs.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
-import { esc } from './dom.js';
+import { esc, quoted } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
 import { toast } from './toast.js';
@@ -60,7 +60,7 @@ export function openPicker({ store, scope = 'all', onOpen }) {
   const html = `
     <div class="modal__card picker">
       <header class="modal__head">
-        <div><h2 class="modal__title">מה עכשיו?</h2><p class="modal__sub">תן לגורל לבחור את ההרפתקה הבאה. עדיפות גבוהה מקבלת יותר כרטיסים.</p></div>
+        <div><h2 class="modal__title">מה עכשיו?</h2><p class="modal__sub">נותנים לגורל לבחור את ההרפתקה הבאה. עדיפות גבוהה מקבלת יותר כרטיסים.</p></div>
         <button type="button" class="icon-btn" data-dialog="close" aria-label="סגירה">${icon('x')}</button>
       </header>
       <div class="modal__body">
@@ -78,10 +78,10 @@ export function openPicker({ store, scope = 'all', onOpen }) {
         <p class="picker__result" data-ref="result" aria-live="polite"></p>
       </div>
       <footer class="modal__foot">
-        <button type="button" class="btn" data-pick="spin"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>משוך!</span></button>
+        <button type="button" class="btn" data-pick="spin"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מגרילים!</span></button>
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-pick="open" disabled>פתיחה</button>
-        <button type="button" class="btn btn--primary" data-pick="start" disabled>יאללה, מתחיל</button>
+        <button type="button" class="btn btn--primary" data-pick="start" disabled>יאללה, מתחילים</button>
       </footer>
     </div>`;
 
@@ -156,7 +156,7 @@ export function openPicker({ store, scope = 'all', onOpen }) {
           picked = null;
           result.textContent = '';
           btn('open').disabled = true; btn('start').disabled = true;
-          btn('spin').querySelector('span').textContent = 'משוך!';
+          btn('spin').querySelector('span').textContent = 'מגרילים!';
           idle();
           return;
         }
@@ -177,9 +177,9 @@ export function openPicker({ store, scope = 'all', onOpen }) {
 function start(store, x) {
   if (x.kind === 'sw') {
     store.toggleSwWatching(x.id);
-    toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.toggleSwWatching(x.id) });
+    toast(`יצאת להרפתקה: ${quoted(displayTitle(x))}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.toggleSwWatching(x.id) });
     return;
   }
   store.updateItem(x.id, { status: 'in_progress' });
-  toast(`יצאת להרפתקה: "${displayTitle(x)}"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(x) });
+  toast(`יצאת להרפתקה: ${quoted(displayTitle(x))}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(x) });
 }

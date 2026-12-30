@@ -281,7 +281,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           <div class="segmented">${priorityChips}</div>
         </fieldset>
         <fieldset class="field">
-          <legend class="field__label">דירוג <span class="muted">· אופציונלי, 1–10</span></legend>
+          <legend class="field__label">דירוג <span class="muted">· אופציונלי, מ-1 עד 10</span></legend>
           <div class="rate-row">${ratingChips}</div>
         </fieldset>
         <label class="field">
@@ -366,7 +366,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       const hoursField = d.querySelector('[data-hours-field]');
       const paintHours = () => {
         const t = itemTime({ category: category.value, title: fullTitle(d), progress: progress.read() }, media);
-        hoursField.querySelector('[data-hours-auto]').textContent = category.value === 'albums' && t?.rough ? '· ריק = האורך יימצא לבד לפי השירים' : t ? `· ריק = הערכה אוטומטית (${t.rough ? '~' : ''}${timeText(category.value, { ...t, left: t.total })})` : '· אופציונלי';
+        hoursField.querySelector('[data-hours-auto]').textContent = category.value === 'albums' && t?.rough ? '· ריק = האורך יימצא לבד לפי השירים' : t ? `· ריק = הערכה אוטומטית (${t.rough ? 'כ-' : ''}${timeText(category.value, { ...t, left: t.total })})` : '· אופציונלי';
       };
       d.querySelector('[name=title]').addEventListener('input', paintHours);
       slot.addEventListener('input', paintHours);
