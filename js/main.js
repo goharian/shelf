@@ -218,7 +218,6 @@ document.addEventListener('click', (e) => {
     case 'quick-add': addNew(); break;
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
-    case 'export': exportBackup(store); break;
     case 'skip': el.view.focus(); break;
     case 'install': setNavOpen(false); installApp(); break;
     case 'update': setNavOpen(false); checkNow(); break;
