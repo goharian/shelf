@@ -112,7 +112,7 @@ export function normalizeState(raw) {
     items,
     starWars,
     media: normalizeMedia(raw.media, { items, starWars }), // posters and episode counts found online
-    worlds: normalizeWorlds(raw.worlds), // franchises the user turned on
+    worlds: normalizeWorlds(raw.worlds), // franchises and optional lists the user turned on
     updatedAt: str(raw.updatedAt, 40) || new Date().toISOString(),
     // Sync metadata. `deleted` remembers removals (id → time) so another device doesn't bring them back;
     // `epoch` changes on reset/import, which replace the data everywhere instead of merging.

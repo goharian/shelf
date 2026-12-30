@@ -2,9 +2,9 @@
 // It only reads state and calls the callbacks it's given, so it holds no app logic of its own.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, statusLabel } from '../data/constants.js';
-import { matchesQuery, sortSwByRelease, swTitles } from '../data/selectors.js';
-import { FRANCHISES, franchiseHref } from '../data/franchises.js';
+import { CATEGORY_MAP, MARVEL_URL, statusLabel } from '../data/constants.js';
+import { matchesQuery, shownCategories, sortSwByRelease, swTitles } from '../data/selectors.js';
+import { FRANCHISES, franchiseHref, isListOn } from '../data/franchises.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
@@ -37,10 +37,10 @@ export function createPalette({ store, actions }) {
   let shown = [];
   let active = 0;
 
-  function staticEntries() {
+  function staticEntries(state) {
     const nav = [
       { group: 'ניווט', label: 'נקודת השמירה', keywords: 'dashboard לוח בקרה', iconHtml: icon('grid', { size: 16 }), kbd: '0', run: () => { location.hash = '#/'; } },
-      ...CATEGORIES.map((c, i) => ({
+      ...shownCategories(state).map((c, i) => ({
         group: 'ניווט', label: c.label, keywords: c.id, kbd: String(i + 1),
         iconHtml: `<span style="color:${c.color}">${icon(c.icon, { size: 16 })}</span>`,
         run: () => { location.hash = href(c.id); },
@@ -56,6 +56,7 @@ export function createPalette({ store, actions }) {
     const act = [
       { group: 'פעולות', label: 'פריט חדש', keywords: 'add new הוספה', iconHtml: icon('plus', { size: 16 }), kbd: 'N', run: actions.add },
       { group: 'פעולות', label: 'מה עכשיו? הגרלת ההרפתקה הבאה', keywords: 'random pick roll dice הגרלה מה עכשיו', iconHtml: icon('sparkle', { size: 16 }), kbd: 'R', run: actions.pick },
+      { group: 'פעולות', label: 'הרשימות שלי: הוספה והסרה', keywords: 'lists albums podcasts אלבומים פודקאסטים פודקסטים מוזיקה רשימות', iconHtml: icon('grid', { size: 16 }), run: actions.lists },
       { group: 'פעולות', label: 'קיצורי מקלדת', keywords: 'shortcuts keyboard help', iconHtml: icon('help', { size: 16 }), kbd: '?', run: actions.showShortcuts },
       { group: 'פעולות', label: 'סנכרון בין מכשירים', keywords: 'sync google cloud login התחברות טלפון', iconHtml: icon('cloud', { size: 16 }), run: actions.openSync },
       { group: 'פעולות', label: 'הורדת גיבוי', keywords: 'export backup json ייצוא', iconHtml: icon('download', { size: 16 }), run: actions.exportData },
@@ -66,7 +67,7 @@ export function createPalette({ store, actions }) {
   }
 
   function itemEntries(state) {
-    const items = state.items.map((i) => ({
+    const items = state.items.filter((i) => isListOn(state, i.category)).map((i) => ({
       group: 'פריטים', entity: i, label: displayTitle(i), kind: 'item',
       meta: `${CATEGORY_MAP[i.category].label} · ${statusLabel(i.status, i.category)}`,
       active: i.status === 'in_progress', done: i.status === 'completed',
@@ -153,7 +154,7 @@ export function createPalette({ store, actions }) {
 
   function open() {
     if (dialog) return;
-    entries = [...staticEntries(), ...itemEntries(store.getState())];
+    entries = [...staticEntries(store.getState()), ...itemEntries(store.getState())];
     active = 0;
     dialog = document.createElement('dialog');
     dialog.className = 'palette';

@@ -2,8 +2,8 @@
 // across devices and after a backup import. Unlock dates come from the completion timestamps.
 
 import { CATEGORIES, ITEM_CATEGORIES } from './constants.js';
-import { swSection, swTitles, overallStats } from './selectors.js';
-import { FRANCHISES, isWorldOn, worldTitles } from './franchises.js';
+import { listItems, swSection, swTitles, overallStats } from './selectors.js';
+import { FRANCHISES, isListOn, isWorldOn, worldTitles } from './franchises.js';
 
 export const TIERS = {
   bronze:    { label: 'ארד',  points: 10,  color: '#d08a4e' },
@@ -78,7 +78,8 @@ const swDone = (t) => t.status === 'watched';
 
 const isDone = (x) => itemDone(x) || swDone(x);
 const ENDGAME_MIN = 25;
-const backlog = (s) => [...s.items.filter((i) => i.status !== 'abandoned'), ...swTitles(s)];
+const TOUR = ITEM_CATEGORIES.filter((c) => !c.optional);
+const backlog = (s) => [...listItems(s).filter((i) => i.status !== 'abandoned'), ...swTitles(s)];
 
 export const ACHIEVEMENTS = [
   // ---- The journey ----
@@ -87,10 +88,10 @@ export const ACHIEVEMENTS = [
   countAch('twentyfive', 'journey', 'gold', 'גיבור הממלכה', '25 השלמות', 25, allDone),
   countAch('fifty', 'journey', 'legendary', 'אגדה חיה', '50 השלמות', 50, allDone),
   {
-    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחת משש הרשימות: משחקים, ספרים, סרטים, סדרות, פודקאסטים ואלבומים', goal: ITEM_CATEGORIES.length,
+    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחת מארבע הרשימות: משחקים, ספרים, סרטים וסדרות', goal: TOUR.length,
     eval: (s) => {
-      const firsts = ITEM_CATEGORIES.map((c) => sorted(doneItems(s, c.id))[0]).filter(Boolean);
-      return { progress: firsts.length, at: firsts.length === ITEM_CATEGORIES.length ? firsts.sort().pop() : null };
+      const firsts = TOUR.map((c) => sorted(doneItems(s, c.id))[0]).filter(Boolean);
+      return { progress: firsts.length, at: firsts.length === TOUR.length ? firsts.sort().pop() : null };
     },
   },
   // Finishing the only item in a new list is not the end of the game.
@@ -149,7 +150,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'collector', section: 'special', tier: 'bronze', name: 'האספן', desc: '100 פריטים באוסף', goal: 100,
-    eval: (s) => ({ progress: s.items.length + swTitles(s).length, at: null }),
+    eval: (s) => ({ progress: listItems(s).length + swTitles(s).length, at: null }),
   },
   {
     id: 'nightowl', section: 'special', tier: 'bronze', name: 'ינשוף לילה', desc: 'השלמת משהו בין חצות לארבע לפנות בוקר', goal: 1, secret: true,
@@ -174,7 +175,7 @@ export function evaluate(state) {
       const unlocked = progress >= goal;
       return { ...a, goal, progress: Math.min(progress, goal), unlocked, at: unlocked ? at : null, worldLabel: a.world ? catLabel[a.world] : '' };
     })
-    .filter((a) => a.unlocked || a.section !== 'galaxy' || isWorldOn(state, 'starwars')); // removed: only what was already won
+    .filter((a) => a.unlocked || !a.world || isListOn(state, a.world)); // a list that was removed: only what was already won
 }
 
 export function summary(list) {

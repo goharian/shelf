@@ -4,7 +4,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, PRIORITY_MAP } from '../data/constants.js';
-import { sortSwByRelease } from '../data/selectors.js';
+import { listItems, sortSwByRelease } from '../data/selectors.js';
 import { isWorldOn } from '../data/franchises.js';
 import { openDialog } from './dialogs.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
@@ -21,7 +21,7 @@ const WEIGHT = { high: 3, medium: 2, low: 1 };
 const CELL = 64;
 
 export function candidates(state, scope = 'all') {
-  const items = state.items
+  const items = listItems(state)
     .filter((i) => WAITING.has(i.status) && (scope === 'all' || i.category === scope))
     .map((i) => ({ ...i, kind: 'item', weight: (WEIGHT[i.priority] ?? 1) * (i.status === 'considering' ? 0.5 : 1) }));
   const sw = [];

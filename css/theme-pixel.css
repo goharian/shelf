@@ -1212,6 +1212,12 @@ a.tile__cover, span.tile__cover { display: block; }
 .lists__it:hover, .lists__it.is-on { box-shadow: 0 -2px 0 var(--tint), 0 2px 0 var(--tint), -2px 0 0 var(--tint), 2px 0 0 var(--tint); }
 .lists__it b { font-size: 14px; }
 .lists__it .num { font-size: 12px; color: var(--text-2); }
+.lists__more { margin-top: 22px; }
+.lists__more h3 { margin: 0 0 8px; font-size: 14px; color: var(--text-2); }
+.lists__more ul { margin: 0; padding: 0; list-style: none; }
+.lists__more li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.lists__more li span { flex: 1; font-size: 12px; color: var(--text-3); }
+.lists__more p { margin: 8px 0 0; font-size: 12px; color: var(--text-3); }
 
 /* ---------- Phone: the content first ---------- */
 @media (max-width: 720px) {

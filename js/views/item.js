@@ -378,7 +378,7 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
   async function edit() {
     const e = entity();
     saveNotes();
-    const res = isSw ? await swDialog({ title: e }) : await itemDialog({ item: entity(), current: entity, media: store.getState().media, releases: releases.list() });
+    const res = isSw ? await swDialog({ title: e }) : await itemDialog({ item: entity(), current: entity, media: store.getState().media, worlds: store.getState().worlds, releases: releases.list() });
     if (res?.action === 'delete') remove();
     else if (res?.action === 'save') {
       const before = e.category;

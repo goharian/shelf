@@ -1,18 +1,20 @@
 // Domain constants — the single source of truth for categories, statuses and priorities.
 // Data is stored with stable English ids; Hebrew labels live only here.
 
+/** `optional`: a list that is not shown until the user adds it (see isListOn in franchises.js). */
 export const CATEGORIES = [
   { id: 'games',       label: 'משחקים',        singular: 'משחק',    icon: 'gamepad',    color: '#7fd68c' },
   { id: 'books',       label: 'ספרים',         singular: 'ספר',     icon: 'book',       color: '#f4a261' },
   { id: 'movies',      label: 'סרטים',         singular: 'סרט',     icon: 'film',       color: '#ef6b73' },
   { id: 'tv',          label: 'סדרות',         singular: 'סדרה', feminine: true,    icon: 'tv',         color: '#60a5fa' },
-  { id: 'podcasts',    label: 'פודקאסטים',     singular: 'פודקאסט', icon: 'mic',        color: '#2dd4bf' },
-  { id: 'albums',      label: 'אלבומים',       singular: 'אלבום',   icon: 'disc',       color: '#e879f9' },
+  { id: 'podcasts',    label: 'פודקאסטים',     singular: 'פודקאסט', icon: 'mic',        color: '#2dd4bf', optional: true },
+  { id: 'albums',      label: 'אלבומים',       singular: 'אלבום',   icon: 'disc',       color: '#e879f9', optional: true },
   { id: 'starwars',    label: 'מלחמת הכוכבים', singular: 'כותר',    icon: 'sparkle',    color: '#fcd34d', special: true },
 ];
 
 /** Categories managed as generic items (Star Wars has its own checklist model). */
 export const ITEM_CATEGORIES = CATEGORIES.filter((c) => !c.special);
+export const OPTIONAL_CATEGORIES = CATEGORIES.filter((c) => c.optional);
 
 export const STATUSES = [
   { id: 'in_progress', label: 'בתהליך', icon: 'play',      color: '#fbbf24' },

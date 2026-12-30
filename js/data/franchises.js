@@ -2,6 +2,7 @@
 // is kept in the user's own list, so a book that is already on the shelf is ticked here too, and the other way round.
 
 import { FRANCHISES } from './franchise-lists.js';
+import { CATEGORY_MAP } from './constants.js';
 import { plain, splitName } from './wiki.js';
 import { parseSeriesTitle } from './episodes.js';
 
@@ -109,6 +110,8 @@ export const swStarted = (state) => state.starWars.some((t) => t.status !== 'unw
 
 /** Every world waits to be added. Star Wars, which has its own checklist, is also in once something in it was marked, unless it was removed. */
 export const isWorldOn = (state, id) => Boolean(state.worlds?.[id]?.on ?? (id === 'starwars' && swStarted(state)));
+/** Is a category one of the user's lists? The optional ones and Star Wars wait to be added, and are kept in `worlds` too. */
+export const isListOn = (state, id) => !(CATEGORY_MAP[id]?.optional || CATEGORY_MAP[id]?.special) || isWorldOn(state, id);
 export const worldsOn = (state) => FRANCHISES.filter((w) => isWorldOn(state, w.id));
 
 /** { [world id]: { on, updatedAt } }. Unknown ids stay: another device may already know that world. */

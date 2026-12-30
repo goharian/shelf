@@ -2,6 +2,7 @@ import { displayTitle } from '../data/titles.js';
 import { TINT } from '../pixel/theme.js';
 import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES, statusLabel } from '../data/constants.js';
 import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
+import { isListOn } from '../data/franchises.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -9,6 +10,7 @@ import { askBeforeRemove, statusSelect, priorityBadge, ratingBadge, animateIn, p
 import { itemDialog } from '../ui/dialogs.js';
 import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
+import { toggleWorld } from '../ui/markTitle.js';
 import { filterButton, updateFilterButton, toggleFilters, pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
@@ -41,6 +43,7 @@ const select = (ref, label, options, value) => `
 function shell(cat, ui) {
   return `
     ${pagetopHTML(cat.id, { addLabel: `${cat.singular} ${cat.feminine ? 'חדשה' : 'חדש'}` })}
+    <div data-ref="off"></div>
 
     <div class="toolbar reveal">
       <label class="search">
@@ -168,6 +171,9 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   function render(state) {
     const s = categoryStats(state, cat.id);
     updatePagehead(root, s);
+    ref('off').hidden = isListOn(state, cat.id);
+    renderInto(ref('off'), isListOn(state, cat.id) ? '' : `<aside class="syncnote px-frame"><p><b>הרשימה הזו לא מוצגת באתר.</b> אפשר להוסיף אותה לתפריט ולדף הבית בכל רגע.</p>
+      <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="list-on" data-focus-key="list-on">+ הוספה לבקלוג</button></aside>`);
 
     const all = state.items.filter((i) => i.category === cat.id);
     const list = filterItems(all, { ...ui, category: cat.id });
@@ -201,7 +207,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
   async function openEditor(id) {
     const item = store.getState().items.find((i) => i.id === id);
     if (!item) return;
-    const res = await itemDialog({ item, current: () => store.getState().items.find((i) => i.id === id), media: store.getState().media, releases: releases.list() });
+    const res = await itemDialog({ item, current: () => store.getState().items.find((i) => i.id === id), media: store.getState().media, worlds: store.getState().worlds, releases: releases.list() });
     if (res?.action === 'save') {
       const updated = store.updateItem(id, res.data);
       if (!updated) toast('הפריט הוסר בינתיים במכשיר אחר, אז השינוי לא נשמר', { tone: 'error' });
@@ -234,7 +240,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     const { action, id } = el.dataset;
     if (action !== 'delete-yes') asking.stop();
     if (action === 'add') {
-      const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list(), items: store.getState().items });
+      const res = await itemDialog({ category: cat.id, media: store.getState().media, worlds: store.getState().worlds, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         const name = quoted(displayTitle(item));
@@ -242,6 +248,8 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
         if (hidden) toast(`${name} נוסף, אבל הסינון מסתיר אותו`, { tone: 'success', actionLabel: 'ניקוי סינון', onAction: () => { if (!gone) clearFilters(); } });
         else toast(`${name} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
       }
+    } else if (action === 'list-on') {
+      toggleWorld(store, cat.id, cat.label);
     } else if (action === 'filters') {
       toggleFilters(root);
     } else if (action === 'pick') {

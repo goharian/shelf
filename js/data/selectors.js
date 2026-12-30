@@ -3,7 +3,7 @@
 import { displayTitle } from './titles.js';
 import { nameKey } from './wiki.js';
 import { CATEGORIES, PRIORITY_MAP, STATUS_ORDER } from './constants.js';
-import { isWorldOn, swStarted } from './franchises.js';
+import { isListOn, isWorldOn, swStarted } from './franchises.js';
 
 const collator = new Intl.Collator('he', { sensitivity: 'base', numeric: true });
 const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
@@ -29,10 +29,13 @@ export function categoryStats(state, categoryId) {
 export const swTitles = (state) => (isWorldOn(state, 'starwars') ? state.starWars : state.starWars.filter(swDone));
 
 /** The lists to show in the menus and on the home page. */
-export const shownCategories = (state) => CATEGORIES.filter((c) => c.id !== 'starwars' || isWorldOn(state, 'starwars'));
+export const shownCategories = (state) => CATEGORIES.filter((c) => isListOn(state, c.id));
+
+/** The items of those lists. Of a list that was taken out, only what was completed still counts. */
+export const listItems = (state) => state.items.filter((i) => itemDone(i) || isListOn(state, i.category));
 
 export function overallStats(state) {
-  const a = tally(state.items, itemDone, itemActive);
+  const a = tally(listItems(state), itemDone, itemActive);
   const b = tally(swStarted(state) ? swTitles(state) : [], swDone, swActive);
   const total = a.total + b.total;
   const completed = a.completed + b.completed;
@@ -87,14 +90,14 @@ export function filterItems(items, { category, query = '', status = 'all', prior
 
 /** Everything currently in progress across the app, for the dashboard: what was changed last comes first. */
 export function nowPlaying(state) {
-  const items = state.items.filter(itemActive).map((i) => ({ kind: 'item', ...i }));
+  const items = listItems(state).filter(itemActive).map((i) => ({ kind: 'item', ...i }));
   const sw = swTitles(state).filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
   return [...items, ...sw].map((e, n) => ({ e, n })).sort((a, b) => (b.e.updatedAt ?? '').localeCompare(a.e.updatedAt ?? '') || a.n - b.n).map((x) => x.e);
 }
 
 /** What was added last and not started yet, for when nothing is in progress. */
 export function upNext(state, count = 4) {
-  return state.items.filter((i) => ['to_watch', 'planned', 'considering'].includes(i.status))
+  return listItems(state).filter((i) => ['to_watch', 'planned', 'considering'].includes(i.status))
     .map((i, n) => ({ i, n })).sort((a, b) => b.i.createdAt.localeCompare(a.i.createdAt) || b.n - a.n)
     .slice(0, count).map(({ i }) => ({ kind: 'item', ...i }));
 }

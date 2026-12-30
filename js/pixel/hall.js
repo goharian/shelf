@@ -88,9 +88,10 @@ export function createHall(getData) {
       // ---- world banners on rods, gold fringe when that world's achievement is won ----
       const won = new Set(list.filter((a) => a.unlocked && a.world).map((a) => a.world));
       const regions = narrow ? [[pillars[0] + 7, cx - ww - 6], [cx + ww + 6, pillars[1] - 7]] : [[pillars[0] + 7, pillars[1] - 7], [pillars[2] + 7, pillars[3] - 7]];
-      const worlds = CATEGORIES.map((c) => c.id);
+      const worlds = CATEGORIES.filter((c) => !c.optional || list.some((a) => a.world === c.id)).map((c) => c.id);
+      const half = Math.ceil(worlds.length / 2);
       regions.forEach(([a, b], side) => {
-        const ids = worlds.slice(side * 4, side * 4 + 4);
+        const ids = worlds.slice(side * half, side * half + half);
         rect(ctx, a - 1, 15, b - a + 2, 1, '#6b4a2e');
         const step = (b - a) / ids.length;
         const bw = Math.max(5, Math.min(11, Math.floor(step) - 2));

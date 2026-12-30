@@ -1,7 +1,7 @@
 # Baklo — Personal Entertainment Dashboard
 
-A personal backlog for games, books, movies, TV series, podcasts, albums and a Star Wars
-release-order checklist. Hebrew, RTL, dark theme. No backend, no build step, no dependencies.
+A personal backlog for games, books, movies, TV series and a Star Wars release-order checklist,
+with optional lists for podcasts and albums. Hebrew, RTL, dark theme. No backend, no build step, no dependencies.
 
 ## Run locally
 
@@ -32,6 +32,8 @@ does **not** work, because browsers block ES modules on `file://`.
   release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in: a button on each card and
   on the world's own page adds it to the backlog or removes it, and the ones added also get a card on the dashboard.
   Star Wars works the same way, and is also added once something in it is marked. What was ticked is always kept. The lists are in `js/data/franchise-lists.js`.
+- **Optional lists:** podcasts and albums are not shown until they are added, under "עוד רשימות" in the menu (on a phone, in "הרשימות שלי").
+  Removing a list only hides it: its items are kept, and what was completed still counts.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
   MusicBrainz, gpodder.net, fyyd; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
@@ -51,7 +53,7 @@ does **not** work, because browsers block ES modules on `file://`.
   and opened offline. It opens from the saved copy; a new deploy is fetched in the background and the page offers to refresh.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
-- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories, `8` franchises,
+- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories (as numbered in the menu), `8` franchises,
   `G` toggle poster grid / list, `?` list of shortcuts. They match the physical key, so they also work
   with a Hebrew keyboard layout.
 - **Activity map:** the dashboard shows the last six months, one square per day you finished something.

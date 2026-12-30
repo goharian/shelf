@@ -1,6 +1,7 @@
 // Modal dialogs. Each returns a Promise with the user's choice; views decide what to do with it.
 
 import { ITEM_CATEGORIES, STATUSES, PRIORITIES, CATEGORY_MAP, DEFAULT_STATUS, DEFAULT_PRIORITY, statusLabel } from '../data/constants.js';
+import { isListOn } from '../data/franchises.js';
 import { MAX_SW_SEASONS } from '../data/schema.js';
 import { searchPosters, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
@@ -216,7 +217,7 @@ const fullTitle = (root) => {
   return was && joinAlbum(was.album, was.artist) === name ? saved : name;
 };
 
-export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [], items = [], current = () => item } = {}) {
+export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [], items = [], worlds = {}, current = () => item } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
@@ -240,7 +241,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       <span>${n === '' ? '—' : n}</span>
     </label>`).join('');
 
-  const categoryOptions = ITEM_CATEGORIES.map((c) => `<option value="${c.id}" ${c.id === v.category ? 'selected' : ''}>${c.label}</option>`).join('');
+  const categoryOptions = ITEM_CATEGORIES.filter((c) => c.id === v.category || isListOn({ worlds }, c.id)).map((c) => `<option value="${c.id}" ${c.id === v.category ? 'selected' : ''}>${c.label}</option>`).join('');
 
   const html = `
     <form class="modal__card" novalidate>

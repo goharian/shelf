@@ -1,7 +1,7 @@
 // App bootstrap: wires the data layer to the UI and runs a tiny hash router.
 
 import { displayTitle } from './data/titles.js';
-import { CATEGORIES, CATEGORY_MAP, statusLabel } from './data/constants.js';
+import { CATEGORY_MAP, statusLabel } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
 import { createSync } from './data/sync.js';
@@ -40,7 +40,7 @@ import { setupUpdates, checkNow } from './ui/updates.js';
 import { createLengthFinder } from './data/lengths.js';
 import { createDetailsFinder } from './data/details.js';
 import { evaluate, levelOf } from './data/achievements.js';
-import { overallStats } from './data/selectors.js';
+import { overallStats, shownCategories } from './data/selectors.js';
 
 const store = createStore(createLocalStorageAdapter());
 const releases = createReleases(store);
@@ -214,7 +214,7 @@ document.addEventListener('click', (e) => {
   switch (a.dataset.action) {
     case 'open-nav': setNavOpen(true); break;
     case 'close-nav': setNavOpen(false); break;
-    case 'lists': openLists(store.getState(), current?.nav); break;
+    case 'lists': setNavOpen(false); openLists(store, current?.nav); break;
     case 'quick-add': addNew(); break;
     case 'palette': setNavOpen(false); palette.open(); break;
     case 'shortcuts': setNavOpen(false); shortcutsDialog(MOD_LABEL); break;
@@ -260,7 +260,7 @@ async function addNew() {
   const button = el.view.querySelector('[data-action="add"]');
   if (button) { button.click(); return; }
   const here = CATEGORY_MAP[current?.nav];
-  const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
+  const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, worlds: store.getState().worlds, releases: releases.list(), items: store.getState().items });
   if (res?.action !== 'save') return;
   const item = store.addItem(res.data);
   toast(`${quoted(displayTitle(item))} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
@@ -274,6 +274,7 @@ const palette = createPalette({
     toggleDone,
     showShortcuts: () => shortcutsDialog(MOD_LABEL),
     pick: () => pick(),
+    lists: () => openLists(store, current?.nav),
     openSync: () => syncDialog(sync),
     exportData: () => exportBackup(store),
     importData: () => importBackup(store, el.importInput),
@@ -310,7 +311,9 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
   else if (/^Digit[0-7]$/.test(e.code) && !e.shiftKey) {
     const n = Number(e.code.slice(5));
-    location.hash = n === 0 ? '#/' : href(CATEGORIES[n - 1].id);
+    const list = shownCategories(store.getState())[n - 1]; // numbered as in the menu
+    if (n === 0) location.hash = '#/';
+    else if (list) location.hash = href(list.id);
   }
 });
 

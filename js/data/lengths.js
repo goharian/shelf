@@ -7,7 +7,7 @@ import { lookupTracks } from './tracks.js';
 import { splitName } from './wiki.js';
 import { gameDetails } from './games.js';
 import { screenDetails } from './screen.js';
-import { titleOf } from './franchises.js';
+import { isListOn, titleOf } from './franchises.js';
 
 const NEWS_MS = 7 * 24 * 60 * 60 * 1000; // how often a series is checked for a new season
 const GAP = 1200; // TVmaze allows 20 requests per 10 seconds
@@ -61,7 +61,7 @@ export function createLengthFinder(store) {
 
   function next() {
     const { items, starWars, media } = store.getState();
-    const all = [...items, ...starWars.map((t) => ({ ...t, category: 'starwars' }))].filter((i) => i.status !== 'abandoned');
+    const all = [...items.filter((i) => isListOn(store.getState(), i.category)), ...starWars.map((t) => ({ ...t, category: 'starwars' }))].filter((i) => i.status !== 'abandoned');
     for (const i of all) {
       if (failed.has(i.id)) continue;
       if (i.category === 'tv' || i.format === 'series') {

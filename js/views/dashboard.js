@@ -20,7 +20,7 @@ import { backlogTime, formatTime } from '../data/time.js';
 import { buildSoon } from '../data/releases.js';
 import { soonBlock, waitFor } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
-import { isWorldOn, worldsOn } from '../data/franchises.js';
+import { isListOn, isWorldOn, worldsOn } from '../data/franchises.js';
 import { franchiseCard } from './franchises.js';
 
 const href = (id) => (id === 'starwars' ? '#/star-wars' : `#/c/${id}`);
@@ -105,9 +105,9 @@ function welcomeHTML(state, status) {
   const step = (id, title, text) => `<li><img src="${pixelIcon(id, 3)}" alt="" width="27" height="27"><p><b>${title}</b>${text}</p></li>`;
   return `<div class="welcome px-frame">
       <h2>ברוכים הבאים ל-Baklo</h2>
-      <p>כאן מנהלים את כל מה שרוצים לשחק, לראות, לקרוא ולשמוע, ולא זוכרים איפה רשמנו. חינם ובלי פרסומות.</p>
+      <p>כאן מנהלים את כל מה שרוצים לשחק, לראות ולקרוא, ולא זוכרים איפה רשמנו. חינם ובלי פרסומות.</p>
       <ul class="welcome__steps">
-        ${step('games', 'מוסיפים', 'כותבים שם של משחק, סרט, סדרה, ספר, פודקאסט או אלבום. הפוסטר והפרטים מגיעים לבד.')}
+        ${step('games', 'מוסיפים', 'כותבים שם של משחק, סרט, סדרה או ספר. הפוסטר והפרטים מגיעים לבד.')}
         ${step('movies', 'עוקבים', 'מסמנים מה בתהליך ומה הושלם, איפה עצרנו ואיזה ציון זה קיבל.')}
         ${step('soon', 'מגלים', 'מה עומד לצאת, באיזה סדר רואים פרנצ׳ייז, והגרלה כשלא יודעים מה לבחור.')}
       </ul>
@@ -136,7 +136,7 @@ function timeHTML(state) {
       </div>
       <ul class="timebox__worlds">${t.worlds.map((w) => `<li><a href="${href(w.id)}" style="--tint:${TINT[w.id]}">
         <img src="${pixelIcon(w.id)}" alt="" width="18" height="18"><span>${CATEGORY_MAP[w.id].label}</span>${segBar(Math.max(4, (w.left / max) * 100), 24)}<span class="timebox__h">${formatTime(w.left)}</span></a></li>`).join('')}</ul>
-      <p class="timebox__note">הערכה בלבד. פודקאסט נספר רק כשידוע כמה פרקים יש בו. אפשר לדייק כל פריט בעריכה שלו.</p>
+      <p class="timebox__note">הערכה בלבד. ${isListOn(state, 'podcasts') ? 'פודקאסט נספר רק כשידוע כמה פרקים יש בו. ' : ''}אפשר לדייק כל פריט בעריכה שלו.</p>
     </div>`;
 }
 
@@ -249,7 +249,7 @@ function template(state, releases) {
       <div class="world__title">
         <p class="eyebrow">קובץ שמירה · 2027 ואילך</p>
         <h1>הבקלוג שלי</h1>
-        <p class="world__sub">מה לשחק, לקרוא, לראות ולשמוע. בקצב שלי.</p>
+        <p class="world__sub">מה לשחק, לקרוא ולראות. בקצב שלי.</p>
       </div>
       <canvas data-layer="fx" aria-hidden="true"></canvas>
     </header>
@@ -297,7 +297,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       try { localStorage.setItem(NOTE_KEY, '1'); } catch { /* until the next visit */ }
       renderSyncNote();
     } else if (action === 'add') {
-      const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
+      const res = await itemDialog({ category: 'games', media: store.getState().media, worlds: store.getState().worlds, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         toast(`${quoted(displayTitle(item))} נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });

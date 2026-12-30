@@ -56,6 +56,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       ${link('trophies', '#/trophies', 'חדר הגביעים', `${trophySum.unlocked}/${trophySum.total}`, 9)}
       ${link('soon', '#/soon', 'בקרוב', `x${waitingCount(state)}`, 'S')}
       ${shownCategories(state).map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
+      <button type="button" class="nav__link nav__btn" data-action="lists" data-focus-key="nav-lists" aria-haspopup="dialog"><span class="nav__icon">${icon('plus', { size: 17 })}</span><span class="nav__label">עוד רשימות</span></button>
       ${link('franchises', '#/worlds', 'פרנצ׳ייזים', `x${worldsOn(state).length + Number(isWorldOn(state, 'starwars'))}`, 8)}
       ${isWorldOn(state, 'marvel') ? '' : link('marvel', MARVEL_URL, 'מארוול', '', null, true)}
     </nav>

@@ -3,7 +3,7 @@
 
 import { createSeedState } from './seed.js';
 import { after, stampEdits } from './edits.js';
-import { isWorldOn } from './franchises.js';
+import { isListOn, isWorldOn } from './franchises.js';
 import { mergeMedia, normalizeEntry } from './media.js';
 import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
 
@@ -64,6 +64,9 @@ export function createStore(adapter) {
 
   const withWorld = (id, on) => ({ ...state.worlds, [id]: { on, updatedAt: after(state.worlds?.[id]?.updatedAt) } });
 
+  /** Adding to a list that is not shown, or starting something in it, is wanting that list. */
+  const withList = (category) => (isListOn(state, category) ? state.worlds : withWorld(category, true));
+
   function patchSw(id, fn) {
     const t = findSw(id);
     if (!t) return;
@@ -83,7 +86,7 @@ export function createStore(adapter) {
       const item = normalizeItem({ ...data, id: uid('item'), createdAt: now(), updatedAt: now() });
       if (!item) throw new Error('Invalid item');
       stamp(null, item, 'completed');
-      commit({ ...state, items: [...state.items, item] });
+      commit({ ...state, worlds: withList(item.category), items: [...state.items, item] });
       return item;
     },
     updateItem(id, patch) {
@@ -93,7 +96,8 @@ export function createStore(adapter) {
       if (!changed) throw new Error('Invalid item');
       if (changed.status === 'completed' && current.status !== 'completed') changed.statusBefore = current.status;
       const item = stampEdits(current, stamp(current, changed, 'completed'));
-      commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
+      const wanted = item.category !== current.category || (item.status === 'in_progress' && current.status !== 'in_progress');
+      commit({ ...state, worlds: wanted ? withList(item.category) : state.worlds, items: state.items.map((i) => (i.id === id ? item : i)) });
       return item;
     },
     /** A better picture found for an item. Hardly touches its time, so a real change on another device still wins. */
@@ -127,7 +131,7 @@ export function createStore(adapter) {
       commit({ ...state, items, deleted: withoutKey(state.deleted, item.id) });
     },
 
-    // ---------- Franchises ----------
+    // ---------- Franchises and optional lists ----------
     setWorld(id, on) {
       commit({ ...state, worlds: withWorld(id, on) });
     },

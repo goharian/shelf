@@ -6,6 +6,7 @@
 
 import { parseSeriesTitle } from './episodes.js';
 import { platformName } from './constants.js';
+import { listItems } from './selectors.js';
 import { showKey } from './media.js';
 import { readMoves } from './moves.js';
 
@@ -136,7 +137,7 @@ export function seasonNews(state, list) {
 const waiting = (item) => item.status === 'future' && item.release;
 /** An entry the user chose to wait for, unlike a new season or a planned item that is found in the list by itself. */
 const isWaited = (e) => e.item?.status === 'future';
-export const waitingCount = (state) => state.items.filter((i) => waiting(i) && !isOut(i.release)).length;
+export const waitingCount = (state) => listItems(state).filter((i) => waiting(i) && !isOut(i.release)).length;
 
 /**
  * Everything the page shows, linked with the backlog.
@@ -156,7 +157,7 @@ export function buildSoon(state, list) {
   });
   const listed = new Set(all.map((e) => e.item?.id).filter(Boolean));
   const own = (item) => ({ key: item.id, type: item.category, title: item.title, rank: 0, poster: item.poster, url: null, item, known: false, source: null, release: item.release, sub: [] });
-  const waited = state.items.filter(waiting);
+  const waited = listItems(state).filter(waiting);
   const out = waited.filter((i) => isOut(i.release)).map(own);
   const outIds = new Set(out.map((e) => e.item.id));
   const relevant = (e) => e.known || (e.item && !['completed', 'abandoned'].includes(e.item.status) && !outIds.has(e.item.id));

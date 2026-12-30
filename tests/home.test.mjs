@@ -2,13 +2,13 @@
 import { ok } from './ok.mjs';
 import { createStore } from '../js/data/store.js';
 import { createSeedState } from '../js/data/seed.js';
-import { nowPlaying, overallStats, shownCategories, upNext } from '../js/data/selectors.js';
+import { listItems, nowPlaying, overallStats, shownCategories, upNext } from '../js/data/selectors.js';
 import { evaluate } from '../js/data/achievements.js';
 import { isWorldOn } from '../js/data/franchises.js';
 import { mergeStates } from '../js/data/merge.js';
 import { normalizeState } from '../js/data/schema.js';
 import { backlogTime } from '../js/data/time.js';
-import { buildSoon } from '../js/data/releases.js';
+import { buildSoon, waitingCount } from '../js/data/releases.js';
 
 let saved = JSON.stringify(createSeedState());
 const store = createStore({ load: () => JSON.parse(saved), save: (s) => { saved = JSON.stringify(s); return true; } });
@@ -49,7 +49,7 @@ ok('and a new season of a series that was started is waited for', buildSoon(stor
   shop.toggleSwWatched('sw-ep4');
   shop.toggleSwWatching('sw-andor');
   shop.setWorld('starwars', false);
-  ok('removed: no list, nothing in progress, no hours left', !lists().includes('starwars') && lists().length === 6 && nowPlaying(now()).length === 0 && backlogTime(now()).left === 0);
+  ok('removed: no list, nothing in progress, no hours left', !lists().includes('starwars') && lists().length === 4 && nowPlaying(now()).length === 0 && backlogTime(now()).left === 0);
   ok('what was watched still counts', overallStats(now()).total === 1 && overallStats(now()).completed === 1);
   ok('and so does a trophy that was won, without those that are left', galaxy() === 'padawan');
   ok('the marks are kept', now().starWars.length === 28 && now().starWars.find((t) => t.id === 'sw-andor').status === 'watching');
@@ -66,4 +66,37 @@ ok('and a new season of a series that was started is waited for', buildSoon(stor
   const endgame = (items) => evaluate(normalizeState({ ...createSeedState(), items })).find((a) => a.id === 'endgame');
   ok('finishing the first item is not the end of the game', !endgame(list(1, 'completed')).unlocked);
   ok('finishing a whole list is', endgame(list(25, 'completed')).unlocked && !endgame([...list(25, 'completed'), { id: 'x', category: 'books', title: 'Dune' }]).unlocked);
+}
+
+// ---- Podcasts and albums are lists that are added when wanted
+{
+  const open = (state) => createStore({ load: () => JSON.parse(JSON.stringify(state)), save: () => true });
+  const lists = (s) => shownCategories(s.getState()).map((c) => c.id).join();
+  const trophies = (s) => evaluate(s.getState()).map((a) => a.id);
+  const at = '2026-06-01T10:00:00.000Z';
+  const item = (id, category, status, more) => ({ id, title: id, category, status, createdAt: at, updatedAt: at, ...more });
+  const old = { ...createSeedState(), items: [
+    item('Hades', 'games', 'planned'), item('Radiolab', 'podcasts', 'in_progress'), item('Discovery', 'albums', 'planned'),
+    item('Later', 'albums', 'future', { release: { id: '', date: `${year}-05-01`, precision: 'day' } }),
+    ...['One', 'Two', 'Three'].map((id) => item(id, 'albums', 'completed', { completedAt: at }))] };
+  const s = open(old);
+  ok('podcasts and albums are not shown until added', lists(s) === 'games,books,movies,tv' && lists(open(createSeedState())) === lists(s));
+  ok('nothing in them is saved any less', s.getState().items.length === 7 && normalizeState(JSON.parse(s.exportData())).items.length === 7);
+  ok('hidden: not in progress, not offered, not waited for, no hours', nowPlaying(s.getState()).length === 0 && upNext(s.getState()).map((i) => i.id).join() === 'Hades'
+    && waitingCount(s.getState()) === 0 && buildSoon(s.getState(), []).mine.length === 0 && backlogTime(s.getState()).worlds.map((w) => w.id).join() === 'games');
+  ok('what was completed still counts', overallStats(s.getState()).completed === 3 && listItems(s.getState()).length === 4);
+  ok('a trophy that was won stays, one that was not is gone', trophies(s).includes('world-albums') && !trophies(s).includes('world-podcasts'));
+  s.setWorld('albums', true);
+  ok('each is added by itself, with everything that was in it', lists(s) === 'games,books,movies,tv,albums' && waitingCount(s.getState()) === 1 && overallStats(s.getState()).total === 6);
+  ok('and stays added on another device', lists(open(mergeStates(normalizeState(old), s.getState()))) === lists(s) && lists(open(mergeStates(s.getState(), normalizeState(old)))) === lists(s));
+  s.setWorld('albums', false);
+  ok('and can be taken out again', lists(s) === 'games,books,movies,tv');
+  s.updateItem('Discovery', { rating: 8 });
+  ok('a change in a hidden list does not bring it back', lists(s) === 'games,books,movies,tv');
+  s.updateItem('Discovery', { status: 'in_progress' });
+  ok('starting something in it does', lists(s).endsWith(',albums') && nowPlaying(s.getState()).length === 1);
+  s.addItem({ title: 'Hardcore History', category: 'podcasts' });
+  ok('and so does adding to it', lists(s) === 'games,books,movies,tv,podcasts,albums');
+  const tour = open({ ...createSeedState(), items: ['games', 'books', 'movies', 'tv'].map((c) => item(c, c, 'completed', { completedAt: at })) });
+  ok('the tour trophy needs only the four main lists', evaluate(tour.getState()).find((a) => a.id === 'tour').unlocked);
 }
