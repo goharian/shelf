@@ -86,6 +86,7 @@ export function createStore(adapter) {
       if (!current || !Object.keys(patch).length) return current ?? null;
       const changed = normalizeItem({ ...current, ...patch, id });
       if (!changed) throw new Error('Invalid item');
+      if (changed.status === 'completed' && current.status !== 'completed') changed.statusBefore = current.status;
       const item = stampEdits(current, stamp(current, changed, 'completed'));
       commit({ ...state, items: state.items.map((i) => (i.id === id ? item : i)) });
       return item;
@@ -105,7 +106,7 @@ export function createStore(adapter) {
     /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
     revertStatus(before) {
       const list = before.category ? 'items' : 'starWars';
-      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons && { seasons: before.seasons }) });
+      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons ? { seasons: before.seasons } : { statusBefore: before.statusBefore ?? null }) });
       if (state[list].some((x) => x.id === before.id)) commit({ ...state, [list]: state[list].map((x) => (x.id === before.id ? stampEdits(x, back(x)) : x)) }, { undo: true });
     },
     removeItem(id) {

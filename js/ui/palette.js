@@ -2,8 +2,8 @@
 // It only reads state and calls the callbacks it's given, so it holds no app logic of its own.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORIES, CATEGORY_MAP, STATUS_MAP, MARVEL_URL } from '../data/constants.js';
-import { sortSwByRelease } from '../data/selectors.js';
+import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, statusLabel } from '../data/constants.js';
+import { matchesQuery, sortSwByRelease } from '../data/selectors.js';
 import { FRANCHISES, franchiseHref } from '../data/franchises.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
@@ -19,6 +19,8 @@ function score(text, query) {
   if (t.startsWith(query)) return 100 - Math.min(t.length, 60) / 10;
   const at = t.indexOf(query);
   if (at > 0) return (/[\s\-–:(]/.test(t[at - 1]) ? 70 : 50) - at / 20;
+  // The same words in another order, without accents or punctuation ("pokemon", "spider man").
+  if (matchesQuery(text, query)) return 40;
   // Letters in order, but close together (so "wtch" finds Witcher without matching every long title).
   if (query.length < 3) return 0;
   let i = 0;
@@ -66,7 +68,7 @@ export function createPalette({ store, actions }) {
   function itemEntries(state) {
     const items = state.items.map((i) => ({
       group: 'פריטים', entity: i, label: displayTitle(i), kind: 'item',
-      meta: `${CATEGORY_MAP[i.category].label} · ${STATUS_MAP[i.status].label}`,
+      meta: `${CATEGORY_MAP[i.category].label} · ${statusLabel(i.status, i.category)}`,
       active: i.status === 'in_progress', done: i.status === 'completed',
       run: () => actions.openEntity(i.category, i.id),
       toggle: () => actions.toggleDone('item', i.id),

@@ -1,7 +1,7 @@
 // App bootstrap: wires the data layer to the UI and runs a tiny hash router.
 
 import { displayTitle } from './data/titles.js';
-import { CATEGORIES, CATEGORY_MAP } from './data/constants.js';
+import { CATEGORIES, CATEGORY_MAP, statusLabel } from './data/constants.js';
 import { createLocalStorageAdapter } from './data/storage.js';
 import { createStore } from './data/store.js';
 import { createSync } from './data/sync.js';
@@ -12,7 +12,7 @@ import { renderSidebar } from './ui/sidebar.js';
 import { renderBottomNav, openLists } from './ui/bottomnav.js';
 import { exportBackup, importBackup, resetData } from './ui/backup.js';
 import { toast } from './ui/toast.js';
-import { installPosterListeners } from './ui/components.js';
+import { installPosterListeners, swapPosters } from './ui/components.js';
 import { createPalette, MOD_LABEL } from './ui/palette.js';
 import { itemDialog, shortcutsDialog } from './ui/dialogs.js';
 import { mountDashboard } from './views/dashboard.js';
@@ -32,7 +32,7 @@ import { openPicker } from './ui/picker.js';
 import { levelUp, achievementUnlocked } from './ui/celebrate.js';
 import { progressDialog } from './ui/progressDialog.js';
 import { progressView } from './data/progress.js';
-import { connectPosters, upgradeGamePosters } from './data/posters.js';
+import { connectPosters, recheckPosters, upgradeGamePosters } from './data/posters.js';
 import { connectEpisodes, lookupEpisodes } from './data/episodes.js';
 import { setupInstall, installApp } from './ui/install.js';
 import { setupUpdates, checkNow } from './ui/updates.js';
@@ -230,21 +230,23 @@ function openEntity(category, id) {
   location.hash = findEntity(store.getState(), id) ? `#/i/${encodeURIComponent(id)}` : href(category);
 }
 
+let closeDone = null; // ticking a few in a row shows one message, not a pile of them
 function toggleDone(kind, id) {
   const state = store.getState();
+  closeDone?.();
   if (kind === 'item') {
     const item = state.items.find((i) => i.id === id);
     if (!item) return;
-    const next = item.status === 'completed' ? 'planned' : 'completed';
+    const next = item.status === 'completed' ? item.statusBefore ?? 'planned' : 'completed';
     store.updateItem(id, { status: next });
-    toast(next === 'completed' ? `"${displayTitle(item)}" סומן כהושלם` : `"${displayTitle(item)}" הוחזר לתכנון`,
+    closeDone = toast(next === 'completed' ? `"${displayTitle(item)}" סומן כהושלם` : `"${displayTitle(item)}" חזר לסטטוס "${statusLabel(next, item.category)}"`,
       { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
   } else {
     const before = state.starWars.find((t) => t.id === id);
     if (!before) return;
     store.toggleSwWatched(id);
     const watched = store.getState().starWars.find((t) => t.id === id)?.status === 'watched';
-    toast(watched ? `"${before.title}" סומן כנצפה` : `"${before.title}" סומן כלא נצפה`, {
+    closeDone = toast(watched ? `"${before.title}" סומן כנצפה` : `"${before.title}" סומן כלא נצפה`, {
       tone: 'success', actionLabel: 'ביטול',
       onAction: () => store.revertStatus(before),
     });
@@ -256,7 +258,7 @@ async function addNew() {
   const button = el.view.querySelector('[data-action="add"]');
   if (button) { button.click(); return; }
   const here = CATEGORY_MAP[current?.nav];
-  const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, releases: releases.list() });
+  const res = await itemDialog({ category: here && !here.special ? here.id : 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
   if (res?.action !== 'save') return;
   const item = store.addItem(res.data);
   toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
@@ -352,6 +354,9 @@ setTimeout(() => releases.refresh(), 4000);
 
 // ---- IGDB covers for games added before the site had them ----
 setTimeout(upgradeGamePosters, 8000);
+
+// ---- Posters that earlier versions took from an article about something else ----
+setTimeout(() => recheckPosters(swapPosters), 10000);
 
 // ---- Cross-device sync ----
 sync.onStatus(() => renderNav(store.getState()));

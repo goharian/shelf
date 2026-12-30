@@ -1,7 +1,7 @@
 // Small presentational building blocks rendered as HTML strings.
 
 import { displayTitle } from '../data/titles.js';
-import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP } from '../data/constants.js';
+import { STATUSES, STATUS_MAP, PRIORITY_MAP, CATEGORY_MAP, statusLabel } from '../data/constants.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
 import { resolvePoster, lookupPoster, replacePoster, largePoster, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
@@ -15,7 +15,7 @@ export function statusBadge(statusId) {
 /** Status pill that doubles as an inline <select> for quick changes. */
 export function statusSelect(item) {
   const s = STATUS_MAP[item.status];
-  const options = STATUSES.map((o) => `<option value="${o.id}" ${o.id === item.status ? 'selected' : ''}>${o.label}</option>`).join('');
+  const options = STATUSES.map((o) => `<option value="${o.id}" ${o.id === item.status ? 'selected' : ''}>${statusLabel(o.id, item.category)}</option>`).join('');
   return `<label class="status-select" style="--c:${s.color}" title="שינוי סטטוס">
       ${icon(s.icon, { size: 14 })}
       <select data-action="quick-status" data-id="${esc(item.id)}" data-focus-key="status-${esc(item.id)}" aria-label="סטטוס עבור ${esc(displayTitle(item))}">${options}</select>
@@ -160,6 +160,17 @@ function showPoster(el, url) {
   el.insertAdjacentHTML('beforeend', posterImg(url, 'plarge' in el.dataset));
   markIfLoaded(el.querySelector('.poster__img'));
   sharpen(el.querySelector('.poster__img'));
+}
+
+/** An automatic picture was replaced (posters.js): the lists show the new one at once. The page of an item redraws its own. */
+export function swapPosters(entity, before, url) {
+  for (const frame of document.querySelectorAll('.poster')) {
+    if ('plarge' in frame.dataset || frame.dataset.pcat !== entity.category || frame.dataset.ptitle !== entity.title) continue;
+    const img = frame.querySelector('.poster__img'); // none when the old address didn't load
+    if (img && img.getAttribute('src') !== before) continue;
+    img?.remove();
+    showPoster(frame, url);
+  }
 }
 
 function markIfLoaded(img) {

@@ -45,6 +45,9 @@ const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
 export const CATEGORY_MAP = byId(CATEGORIES);
 export const STATUS_MAP = byId(STATUSES);
 export const PRIORITY_MAP = byId(PRIORITIES);
+/** "To watch" is said differently of a game or a book; the saved id is the same. */
+const TO_WATCH = { games: 'לשחק', books: 'לקרוא', podcasts: 'להאזין', albums: 'להאזין' };
+export const statusLabel = (status, category) => (status === 'to_watch' && Object.hasOwn(TO_WATCH, category) ? TO_WATCH[category] : STATUS_MAP[status].label);
 export const STATUS_ORDER = Object.fromEntries(STATUSES.map((s, i) => [s.id, i]));
 
 /** IGDB's short names that people don't use, in full. The clear ones (PC, PS5, Switch) stay as they are. */

@@ -243,7 +243,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
     else if (action === 'hide-moves') { hideMoves(news.map(moveKey), releases.moves()); renderMoves(); ref('tabs').querySelector('button')?.focus({ preventScroll: true }); }
     else if (action === 'retry') { el.disabled = true; releases.refresh({ force: true }); }
     else if (action === 'add') {
-      const res = await itemDialog({ category: ui.type === 'all' ? 'games' : ui.type, status: 'future', media: store.getState().media, releases: releases.list() });
+      const res = await itemDialog({ category: ui.type === 'all' ? 'games' : ui.type, status: 'future', media: store.getState().media, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') { const item = store.addItem(res.data); toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' }); }
     }
   }

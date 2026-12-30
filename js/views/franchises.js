@@ -2,7 +2,7 @@
 // Everything ticked here is an item in the user's own list (see js/data/franchises.js), so nothing is kept twice.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
+import { CATEGORY_MAP, statusLabel } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
 import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, titleHref, worldStats, worldTitles } from '../data/franchises.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
@@ -140,7 +140,7 @@ export function mountFranchise(root, { store, params, progress }) {
       t.bonus ? '<span class="tag">בונוס</span>' : '',
       waiting ? `<span class="tag">${dateLabel(release)}${countdown(release) ? ` · ${countdown(release)}` : ''}</span>` : '',
       t.active ? `<span class="tag tag--live"><i></i>${DOING[t.category]}</span>` : '',
-      item && !t.done && !t.active ? `<span class="tag">${icon('bookmark', { size: 12 })}ברשימה · ${STATUS_MAP[item.status].label}</span>` : '',
+      item && !t.done && !t.active ? `<span class="tag">${icon('bookmark', { size: 12 })}ברשימה · ${statusLabel(item.status, item.category)}</span>` : '',
       t.via ? `<span class="tag fr-via" title="אותו פריט ברשימה מסמן כמה כותרים">מתוך <bdi>${esc(displayTitle(item).replace(/ – [^–]+$/, ''))}</bdi></span>` : '',
       item ? ratingBadge(item.rating) : '',
     ].join('');

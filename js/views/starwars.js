@@ -109,7 +109,7 @@ function row(t, n) {
     </article>`;
 }
 
-export function mountStarWars(root, { store, openEntity }) {
+export function mountStarWars(root, { store, openEntity, toggleDone }) {
   root.innerHTML = shell();
   const ref = (n) => root.querySelector(`[data-ref="${n}"]`);
   const asking = askBeforeRemove();
@@ -154,12 +154,7 @@ export function mountStarWars(root, { store, openEntity }) {
     if (action !== 'delete-yes') asking.stop();
     switch (action) {
       case 'tab': ui.tab = el.dataset.tab; render(store.getState()); break;
-      case 'watched': {
-        const before = store.getState().starWars.find((t) => t.id === id);
-        store.toggleSwWatched(id);
-        if (before?.status === 'watched') toast(`"${before.title}" סומן כלא נצפה`, { actionLabel: 'ביטול', onAction: () => store.revertStatus(before) });
-        break;
-      }
+      case 'watched': toggleDone('sw', id); break;
       case 'watching': store.toggleSwWatching(id); break;
       case 'season': store.toggleSwSeason(id, Number(el.dataset.index)); break;
       case 'add': {

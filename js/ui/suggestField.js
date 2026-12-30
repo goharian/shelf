@@ -9,10 +9,10 @@ import { posterShape } from '../data/posters.js';
 
 /**
  * `onPick(suggestion)` runs after the text was filled in (return false when the focus moved elsewhere);
- * `onEdit()` when the text is changed by hand. `find(text, { signal, onList })` is where suggestions come from,
+ * `onEdit()` when the text is changed by hand. `isMine(suggestion)`: it is in the list already. `find(text, { signal, onList })` is where suggestions come from,
  * `least()` how many letters it takes: with 0 the list also opens in an empty field.
  */
-export function wireSuggestions(dialog, { name = 'title', getCategory, releases = [], onPick, onEdit, least = () => 2, find = (q, opts) => suggest(getCategory(), q, { releases, ...opts }) }) {
+export function wireSuggestions(dialog, { name = 'title', getCategory, releases = [], onPick, onEdit, isMine = () => false, least = () => 2, find = (q, opts) => suggest(getCategory(), q, { releases, ...opts }) }) {
   const input = dialog.querySelector(`[name=${name}]`);
   const id = `sugg-${name}`;
   const box = document.createElement('div');
@@ -45,7 +45,7 @@ export function wireSuggestions(dialog, { name = 'title', getCategory, releases 
     const shape = posterShape(getCategory());
     list.innerHTML = items.map((s, i) => `<li role="option" id="${id}-${i}" data-i="${i}" aria-selected="false">
       <span class="sugg__img sugg__img--${shape}">${icon(CATEGORY_MAP[getCategory()].icon, { size: 16 })}${s.poster || s.thumb ? `<img src="${esc(s.poster || s.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-broken="self">` : ''}</span>
-      <span class="sugg__text"><b><bdi>${esc(s.name)}</bdi></b><small>${[s.release ? '' : s.year, s.sub, s.alt && s.alt !== s.name ? s.alt : ''].filter(Boolean).map((t) => `<bdi>${esc(t)}</bdi>`).join(' · ')}</small></span></li>`).join('');
+      <span class="sugg__text"><b><bdi>${esc(s.name)}</bdi></b><small>${[s.release ? '' : s.year, s.sub, s.alt && s.alt !== s.name ? s.alt : ''].filter(Boolean).map((t) => `<bdi>${esc(t)}</bdi>`).join(' · ')}</small></span>${isMine(s) ? '<span class="sugg__mine">כבר ברשימה</span>' : ''}</li>`).join('');
     note.textContent = !done ? 'מחפש עוד…' : failed && !items.length ? 'החיפוש לא זמין כרגע. אפשר להוסיף גם בלי הצעה.' : items.length ? '' : 'אין הצעות. אפשר להוסיף גם ככה.';
     note.hidden = !note.textContent;
     open(true);

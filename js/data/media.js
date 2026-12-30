@@ -1,6 +1,6 @@
 // What was found online for the items: automatic poster links and series episode counts.
 // Part of the saved data (`state.media`), so it is synced and backed up instead of being fetched again.
-//   posters: { [posterKey]: { u: url | null, t: time } }          u = null: looked up, nothing found
+//   posters: { [posterKey]: { u: url | null, v: check, t: time } }   u = null: looked up, nothing found; v: see POSTER_CHECK
 //   lengths: { [posterKey]: { n: film or game minutes / book pages | null, t } }
 //   shows:   { [showKey]: { name, year, season, total, seasons, runtime, next, t } | { miss: true, t } }
 //            next = the coming (or just released) season { s, d, id }, or null
@@ -15,6 +15,9 @@ import { cleanDetails } from './title-details.js';
 
 const MISS_RETRY_MS = 3 * 24 * 60 * 60 * 1000; // look again for things that weren't found after 3 days
 
+/** Posters without this number were found when the kind of the article was not checked, so they may be of something else. */
+export const POSTER_CHECK = 2;
+
 const lower = (s) => String(s ?? '').trim().toLowerCase();
 export const posterKey = ({ category, title, format }) => `${category}|${format ?? ''}|${lower(title)}`;
 export const showKey = lower;
@@ -24,7 +27,7 @@ const nextSeason = (n) => (n && count(n.s) > 1 && /^\d{4}-\d{2}-\d{2}$/.test(n.d
 const NORMALIZE = {
   posters(raw) {
     const u = typeof raw.u === 'string' && raw.u.length <= 2000 && /^https?:\/\/\S+$/i.test(raw.u) ? raw.u : null;
-    return { u, t: raw.t };
+    return { u, ...(raw.v === POSTER_CHECK ? { v: raw.v } : {}), t: raw.t };
   },
   lengths: (raw) => ({ n: count(raw.n) || null, t: raw.t }),
   tracks: (raw) => ({ list: (Array.isArray(raw.list) ? raw.list : []).slice(0, 300).filter((x) => Array.isArray(x) && x[0]).map(([name, s]) => [String(name).slice(0, 200), count(s) ?? 0]), t: raw.t }),
@@ -86,6 +89,8 @@ export function normalizeMedia(raw, { items, starWars }) {
 /** Same result whichever side is called local: a find beats a miss, then the newer one wins. */
 function better(kind, a, b) {
   if (!a || !b) return a ?? b;
+  // Also "nothing found" beats a picture from before the check, or a wrong one would come back from the other device.
+  if (kind === 'posters' && a.v !== b.v) return a.v === POSTER_CHECK ? a : b;
   if (isMiss(kind, a) !== isMiss(kind, b)) return isMiss(kind, a) ? b : a;
   if (kind === 'shows' && (a.runtime == null) !== (b.runtime == null)) return a.runtime == null ? b : a; // saved by an older version
   if (a.t !== b.t) return a.t > b.t ? a : b;

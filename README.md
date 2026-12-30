@@ -103,6 +103,7 @@ js/data/              Data layer (no DOM)
   lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
   titles.js             How names are shown (albums: artist first)
+  same.js               Is a title in the list already (asked while adding)
   artists.js            Artists and their albums for the album form (MusicBrainz)
   authors.js            Authors and their books for the book form (Open Library, Wikidata, Hebrew Wikipedia)
   watch.js              Where to watch in Israel: reads the files of tools/fetch-watch.mjs

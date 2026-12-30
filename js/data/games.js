@@ -4,14 +4,13 @@
 //   info/file: { [cover id]: { r: release date, g: genres, by: developers, on: platforms, y: YouTube id, h: minutes to finish } }
 
 import { cleanDetails } from './title-details.js';
-import { getJSON, plain } from './wiki.js';
+import { getJSON, nameKey } from './wiki.js';
+
+export { nameKey };
 
 export const SHARDS = 256;
 const BASE = 'https://raw.githubusercontent.com/goharian/shelf/data/games/';
 const GAP_MS = 400; // between games already in the list, in the background
-
-/** "Pokémon Red" and "pokemon red" are the same name. */
-export const nameKey = (s) => plain(String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, ''));
 
 export function shardOf(key) {
   let h = 0;

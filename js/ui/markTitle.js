@@ -1,7 +1,7 @@
 // Ticking a franchise title, on the page of its world and on its own page.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORY_MAP, STATUS_MAP } from '../data/constants.js';
+import { CATEGORY_MAP, statusLabel } from '../data/constants.js';
 import { isWorldOn, toListItem, worldTitles } from '../data/franchises.js';
 import { toast } from './toast.js';
 
@@ -14,7 +14,7 @@ export function markTitle(store, w, id, status) {
   if (!t) return;
   if (t.item) {
     const before = t.item.status;
-    const next = before === status ? 'planned' : status;
+    const next = before === status ? t.item.statusBefore ?? 'planned' : status;
     store.updateItem(t.item.id, { status: next });
     const undo = { actionLabel: 'ביטול', onAction: () => store.revertStatus(t.item) };
     if (t.via) toast(`"${displayTitle(t.item)}" עודכן, ואיתו כל הכותרים שבו`, undo);
@@ -24,7 +24,7 @@ export function markTitle(store, w, id, status) {
   const added = store.addItem(toListItem(t, status));
   const turnedOn = !isWorldOn(store.getState(), w.id);
   if (turnedOn) store.setWorld(w.id, true);
-  toast(`"${displayTitle(added)}" נוסף ל${CATEGORY_MAP[added.category].label} · ${STATUS_MAP[added.status].label}`, {
+  toast(`"${displayTitle(added)}" נוסף ל${CATEGORY_MAP[added.category].label} · ${statusLabel(added.status, added.category)}`, {
     tone: 'success', actionLabel: 'ביטול', onAction: () => { store.removeItem(added.id); if (turnedOn) store.setWorld(w.id, false); },
   });
 }

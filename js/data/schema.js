@@ -58,6 +58,8 @@ export function normalizeItem(raw) {
     release: normalizeRelease(raw.release), // when it comes out, for things not released yet
     poster: normalizePoster(raw.poster),
     completedAt: isoOrNull(raw.completedAt),
+    // What it was before it was completed, for taking the mark off.
+    statusBefore: raw.status === 'completed' && raw.statusBefore !== 'completed' && has(STATUS_MAP, raw.statusBefore) ? raw.statusBefore : null,
     createdAt: str(raw.createdAt, 40) || now,
     updatedAt: str(raw.updatedAt, 40) || now,
     ...edits(raw),

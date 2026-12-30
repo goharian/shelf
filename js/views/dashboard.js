@@ -2,7 +2,7 @@
 // progress, one card per world (each with its own animated diorama) and the activity map.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, STATUS_MAP, SW_STATUSES } from '../data/constants.js';
+import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, SW_STATUSES, statusLabel } from '../data/constants.js';
 import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey } from '../data/selectors.js';
 import { esc, renderInto } from '../ui/dom.js';
 import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
@@ -64,13 +64,17 @@ function seasonLine(t) {
   return `<span class="prog"><span class="prog__open">${segBar((done / t.seasons.length) * 100, t.seasons.length)}<span class="prog__text">עונות ${done}/${t.seasons.length}</span></span></span>`;
 }
 
-function questHTML(state) {
-  const active = nowPlaying(state);
+const QUESTS = 8;
+/** `order`: the ids as they were first shown, so a card doesn't jump away when its "+1" is pressed. What is new comes first. */
+function questHTML(state, { order = [], all = false } = {}) {
+  const place = (e) => order.indexOf(e.id); // -1: new
+  const active = nowPlaying(state).sort((a, b) => place(a) - place(b));
   const next = !active.length; // nothing in progress: offer what was added last
   const list = next ? upNext(state) : active;
-  const rows = list.slice(0, 8).map((e) => {
+  const more = list.length - QUESTS;
+  const rows = (all ? list : list.slice(0, QUESTS)).map((e) => {
     const cat = CATEGORY_MAP[e.category];
-    const status = e.kind === 'sw' ? SW_LABEL.watching : STATUS_MAP[e.status].label;
+    const status = e.kind === 'sw' ? SW_LABEL.watching : statusLabel(e.status, e.category);
     const doneLabel = e.kind === 'sw' ? 'נצפה' : 'הושלם';
     return `<li class="quest__row" style="--tint:${TINT[e.category]}">
       <a class="quest__poster" href="#/i/${encodeURIComponent(e.id)}" tabindex="-1" aria-hidden="true">${poster(e)}</a>
@@ -84,7 +88,7 @@ function questHTML(state) {
   return `<div class="quest__frame">
       <div class="quest__head"><h2>${next && list.length ? 'מה מתחילים?' : 'ממשיכים מכאן'}</h2><span class="quest__count">${next && list.length ? 'נוספו לאחרונה' : list.length ? (list.length === 1 ? 'אחד בתהליך' : `${list.length} בתהליך`) : ''}</span>
         <button type="button" class="px-btn px-btn--sm quest__pick" data-action="pick" aria-keyshortcuts="R"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button></div>
-      ${list.length ? `<ul class="quest__list">${rows}<li class="quest__rest" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 5)}" alt=""></li></ul>` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
+      ${list.length ? `<ul class="quest__list">${rows}<li class="quest__rest" aria-hidden="true"><img src="${spriteURL(S.OWL.rows, S.OWL.pal, 5)}" alt=""></li></ul>${more > 0 ? `<button type="button" class="px-btn px-btn--sm quest__more" data-action="quest-more" data-focus-key="quest-more" aria-expanded="${all}">${all ? 'להציג פחות' : more === 1 ? 'עוד אחד בתהליך' : `עוד ${more} בתהליך`}</button>` : ''}` : `<p class="quest__empty">${state.items.length ? 'אין משימות פעילות. זמן טוב לצאת להרפתקה חדשה.' : 'הרשימה עוד ריקה. לוחצים על "פריט חדש" ומוסיפים משחק, סרט, סדרה או ספר ראשון.'}</p>`}
     </div>`;
 }
 
@@ -260,6 +264,11 @@ function template(state, releases) {
 
 export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases, sync }) {
   root.innerHTML = template(store.getState(), releases);
+  const quests = { order: nowPlaying(store.getState()).map((e) => e.id), all: false };
+  const renderQuests = () => {
+    renderInto(ref('quest'), questHTML(store.getState(), quests));
+    quests.order = [...new Set([...nowPlaying(store.getState()).map((e) => e.id).filter((id) => !quests.order.includes(id)), ...quests.order])];
+  };
   hydratePosters(root);
   const ref = (name, scope = root) => scope.querySelector(`[data-ref="${name}"]`);
 
@@ -281,10 +290,10 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       try { localStorage.setItem(NOTE_KEY, '1'); } catch { /* until the next visit */ }
       renderSyncNote();
     } else if (action === 'add') {
-      const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list() });
+      const res = await itemDialog({ category: 'games', media: store.getState().media, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
-        toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success' });
+        toast(`"${displayTitle(item)}" נוסף ל${CATEGORY_MAP[item.category].label}`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
       }
     } else if (action === 'pick') {
       pick?.();
@@ -292,6 +301,11 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       progress?.edit(el.dataset.id);
     } else if (action === 'progress-bump') {
       progress?.bump(el.dataset.id);
+    } else if (action === 'quest-more') {
+      quests.all = !quests.all;
+      renderQuests();
+      hydratePosters(ref('quest'));
+      if (!quests.all) ref('quest').scrollIntoView({ block: 'nearest' });
     } else if (action === 'quest-done') {
       toggleDone?.(el.dataset.kind, el.dataset.id);
     } else if (action === 'quest-start') {
@@ -345,7 +359,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       ref('hud').innerHTML = hudHTML(state);
       renderSyncNote();
       const at = ref('quest').querySelector('.quest__list')?.scrollLeft; // on a phone the cards scroll sideways
-      renderInto(ref('quest'), questHTML(state));
+      renderQuests();
       if (at) ref('quest').querySelector('.quest__list')?.scrollTo({ left: at, behavior: 'instant' });
       ref('time').innerHTML = timeHTML(state);
       renderSoon();

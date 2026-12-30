@@ -17,6 +17,16 @@ async function read(folder, key) {
   return Object.hasOwn(file, key) ? file[key] : null;
 }
 
+/** The year of the best known film or series of this name, or null. The name alone may belong to several, or to something else. */
+export async function knownYear(e) {
+  const q = watchQuery(e);
+  for (const name of q.names) {
+    const hit = pickTitle(await read('', name), { type: q.type, year: null });
+    if (hit?.[2]) return hit[2];
+  }
+  return null;
+}
+
 /** By the release the item was added from, else by name and year. Rejects when there is no answer. */
 export async function screenDetails(e) {
   const q = watchQuery(e);

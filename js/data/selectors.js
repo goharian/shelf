@@ -1,6 +1,7 @@
 // Pure, derived-data functions. No DOM, no storage.
 
 import { displayTitle } from './titles.js';
+import { nameKey } from './wiki.js';
 import { PRIORITY_MAP, STATUS_ORDER } from './constants.js';
 
 const collator = new Intl.Collator('he', { sensitivity: 'base', numeric: true });
@@ -62,9 +63,13 @@ export const SORTS = {
 function prio(i) { return PRIORITY_MAP[i.priority]?.rank ?? 0; }
 function title(a, b) { return collator.compare(displayTitle(a), displayTitle(b)); }
 
+/** Every typed word is somewhere in the text. Accents, punctuation and spaces don't count: "pokemon", "spider man", "walle". */
 export function matchesQuery(text, query) {
-  const q = query.trim().toLocaleLowerCase();
-  return !q || text.toLocaleLowerCase().includes(q);
+  const raw = query.trim().toLocaleLowerCase();
+  const q = nameKey(query);
+  if (!q) return text.toLocaleLowerCase().includes(raw); // nothing typed, or only signs
+  const t = nameKey(text);
+  return q.split(' ').every((w) => t.includes(w)) || t.replaceAll(' ', '').includes(q.replaceAll(' ', ''));
 }
 
 export function filterItems(items, { category, query = '', status = 'all', priority = 'all', sort = 'status' }) {
@@ -76,11 +81,11 @@ export function filterItems(items, { category, query = '', status = 'all', prior
     .sort((SORTS[sort] ?? SORTS.status).cmp);
 }
 
-/** Everything currently in progress across the app, for the dashboard. */
+/** Everything currently in progress across the app, for the dashboard: what was changed last comes first. */
 export function nowPlaying(state) {
   const items = state.items.filter(itemActive).map((i) => ({ kind: 'item', ...i }));
   const sw = state.starWars.filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
-  return [...items, ...sw];
+  return [...items, ...sw].map((e, n) => ({ e, n })).sort((a, b) => (b.e.updatedAt ?? '').localeCompare(a.e.updatedAt ?? '') || a.n - b.n).map((x) => x.e);
 }
 
 /** What was added last and not started yet, for when nothing is in progress. */

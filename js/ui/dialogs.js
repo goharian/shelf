@@ -1,6 +1,6 @@
 // Modal dialogs. Each returns a Promise with the user's choice; views decide what to do with it.
 
-import { ITEM_CATEGORIES, STATUSES, PRIORITIES, CATEGORY_MAP, DEFAULT_STATUS, DEFAULT_PRIORITY } from '../data/constants.js';
+import { ITEM_CATEGORIES, STATUSES, PRIORITIES, CATEGORY_MAP, DEFAULT_STATUS, DEFAULT_PRIORITY, statusLabel } from '../data/constants.js';
 import { MAX_SW_SEASONS } from '../data/schema.js';
 import { searchPosters, posterShape } from '../data/posters.js';
 import { esc } from './dom.js';
@@ -8,6 +8,8 @@ import { icon } from './icons.js';
 import { poster, hydratePosters } from './components.js';
 import { itemTime, timeText } from '../data/time.js';
 import { dateLabel } from '../data/releases.js';
+import { findSame } from '../data/same.js';
+import { displayTitle } from '../data/titles.js';
 import { suggest } from '../data/suggest.js';
 import { splitAlbum, joinAlbum, suggestArtists, suggestAlbumsOf } from '../data/artists.js';
 import { suggestAuthors, suggestBooksOf } from '../data/authors.js';
@@ -214,7 +216,7 @@ const fullTitle = (root) => {
   return was && joinAlbum(was.album, was.artist) === name ? saved : name;
 };
 
-export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [], current = () => item } = {}) {
+export function itemDialog({ item = null, category = 'games', status = DEFAULT_STATUS, media = null, releases = [], items = [], current = () => item } = {}) {
   const isEdit = Boolean(item);
   const v = item ?? { title: '', category, status, priority: DEFAULT_PRIORITY, notes: '', rating: null };
 
@@ -223,7 +225,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
   const statusChips = STATUSES.map((s) => `
     <label class="choice" style="--c:${s.color}">
       <input type="radio" name="status" value="${s.id}" ${s.id === v.status ? 'checked' : ''}>
-      <span>${icon(s.icon, { size: 15 })}${s.label}</span>
+      <span data-status-name="${s.id}">${icon(s.icon, { size: 15 })}${statusLabel(s.id, v.category)}</span>
     </label>`).join('');
 
   const priorityChips = PRIORITIES.map((p) => `
@@ -259,6 +261,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
             <span class="select-wrap"><select class="input" name="category">${categoryOptions}</select>${icon('chevronDown', { size: 14 })}</span>
           </label>
         </div>
+        <p class="same" data-same role="status" hidden></p>
         <fieldset class="field">
           <legend class="field__label">סטטוס</legend>
           <div class="choices">${statusChips}</div>
@@ -293,6 +296,8 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
   let progress;
   let release = v.release ?? null; // follows a picked suggestion
   let opened = null; // the fields as they were when the dialog opened
+  let agreed = ''; // a title that is already in the list, and is to be added all the same
+  const sameAs = (title, cat, year) => (isEdit ? null : findSame(items, { category: cat, title, year }));
   const read = (form) => {
     const fd = new FormData(form);
     return {
@@ -329,7 +334,17 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
         d.querySelector('[data-title-label]').textContent = nameLabel(category.value);
         name.placeholder = nameHint(category.value);
         if (!isEdit) d.querySelector('.modal__title').textContent = `הוספת ${CATEGORY_MAP[category.value].singular}`;
+        d.querySelectorAll('[data-status-name]').forEach((el) => { el.lastChild.textContent = statusLabel(el.dataset.statusName, category.value); });
       });
+      const paintSame = () => {
+        const same = sameAs(fullTitle(d), category.value);
+        const box = d.querySelector('[data-same]');
+        const html = same ? `<span>כבר ברשימה: <b><bdi>${esc(displayTitle(same))}</bdi></b> · ${statusLabel(same.status, same.category)}</span><a class="link-btn" href="#/i/${encodeURIComponent(same.id)}">לפתוח אותו</a>` : '';
+        if (box.innerHTML !== html) box.innerHTML = html;
+        box.hidden = !same;
+        if (!isEdit) d.querySelector('[type=submit] span').textContent = same && agreed === fullTitle(d) ? 'להוסיף בכל זאת' : 'הוספה';
+      };
+      ['input', 'change'].forEach((type) => d.querySelector('form').addEventListener(type, paintSame));
       // Entering progress on something not started yet means it has started.
       progress = wireProgressFields(slot, { getCategory: () => category.value, getTitle: () => fullTitle(d), seasons: v.progress?.seasons, onChange: (p) => {
         const status = d.querySelector('[name=status]:checked')?.value;
@@ -375,6 +390,7 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
           ? MAKERS[category.value].works({ id: artistId, name: artist.value.trim() }, q, opts)
           : suggest(category.value, q, { releases, ...opts })),
         onEdit: undoPick,
+        isMine: (s) => Boolean(sameAs(MAKERS[category.value] ? joinAlbum(s.name, s.author || artist.value) : s.title, category.value, s.year)),
         onPick: (s) => {
           undoPick();
           if (MAKERS[category.value]) { title.value = s.name; if (s.author && s.author !== artist.value.trim()) { artist.value = s.author; artistId = s.authorId ?? null; } }
@@ -413,6 +429,11 @@ export function itemDialog({ item = null, category = 'games', status = DEFAULT_S
       const fd = new FormData(form);
       if (!String(fd.get('title') ?? '').trim()) { showError(form, 'title', 'צריך לתת שם'); return null; }
       const data = read(form);
+      if (!isEdit && agreed !== data.title && sameAs(data.title, data.category)) { // asks once
+        agreed = data.title;
+        form.dispatchEvent(new Event('change'));
+        return null;
+      }
       if (!isEdit) return { action: 'save', data };
       const changed = changedFields(opened, data);
       // The number of episodes is filled in by itself; that must not bring back the place from when the dialog opened.

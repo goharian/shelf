@@ -67,7 +67,7 @@ const plainTitle = (s) => { const t = String(s ?? '').toLowerCase(); return t.no
 
 // Whichever copy got further tells the truth about it: finished, then started, then more seasons seen.
 const far = (x) => ({ completed: 2, watched: 2, in_progress: 1, watching: 1 }[x.status] ?? 0) * 100 + (x.seasons ?? []).filter(Boolean).length;
-const STATUS_PARTS = ['status', 'completedAt', 'seasons'];
+const STATUS_PARTS = ['status', 'completedAt', 'seasons', 'statusBefore'];
 const OPTIONAL_PARTS = ['rating', 'progress', 'hours', 'release', 'poster'];
 
 /** Two versions of one record (same id) that never met: like any two versions, but nothing that was filled in is lost. */

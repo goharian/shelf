@@ -1,6 +1,6 @@
 import { displayTitle } from '../data/titles.js';
 import { TINT } from '../pixel/theme.js';
-import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES } from '../data/constants.js';
+import { CATEGORY_MAP, STATUSES, STATUS_MAP, PRIORITIES, statusLabel } from '../data/constants.js';
 import { categoryStats, filterItems, SORTS } from '../data/selectors.js';
 import { posterShape } from '../data/posters.js';
 import { esc, renderInto, debounce } from '../ui/dom.js';
@@ -17,8 +17,6 @@ import { diceIcon } from '../pixel/theme.js';
 
 // Filters survive navigation within the session (per category).
 const uiState = {};
-// Remember the status an item had before it was quick-completed, so un-checking restores it.
-const prevStatus = new Map();
 
 // Grid (posters) vs list view — a per-category, per-browser convenience preference.
 const VIEW_KEY = 'shelf.view.';
@@ -51,7 +49,7 @@ function shell(cat, ui) {
       </label>
       ${filterButton()}
       <div class="toolbar__filters" id="filters">
-        ${select('status', 'סינון לפי סטטוס', [['all', 'כל הסטטוסים'], ...STATUSES.map((s) => [s.id, s.label])], ui.status)}
+        ${select('status', 'סינון לפי סטטוס', [['all', 'כל הסטטוסים'], ...STATUSES.map((s) => [s.id, statusLabel(s.id, cat.id)])], ui.status)}
         ${select('priority', 'סינון לפי עדיפות', [['all', 'כל העדיפויות'], ...PRIORITIES.map((p) => [p.id, `עדיפות ${p.label}`])], ui.priority)}
         ${select('sort', 'מיון', Object.entries(SORTS).map(([k, s]) => [k, `מיון: ${s.label}`]), ui.sort)}
         <button type="button" class="px-btn toolbar__pick" data-action="pick" title="הגרלה מתוך ${cat.label} (R)"><img src="${diceIcon(2)}" alt="" width="18" height="18"><span>מה עכשיו?</span></button>
@@ -70,7 +68,7 @@ const doneButton = (item) => {
   const done = item.status === 'completed';
   return `<button type="button" class="tile__done" data-action="toggle-done" data-id="${esc(item.id)}" data-focus-key="done-${esc(item.id)}"
         aria-pressed="${done}" aria-label="${done ? 'ביטול סימון הושלם' : 'סימון כהושלם'}: ${esc(displayTitle(item))}" title="${done ? 'ביטול סימון' : 'סמן כהושלם'}">
-        <i>${icon('check', { size: 14 })}</i><span>${STATUS_MAP[item.status].label}</span>
+        <i>${icon('check', { size: 14 })}</i><span>${statusLabel(item.status, item.category)}</span>
       </button>`;
 };
 
@@ -153,7 +151,7 @@ function itemRow(item, i, media, news) {
     </article>`;
 }
 
-export function mountCategory(root, { store, params, pick, progress, openEntity, releases }) {
+export function mountCategory(root, { store, params, pick, progress, openEntity, toggleDone, releases }) {
   const cat = CATEGORY_MAP[params.id];
   const ui = (uiState[cat.id] ??= { query: '', status: 'all', priority: 'all', sort: 'status', view: loadViewPref(cat.id) });
   root.innerHTML = shell(cat, ui);
@@ -231,7 +229,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
     const { action, id } = el.dataset;
     if (action !== 'delete-yes') asking.stop();
     if (action === 'add') {
-      const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list() });
+      const res = await itemDialog({ category: cat.id, media: store.getState().media, releases: releases.list(), items: store.getState().items });
       if (res?.action === 'save') {
         const item = store.addItem(res.data);
         const name = `"${displayTitle(item)}"`;
@@ -257,16 +255,7 @@ export function mountCategory(root, { store, params, pick, progress, openEntity,
       asking.stop();
       remove(id);
     } else if (action === 'toggle-done') {
-      const item = store.getState().items.find((i) => i.id === id);
-      if (!item) return;
-      if (item.status === 'completed') {
-        store.updateItem(id, { status: prevStatus.get(id) ?? 'planned' });
-        prevStatus.delete(id);
-        toast(`"${displayTitle(item)}" כבר לא מסומן כהושלם`, { actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
-      } else {
-        prevStatus.set(id, item.status);
-        store.updateItem(id, { status: 'completed' });
-      }
+      toggleDone('item', id);
     } else if (action === 'view') {
       ui.view = el.dataset.view;
       saveViewPref(cat.id, ui.view);

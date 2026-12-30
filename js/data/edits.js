@@ -5,7 +5,7 @@
 
 // Parts that only make sense together change together.
 const PARTS = {
-  title: ['title'], category: ['category'], status: ['status', 'completedAt', 'seasons'], priority: ['priority'],
+  title: ['title'], category: ['category'], status: ['status', 'completedAt', 'seasons', 'statusBefore'], priority: ['priority'],
   notes: ['notes'], rating: ['rating'], progress: ['progress'], hours: ['hours'], release: ['release'], poster: ['poster'],
   format: ['format'], animated: ['animated'], released: ['released'], order: ['order'],
 };

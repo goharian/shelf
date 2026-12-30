@@ -12,6 +12,8 @@ export const WIKI = {
 
 export const isHebrew = (s) => /[א-ת]/.test(s);
 export const plain = (s) => String(s ?? '').toLowerCase().normalize('NFKD').replace(/&/g, 'and').replace(/['’׳]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** For comparing names on the device: accents and vowel points don't count ("Pokémon" is "pokemon"). The collected files use plain(). */
+export const nameKey = (s) => plain(String(s ?? '').normalize('NFKD').replace(/\p{M}/gu, ''));
 /** "Dune (2021 film)" → "Dune" */
 export const bareTitle = (t) => t.replace(/\s*\([^()]*\)\s*$/, '').trim();
 
