@@ -46,8 +46,35 @@ const seen = cleanDetails(told);
 ok('the page credits the article', seen.aboutUrl === told.w && !seen.noHebrew && cleanDetails({ w: 'https://evil.example/' }).aboutUrl === '');
 const none = []; for (let d = 0; d < 7; d += 1) { const g = await again({ w: { game: { ...game, w: 0 } } }, d); none.push(asked.includes('/w/api.php') ? 1 : 0); if (!none.at(-1) && (g.w !== 0 || g.o !== 'A game.')) none.push(99); }
 ok('none in Hebrew: known, and at most one look a week', cleanDetails({ w: 0 }).noHebrew && none.reduce((a, b) => a + b, 0) <= 1, none.join());
-globalThis.fetch = async () => ({ ok: false, status: 401 });
 
+// Many games in one request: the article has to be about a game of that year.
+const shelf = { id: 'w', titles: [['a', 'Alpha', '2001'], ['b', 'Beta', '2002'], ['c', 'Gamma', '2003'], ['d', 'Delta (2004)', '2004']].map(([id, title, y]) => ({ id, category: 'games', title, date: `${y}-05-05` })) };
+const at = Object.fromEntries(shelf.titles.map((t) => [`w/${t.id}`, { u: `https://www.igdb.com/games/${t.id}` }]));
+const had = { w: Object.fromEntries(shelf.titles.map((t) => [t.id, { u: at[`w/${t.id}`].u, o: 'English.' }])) };
+let calls = []; let blocked = 0;
+globalThis.fetch = async (u) => {
+  const { host, searchParams: q } = new URL(u);
+  if (!host.endsWith('wikipedia.org')) return { ok: false, status: 401 };
+  calls.push(host);
+  if (host === 'he.wikipedia.org') {
+    if (blocked) { blocked -= 1; return { ok: false, status: 429 }; }
+    return json({ query: { pages: Object.fromEntries(q.get('titles').split('|').map((t, i) => [i, { title: t, extract: `${t} הוא משחק וידאו. `.repeat(8) }])) } });
+  }
+  if (!q.get('prop').startsWith('langlinks')) return { ok: false, status: 429 }; // one by one is refused
+  return json({ query: { redirects: [{ from: 'Delta (2004 video game)', to: 'Delta: The Game' }], pages: {
+    1: { title: 'Alpha', description: '2001 video game', langlinks: [{ lang: 'he', '*': 'אלפא' }] }, 2: { title: 'Beta', description: '2002 video game' },
+    3: { title: 'Gamma', description: '1990 video game', langlinks: [{ lang: 'he', '*': 'גמא' }] }, 4: { title: 'Delta: The Game', description: '2004 video game', langlinks: [{ lang: 'he', '*': 'דלתא' }] }, '-1': { title: 'Alpha (video game)', missing: '' } } } });
+};
+const all = async () => { calls = []; return (await collectTitles(at, structuredClone(had), [shelf], 0, { pause: 0 })).w; };
+let got = await all();
+ok('many are found with two requests, also after a redirect', got.a.o.startsWith('אלפא') && got.d.o.startsWith('דלתא') && got.d.w.endsWith(encodeURIComponent('דלתא')) && calls.slice(0, 2).join() === 'en.wikipedia.org,he.wikipedia.org', JSON.stringify(got));
+ok('no Hebrew article is remembered, a namesake of another year is not taken', got.b.w === 0 && got.b.o === 'English.' && got.c.w === undefined && got.c.o === 'English.');
+blocked = 1; got = await all();
+ok('refused once: asked again', got.a.o.startsWith('אלפא'));
+blocked = 99; got = await all();
+ok('refused all along: what was found stays, the rest waits for tomorrow', got.b.w === 0 && got.a.w === undefined && got.a.o === 'English.');
+
+globalThis.fetch = async () => ({ ok: false, status: 401 });
 const moved = { ...posters, 'w/film': { u: 'https://www.themoviedb.org/movie/9' } };
 ok('details of a page that was wrong are dropped', !(await collectTitles(moved, out, [world], 3, { pause: 0 })).w.film);
 

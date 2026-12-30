@@ -3,8 +3,8 @@
 //
 //   TMDB_KEY=… IGDB_ID=… IGDB_SECRET=… node tools/fetch-titles.mjs posters.json out-folder
 //
-// IGDB tells about games only in English, so their summaries are looked for in the Hebrew Wikipedia: slowly, some every day
-// until all were looked for, and once a week again for those that have none.
+// IGDB tells about games only in English, so their summaries are looked for in the Hebrew Wikipedia:
+// many in one request, then slowly the few that need a search, and once a week again those that have none.
 //
 // Writes one file per world; js/data/title-details.js says what is in it and reads it.
 
@@ -14,7 +14,7 @@ import { USER_AGENT, getJSON, igdbHeaders, mapLimit, tmdb } from './fetch-releas
 import { FRANCHISES } from '../js/data/franchise-lists.js';
 import { posterId } from '../js/data/world-posters.js';
 import { findAbout, shorten } from '../js/data/about.js';
-import { isHebrew } from '../js/data/wiki.js';
+import { WIKI, bareTitle, isHebrew, wikiQuery } from '../js/data/wiki.js';
 import { shardOf } from '../js/data/watch.js';
 
 const GAME_GENRES = {
@@ -81,14 +81,64 @@ async function fromIgdb(urls) {
 }
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const groups = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, (i + 1) * n));
+/** Where Wikipedia took a name to. */
+const follow = (q, name) => [q.normalized, q.redirects].reduce((x, list) => list?.find((r) => r.from === x)?.to ?? x, name);
+
+/** Asks about many games at once, by the names their articles usually have. Those it isn't sure about are left out: Map of game → { o, w }, or { w: 0 } when the article has no Hebrew one. */
+async function hebrewTogether(games, { until, pause }) {
+  const found = new Map();
+  /** Null when Wikipedia keeps refusing: what was found until then stays. */
+  const ask = async (lang, params) => {
+    for (let i = 1; ; i += 1) {
+      try { const q = await wikiQuery(lang, params); await wait(pause); return q; } catch (err) {
+        console.log(`Wikipedia, many together: ${err.message}`);
+        if (i > 3 || Date.now() + pause * 20 * i > until) return null;
+        await wait(pause * 20 * i);
+      }
+    }
+  };
+  const linked = []; // [game, Hebrew article]
+  const names = (t) => {
+    const [year, name] = [t.title.match(/\((\d{4})\)\s*$/)?.[1], bareTitle(t.title)];
+    return year ? [`${name} (${year} video game)`] : [`${t.title} (video game)`, t.title];
+  };
+  for (const group of groups(games, 25)) { // 50 names are allowed
+    const q = await ask('en', { prop: 'langlinks|description|pageprops', ppprop: 'disambiguation', lllang: 'he', lllimit: '500', redirects: '1', titles: group.flatMap(names).join('|') });
+    if (!q) break;
+    const pages = new Map(Object.values(q.pages ?? {}).map((p) => [p.title, p]));
+    for (const t of group) {
+      const page = names(t).map((n) => pages.get(follow(q, n))).find((p) => p && p.missing === undefined && p.pageprops?.disambiguation === undefined && WIKI.games.re.test(p.description ?? ''));
+      // A game of another year is a namesake, or the page tells about a whole series.
+      const year = Number(page?.description.match(/\b(19|20)\d\d\b/)?.[0]);
+      if (!year || Math.abs(year - Number(t.date.slice(0, 4))) > 1) continue;
+      const he = page.langlinks?.[0]?.['*'];
+      if (he) linked.push([t, he]); else found.set(t, { w: 0 });
+    }
+  }
+  for (const group of groups(linked, 20)) { // 20 summaries are allowed
+    const q = await ask('he', { prop: 'extracts', exintro: '1', explaintext: '1', exlimit: '20', redirects: '1', titles: group.map(([, he]) => he).join('|') });
+    if (!q) break;
+    for (const [t, he] of group) {
+      const title = follow(q, he);
+      const text = shorten(Object.values(q.pages ?? {}).find((p) => p.title === title)?.extract);
+      if (text.length >= 80) found.set(t, { o: text, w: `https://he.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}` });
+    }
+  }
+  return found;
+}
+
 /** Puts Hebrew summaries on the games: o and w, the article's address; w is 0 when there is none. Stops when Wikipedia refuses three times in a row. */
 async function addHebrew(games, out, today, { budget, pause }) {
   const until = Date.now() + budget;
   const due = games.filter((t) => { const d = out[t.w][t.id]; return d && (d.w === undefined || (d.w === 0 && Number(shardOf(t.url)) % 7 === today)); })
     .sort((a, b) => (out[a.w][a.id].w === 0) - (out[b.w][b.id].w === 0)); // never looked for: first
+  const together = await hebrewTogether(due, { until, pause });
+  for (const [t, d] of together) Object.assign(out[t.w][t.id], d);
+  const rest = due.filter((t) => !together.has(t));
   let asked = 0;
   let refused = 0; // in a row
-  for (const t of due) {
+  for (const t of rest) {
     if (Date.now() > until || refused >= 3) break;
     try {
       const a = await findAbout({ category: 'games', title: t.title });
@@ -98,7 +148,7 @@ async function addHebrew(games, out, today, { budget, pause }) {
     } catch (err) { console.log(`Wikipedia: ${err.message}`); refused += 1; }
     await wait(pause * (1 + 5 * refused));
   }
-  console.log(`Hebrew summaries of games: looked for ${asked} of ${due.length}`);
+  console.log(`Hebrew summaries of games: ${together.size} of ${due.length} found together, then searched for ${asked} of ${rest.length}`);
 }
 
 /**
@@ -107,7 +157,7 @@ async function addHebrew(games, out, today, { budget, pause }) {
  * A film or series is asked about again once a week, a seventh of them every day.
  */
 export async function collectTitles(posters, previous = {}, worlds = FRANCHISES, today = new Date().getUTCDay(), { budget = 150000, pause = 700 } = {}) {
-  const all = worlds.flatMap((w) => w.titles.map((t) => ({ w: w.id, id: t.id, title: t.title, game: t.category === 'games', url: posters[posterId(w, t)]?.u }))).filter((t) => t.url);
+  const all = worlds.flatMap((w) => w.titles.map((t) => ({ w: w.id, id: t.id, title: t.title, date: t.date ?? '', game: t.category === 'games', url: posters[posterId(w, t)]?.u }))).filter((t) => t.url);
   const out = Object.fromEntries(worlds.map((w) => [w.id, {}]));
   for (const t of all) { const old = previous[t.w]?.[t.id]; if (old?.u === t.url) out[t.w][t.id] = old; }
   const save = (t, d) => { if (d) out[t.w][t.id] = { u: t.url, ...d }; };
