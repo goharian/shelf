@@ -3,7 +3,7 @@
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, statusLabel } from '../data/constants.js';
-import { matchesQuery, sortSwByRelease } from '../data/selectors.js';
+import { matchesQuery, sortSwByRelease, swTitles } from '../data/selectors.js';
 import { FRANCHISES, franchiseHref } from '../data/franchises.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
@@ -73,7 +73,7 @@ export function createPalette({ store, actions }) {
       run: () => actions.openEntity(i.category, i.id),
       toggle: () => actions.toggleDone('item', i.id),
     }));
-    const sw = sortSwByRelease(state.starWars).map((t) => ({
+    const sw = sortSwByRelease(swTitles(state)).map((t) => ({
       group: 'פריטים', entity: { ...t, category: 'starwars' }, label: t.title, kind: 'sw',
       meta: `${CATEGORY_MAP.starwars.label} · ${t.status === 'watched' ? 'נצפה' : t.status === 'watching' ? 'צופה עכשיו' : t.format === 'film' ? 'סרט' : 'סדרה'}`,
       active: t.status === 'watching', done: t.status === 'watched',

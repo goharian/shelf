@@ -29,8 +29,9 @@ does **not** work, because browsers block ES modules on `file://`.
 - **Star Wars:** release-order checklist with films and series shown apart. You can mark titles as
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Franchises:** a page per world (Middle-earth, Marvel, DC, The Witcher, Dune, Star Trek, Harry Potter, Game of Thrones, Alien and Predator, sci-fi classics, Doctor Who, games that became series, Zelda, Final Fantasy, Pokémon, Dragon Ball and Ghost in the Shell) with its books, films, series and games in a recommended order or by
-  release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in; the ones turned on
-  also get a card on the dashboard. The lists are in `js/data/franchise-lists.js`.
+  release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in: a button on each card and
+  on the world's own page adds it to the backlog or removes it, and the ones added also get a card on the dashboard.
+  Star Wars works the same way, and is also added once something in it is marked. What was ticked is always kept. The lists are in `js/data/franchise-lists.js`.
 - **Posters:** found automatically by title whenever an item is added or renamed (Wikipedia, TVmaze, Open Library,
   MusicBrainz, gpodder.net, fyyd; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.

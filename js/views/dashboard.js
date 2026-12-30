@@ -2,8 +2,8 @@
 // progress, one card per world (each with its own animated diorama) and the activity map.
 
 import { displayTitle } from '../data/titles.js';
-import { CATEGORIES, CATEGORY_MAP, MARVEL_URL, SW_STATUSES, statusLabel } from '../data/constants.js';
-import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey } from '../data/selectors.js';
+import { CATEGORY_MAP, MARVEL_URL, SW_STATUSES, statusLabel } from '../data/constants.js';
+import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey, shownCategories } from '../data/selectors.js';
 import { esc, renderInto, quoted, textDir } from '../ui/dom.js';
 import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
@@ -148,10 +148,10 @@ function cardMeta(s, id) {
     ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> ${id === 'starwars' ? 'בצפייה' : 'בתהליך'}</span>` : ''}`;
 }
 
-const worldCount = (state) => CATEGORIES.length + worldsOn(state).length + (isWorldOn(state, 'marvel') ? 0 : 1);
+const worldCount = (state) => shownCategories(state).length + worldsOn(state).length + (isWorldOn(state, 'marvel') ? 0 : 1);
 
 function worldCards(state) {
-  const cards = CATEGORIES.map((c) => {
+  const cards = shownCategories(state).map((c) => {
     const s = categoryStats(state, c.id);
     return `<a class="wcard" href="${href(c.id)}" style="--tint:${TINT[c.id]}" data-cat="${c.id}">
       <span class="wcard__scene"><canvas data-diorama="${c.id}" aria-hidden="true"></canvas></span>
@@ -346,11 +346,19 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
   renderSyncNote();
   const stopSync = sync.onStatus(renderSyncNote);
 
-  /** The franchise cards; one that was added or removed needs the whole grid again. */
-  const shownWorlds = () => [...root.querySelectorAll('.wcard[data-world]')].map((c) => c.dataset.world).join();
-  function updateFranchises(state) {
+  /** The cards of the lists and the franchises; one that was added or removed needs the whole grid again. */
+  const shownCards = () => [...root.querySelectorAll('.wcard:is([data-cat], [data-world])')].map((c) => c.dataset.cat ?? c.dataset.world).join();
+  function updateCards(state) {
     const on = worldsOn(state);
-    if (on.map((w) => w.id).join() !== shownWorlds()) { ref('worlds').innerHTML = worldCards(state); stopDioramas(); stopDioramas = mountDioramas(ref('worlds')); ref('worlds').previousElementSibling.querySelector('.block__count').textContent = worldCount(state); return; }
+    const lists = shownCategories(state);
+    if ([...lists, ...on].map((x) => x.id).join() !== shownCards()) { ref('worlds').innerHTML = worldCards(state); stopDioramas(); stopDioramas = mountDioramas(ref('worlds')); ref('worlds').previousElementSibling.querySelector('.block__count').textContent = worldCount(state); return; }
+    for (const c of lists) {
+      const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
+      const s = categoryStats(state, c.id);
+      ref('pct', card).textContent = `${s.percent}%`;
+      ref('meta', card).innerHTML = cardMeta(s, c.id);
+      setSeg(card.querySelector('.seg'), s.percent);
+    }
     for (const w of on) {
       const card = root.querySelector(`.wcard[data-world="${w.id}"]`);
       const next = document.createElement('template');
@@ -368,14 +376,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       if (at) ref('quest').querySelector('.quest__list')?.scrollTo({ left: at, behavior: 'instant' });
       ref('time').innerHTML = timeHTML(state);
       renderSoon();
-      CATEGORIES.forEach((c) => {
-        const card = root.querySelector(`.wcard[data-cat="${c.id}"]`);
-        const s = categoryStats(state, c.id);
-        ref('pct', card).textContent = `${s.percent}%`;
-        ref('meta', card).innerHTML = cardMeta(s, c.id);
-        setSeg(card.querySelector('.seg'), s.percent);
-      });
-      updateFranchises(state);
+      updateCards(state);
       ref('activity-wrap').innerHTML = activitySection(state).replace('section reveal', 'section');
       hydratePosters(root);
     },

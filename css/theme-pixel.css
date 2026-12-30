@@ -309,6 +309,15 @@ select option { background: var(--ink-2); }
 .dot-done b { color: var(--done) !important; }
 .dot-active b { color: var(--active) !important; }
 .wcard__ext { font-size: 12.5px; color: var(--text-3); }
+/* On the franchises page: the card, and under it the button that adds it to the backlog. One frame around both. */
+.wbox { display: flex; flex-direction: column; background: var(--ink-2); box-shadow: var(--frame3), 6px 6px 0 var(--hard); transition: transform 90ms steps(2), box-shadow 90ms steps(2); }
+.wbox:has(.wcard:hover, .wcard:focus-visible) { transform: translate(-2px, -2px); box-shadow: 0 -3px 0 var(--tint), 0 3px 0 var(--tint), -3px 0 0 var(--tint), 3px 0 0 var(--tint), 8px 8px 0 var(--hard); }
+.wbox .wcard { flex: 1; }
+.wbox .wcard, .wbox .wcard:hover, .wbox .wcard:focus-visible { box-shadow: none; transform: none; }
+.wbox__btn { min-height: 40px; padding: 8px 14px; border: 0; border-top: 3px solid var(--edge); border-radius: 0; background: var(--ink-3); color: var(--text-3); font: 600 13px var(--font); cursor: pointer; }
+.wbox__btn--add { color: var(--ember); }
+.wbox__btn:hover { background: #2d2840; color: var(--text); }
+.wbox__btn:focus-visible { outline-offset: -3px; }
 .critter { position: absolute; line-height: 0; pointer-events: none; }
 .critter--owl { inset-block-start: -15px; inset-inline-end: 18px; opacity: 0; transform: translateY(8px); transition: opacity 120ms steps(2), transform 200ms steps(3); }
 .wcard:hover .critter--owl { opacity: 1; transform: none; }
@@ -344,6 +353,7 @@ select option { background: var(--ink-2); }
 .pagehead__prog { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .pagehead__nums { display: flex; align-items: baseline; gap: 14px; font-size: 13px; color: var(--text-3); min-height: 20px; }
 .pagehead__nums b { color: var(--text); margin-inline-end: 4px; }
+.pagehead__acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .pagehead__pct { margin-inline-start: auto; color: var(--tint); font-size: 14px; }
 .pagehead .seg { height: 12px; }
 

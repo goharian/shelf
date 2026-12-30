@@ -2,7 +2,7 @@
 // across devices and after a backup import. Unlock dates come from the completion timestamps.
 
 import { CATEGORIES, ITEM_CATEGORIES } from './constants.js';
-import { swSection, overallStats } from './selectors.js';
+import { swSection, swTitles, overallStats } from './selectors.js';
 import { FRANCHISES, isWorldOn, worldTitles } from './franchises.js';
 
 export const TIERS = {
@@ -51,9 +51,10 @@ function countAch(id, section, tier, name, desc, goal, list, extra = {}) {
 /** "Finish everything in this set" — the set may be empty, in which case the achievement is hidden. */
 function setAch(id, section, tier, name, desc, pick, isDone, extra = {}) {
   return {
-    id, section, tier, name, desc, ...extra,
+    id, section, tier, name, desc,
     goal: (s) => pick(s).length,
     hidden: (s) => pick(s).length === 0,
+    ...extra,
     eval: (s) => {
       const set = pick(s);
       const done = set.filter(isDone);
@@ -75,6 +76,10 @@ const WORLD_ACH = {
 const itemDone = (i) => i.status === 'completed';
 const swDone = (t) => t.status === 'watched';
 
+const isDone = (x) => itemDone(x) || swDone(x);
+const ENDGAME_MIN = 25;
+const backlog = (s) => [...s.items.filter((i) => i.status !== 'abandoned'), ...swTitles(s)];
+
 export const ACHIEVEMENTS = [
   // ---- The journey ----
   countAch('first', 'journey', 'bronze', 'הצעד הראשון', 'השלמת את הפריט הראשון שלך', 1, allDone),
@@ -82,14 +87,15 @@ export const ACHIEVEMENTS = [
   countAch('twentyfive', 'journey', 'gold', 'גיבור הממלכה', '25 השלמות', 25, allDone),
   countAch('fifty', 'journey', 'legendary', 'אגדה חיה', '50 השלמות', 50, allDone),
   {
-    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחד משבעת העולמות', goal: CATEGORIES.length,
+    id: 'tour', section: 'journey', tier: 'gold', name: 'מסע בין עולמות', desc: 'השלמה אחת לפחות בכל אחת משש הרשימות: משחקים, ספרים, סרטים, סדרות, פודקאסטים ואלבומים', goal: ITEM_CATEGORIES.length,
     eval: (s) => {
-      const firsts = CATEGORIES.map((c) => sorted(c.id === 'starwars' ? watched(s) : doneItems(s, c.id))[0]).filter(Boolean);
-      return { progress: firsts.length, at: firsts.length === CATEGORIES.length ? firsts.sort().pop() : null };
+      const firsts = ITEM_CATEGORIES.map((c) => sorted(doneItems(s, c.id))[0]).filter(Boolean);
+      return { progress: firsts.length, at: firsts.length === ITEM_CATEGORIES.length ? firsts.sort().pop() : null };
     },
   },
-  setAch('endgame', 'journey', 'legendary', 'סוף המשחק', 'השלמת את כל הבקלוג. כל פריט, כל עולם.',
-    (s) => [...s.items.filter((i) => i.status !== 'abandoned'), ...s.starWars], (x) => x.status === 'completed' || x.status === 'watched'),
+  // Finishing the only item in a new list is not the end of the game.
+  setAch('endgame', 'journey', 'legendary', 'סוף המשחק', `השלמת את כל הבקלוג. כל פריט, כל עולם, ולפחות ${ENDGAME_MIN} השלמות.`,
+    (s) => backlog(s), isDone, { goal: (s) => Math.max(ENDGAME_MIN, backlog(s).length), hidden: () => false }),
 
   // ---- One per world ----
   ...ITEM_CATEGORIES.map((c) => {
@@ -143,7 +149,7 @@ export const ACHIEVEMENTS = [
   },
   {
     id: 'collector', section: 'special', tier: 'bronze', name: 'האספן', desc: '100 פריטים באוסף', goal: 100,
-    eval: (s) => ({ progress: s.items.length + s.starWars.length, at: null }),
+    eval: (s) => ({ progress: s.items.length + swTitles(s).length, at: null }),
   },
   {
     id: 'nightowl', section: 'special', tier: 'bronze', name: 'ינשוף לילה', desc: 'השלמת משהו בין חצות לארבע לפנות בוקר', goal: 1, secret: true,
@@ -167,7 +173,8 @@ export function evaluate(state) {
       const { progress, at } = a.eval(state);
       const unlocked = progress >= goal;
       return { ...a, goal, progress: Math.min(progress, goal), unlocked, at: unlocked ? at : null, worldLabel: a.world ? catLabel[a.world] : '' };
-    });
+    })
+    .filter((a) => a.unlocked || a.section !== 'galaxy' || isWorldOn(state, 'starwars')); // removed: only what was already won
 }
 
 export function summary(list) {

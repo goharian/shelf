@@ -4,15 +4,14 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, statusLabel } from '../data/constants.js';
 import { categoryStats } from '../data/selectors.js';
-import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, titleHref, worldStats, worldTitles } from '../data/franchises.js';
+import { FRANCHISES, FRANCHISE_MAP, franchiseHref, isWorldOn, titleHref, worldStats, worldsOn, worldTitles } from '../data/franchises.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
 import { countdown, dateLabel } from '../data/releases.js';
 import { esc, renderInto, prefersReducedMotion } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { progressBar, setBar, animateIn, poster, hydratePosters, ratingBadge } from '../ui/components.js';
 import { progressLine } from '../ui/progressDialog.js';
-import { toast } from '../ui/toast.js';
-import { DOING, DONE, markTitle } from '../ui/markTitle.js';
+import { DOING, DONE, markTitle, toggleWorld, worldButtonText } from '../ui/markTitle.js';
 import { mountDioramas } from '../pixel/dioramas.js';
 import { resolvePoster } from '../data/posters.js';
 import { loadWorldPosters } from '../data/world-posters.js';
@@ -34,31 +33,38 @@ export function franchiseCard(state, w, on = true) {
       <span class="wcard__body">
         <span class="wcard__head">${worldLogo(w.id)}<span class="wcard__title">${w.label}</span>${on ? `<span class="wcard__pct num">${s.percent}%</span>` : ''}</span>
         ${on ? segBar(s.percent) : `<span class="wcard__ext">${w.about}</span>`}
-        <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'הושלמו' : 'כותרים'}</span>${on ? '' : '<span>עוד לא ברשימה שלי</span>'}
+        <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'הושלמו' : 'כותרים'}</span>${''}
           ${s.inProgress ? `<span class="dot-active"><b class="num">${s.inProgress}</b> בתהליך</span>` : ''}</span>
       </span>
     </a>`;
 }
 
-function starWarsCard(state) {
+function starWarsCard(state, on) {
   const s = categoryStats(state, 'starwars');
-  return `<a class="wcard" href="#/star-wars" style="--tint:${TINT.starwars}">
+  return `<a class="wcard ${on ? '' : 'wcard--off'}" href="#/star-wars" style="--tint:${TINT.starwars}">
       <span class="wcard__scene"><canvas data-diorama="starwars" aria-hidden="true"></canvas></span>
       <span class="wcard__body">
-        <span class="wcard__head"><img src="${pixelIcon('starwars')}" alt="" width="18" height="18"><span class="wcard__title">${CATEGORY_MAP.starwars.label}</span><span class="wcard__pct num">${s.percent}%</span></span>
-        ${segBar(s.percent)}
-        <span class="wcard__meta"><span><b class="num">${s.completed}/${s.total}</b> נצפו</span></span>
+        <span class="wcard__head"><img src="${pixelIcon('starwars')}" alt="" width="18" height="18"><span class="wcard__title">${CATEGORY_MAP.starwars.label}</span>${on ? `<span class="wcard__pct num">${s.percent}%</span>` : ''}</span>
+        ${on ? segBar(s.percent) : '<span class="wcard__ext">כל הסרטים והסדרות, לפי סדר היציאה.</span>'}
+        <span class="wcard__meta"><span><b class="num">${on ? `${s.completed}/${s.total}` : s.total}</b> ${on ? 'נצפו' : 'כותרים'}</span></span>
       </span>
     </a>`;
 }
 
+/** A card with the button that adds its franchise to the backlog or takes it out. The button is beside the link, not in it. */
+const cardWithButton = (id, label, on, card) => `<div class="wbox" style="--tint:${TINT[id]}">${card}
+      <button type="button" class="wbox__btn ${on ? '' : 'wbox__btn--add'}" data-action="world" data-id="${id}" data-focus-key="world-${id}" aria-label="${on ? 'הסרה מהבקלוג' : 'הוספה לבקלוג'}: ${esc(label)}">${worldButtonText(on)}</button></div>`;
+
+const labelOf = (id) => (FRANCHISE_MAP[id] ?? CATEGORY_MAP[id]).label;
+
 export function mountFranchises(root, { store }) {
   let stop = () => {};
+  // Those in the backlog come first. The order is kept during the visit, so a card stays put when its button is pressed.
+  const start = store.getState();
+  const order = [...worldsOn(start), null, ...FRANCHISES.filter((w) => !isWorldOn(start, w.id))]; // null: Star Wars
   function render(state) {
-    const on = FRANCHISES.filter((w) => isWorldOn(state, w.id));
-    const off = FRANCHISES.filter((w) => !isWorldOn(state, w.id));
     stop();
-    root.innerHTML = `
+    renderInto(root, `
       <section class="pagehead pagehead--solo" style="--tint:${TINT.franchises}">
         <div class="pagehead__id">
           <span class="pagehead__icon" aria-hidden="true"><img src="${pixelIcon('franchises', 4)}" alt=""></span>
@@ -66,11 +72,20 @@ export function mountFranchises(root, { store }) {
         </div>
         <p class="pagehead__about">ספרים, סרטים, סדרות ומשחקים של אותו עולם במקום אחד, בסדר שכדאי. מה שכבר ברשימה שלך מסומן גם כאן.</p>
       </section>
-      <div class="worlds">${on.map((w) => franchiseCard(state, w)).join('')}${starWarsCard(state)}${off.map((w) => franchiseCard(state, w, false)).join('')}</div>`;
+      <div class="worlds">${order.map((w) => {
+    const id = w?.id ?? 'starwars';
+    const on = isWorldOn(state, id);
+    return cardWithButton(id, labelOf(id), on, w ? franchiseCard(state, w, on) : starWarsCard(state, on));
+  }).join('')}</div>`);
     stop = mountDioramas(root);
   }
-  render(store.getState());
-  return { update: render, destroy() { stop(); } };
+  function onClick(e) {
+    const id = e.target.closest('[data-action="world"]')?.dataset.id;
+    if (id) toggleWorld(store, id, labelOf(id));
+  }
+  root.addEventListener('click', onClick);
+  render(start);
+  return { update: render, destroy() { stop(); root.removeEventListener('click', onClick); } };
 }
 
 // ---------------------------------------------------------------------------
@@ -219,8 +234,7 @@ export function mountFranchise(root, { store, params, progress }) {
     const on = isWorldOn(state, w.id);
     const button = ref('world');
     button.classList.toggle('px-btn--primary', !on);
-    button.setAttribute('aria-pressed', String(on));
-    button.textContent = on ? '✓ בעולמות שלי' : '+ לעולמות שלי';
+    button.textContent = worldButtonText(on);
     root.querySelectorAll('[data-type]').forEach((b) => {
       b.setAttribute('aria-selected', String(b.dataset.type === ui.type));
       b.querySelector('.tab__count').textContent = w.titles.filter((t) => inOrder(t) && (b.dataset.type === 'all' || t.category === b.dataset.type)).length;
@@ -259,12 +273,7 @@ export function mountFranchise(root, { store, params, progress }) {
       case 'list': markTitle(store, w, id, 'planned'); break;
       case 'progress': progress.edit(id); break;
       case 'progress-bump': progress.bump(id); break;
-      case 'world': {
-        const on = !isWorldOn(store.getState(), w.id);
-        store.setWorld(w.id, on);
-        toast(on ? `${w.label} נוסף לעולמות שלך, גם בדף הבית` : `${w.label} ירד מדף הבית. הסימונים והרשימה נשארו.`, { tone: on ? 'success' : undefined });
-        break;
-      }
+      case 'world': toggleWorld(store, w.id, w.label); break;
       default: break;
     }
   }

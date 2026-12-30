@@ -5,6 +5,7 @@
 import { displayTitle } from '../data/titles.js';
 import { CATEGORIES, CATEGORY_MAP, PRIORITY_MAP } from '../data/constants.js';
 import { sortSwByRelease } from '../data/selectors.js';
+import { isWorldOn } from '../data/franchises.js';
 import { openDialog } from './dialogs.js';
 import { seasonCount, seasonsText } from '../data/episodes.js';
 import { esc, quoted } from './dom.js';
@@ -24,7 +25,7 @@ export function candidates(state, scope = 'all') {
     .filter((i) => WAITING.has(i.status) && (scope === 'all' || i.category === scope))
     .map((i) => ({ ...i, kind: 'item', weight: (WEIGHT[i.priority] ?? 1) * (i.status === 'considering' ? 0.5 : 1) }));
   const sw = [];
-  if ((scope === 'all' || scope === 'starwars') && !state.starWars.some((t) => t.status === 'watching')) {
+  if ((scope === 'all' || scope === 'starwars') && isWorldOn(state, 'starwars') && !state.starWars.some((t) => t.status === 'watching')) {
     const next = sortSwByRelease(state.starWars).find((t) => t.status === 'unwatched');
     if (next) sw.push({ ...next, category: 'starwars', kind: 'sw', weight: 2 });
   }

@@ -104,7 +104,11 @@ export function toListItem(t, status) {
 }
 
 // ---------- Worlds the user turned on ----------
-export const isWorldOn = (state, id) => Boolean(state.worlds?.[id]?.on);
+/** The Star Wars checklist comes with the site. It is part of the user's list once something in it was marked. */
+export const swStarted = (state) => state.starWars.some((t) => t.status !== 'unwatched' || t.notes || t.seasons.some(Boolean));
+
+/** Every world waits to be added. Star Wars, which has its own checklist, is also in once something in it was marked, unless it was removed. */
+export const isWorldOn = (state, id) => Boolean(state.worlds?.[id]?.on ?? (id === 'starwars' && swStarted(state)));
 export const worldsOn = (state) => FRANCHISES.filter((w) => isWorldOn(state, w.id));
 
 /** { [world id]: { on, updatedAt } }. Unknown ids stay: another device may already know that world. */

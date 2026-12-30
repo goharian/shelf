@@ -1,7 +1,7 @@
 // The bar at the bottom on phones and tablets, where the sidebar is behind a button: five places within reach of the thumb.
 
 import { CATEGORIES } from '../data/constants.js';
-import { categoryStats } from '../data/selectors.js';
+import { categoryStats, shownCategories } from '../data/selectors.js';
 import { pixelIcon, TINT } from '../pixel/theme.js';
 import { icon } from './icons.js';
 import { openDialog } from './dialogs.js';
@@ -31,7 +31,7 @@ export function openLists(state, activeKey) {
       <header class="modal__head"><h2 class="modal__title">הרשימות שלי</h2>
         <button type="button" class="icon-btn" data-dialog="close" aria-label="סגירה">${icon('x')}</button></header>
       <nav class="modal__body lists__grid" aria-label="רשימות">
-        ${CATEGORIES.map((c) => {
+        ${shownCategories(state).map((c) => {
     const s = categoryStats(state, c.id);
     return `<a class="lists__it ${activeKey === c.id ? 'is-on' : ''}" href="${href(c.id)}" ${activeKey === c.id ? 'aria-current="page" data-dialog="close"' : ''} style="--tint:${TINT[c.id]}">
           <img src="${pixelIcon(c.id)}" alt="" width="27" height="27"><b>${c.label}</b><span class="num">${s.completed}/${s.total}</span></a>`;

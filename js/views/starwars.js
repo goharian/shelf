@@ -1,11 +1,13 @@
-import { SW_STATUSES } from '../data/constants.js';
+import { CATEGORY_MAP, SW_STATUSES } from '../data/constants.js';
 import { starWarsStats, sortSwByRelease, swSection, matchesQuery } from '../data/selectors.js';
 import { seasonsText } from '../data/episodes.js';
+import { isWorldOn } from '../data/franchises.js';
 import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { askBeforeRemove, progressBar, setBar, animateIn, poster, hydratePosters } from '../ui/components.js';
 import { swDialog } from '../ui/dialogs.js';
 import { toast } from '../ui/toast.js';
+import { toggleWorld, worldButtonText } from '../ui/markTitle.js';
 import { emptyScene, mountEmpty } from '../pixel/empties.js';
 import { pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 
@@ -30,7 +32,9 @@ function meter(key, label, iconName) {
 
 function shell() {
   return `
-    ${pagetopHTML('starwars', { addLabel: 'כותר חדש' })}
+    ${pagetopHTML('starwars', { button: `<div class="pagehead__acts">
+      <button type="button" class="px-btn px-btn--primary" data-action="add">+ כותר חדש</button>
+      <button type="button" class="px-btn" data-action="world" data-ref="world"></button></div>` })}
 
     <section class="sw-progress card reveal">
       <div class="sw-progress__meters">
@@ -119,6 +123,7 @@ export function mountStarWars(root, { store, openEntity, toggleDone }) {
   function render(state) {
     const st = starWarsStats(state);
     updatePagehead(root, { ...st.all, inProgress: state.starWars.filter((t) => t.status === 'watching').length }, { sw: true });
+    ref('world').textContent = worldButtonText(isWorldOn(state, 'starwars'));
     for (const key of ['films', 'series', 'all']) {
       ref(`${key}-count`).textContent = `${st[key].completed}/${st[key].total}`;
       ref(`${key}-pct`).textContent = ` · ${st[key].percent}%`;
@@ -154,6 +159,7 @@ export function mountStarWars(root, { store, openEntity, toggleDone }) {
     if (action !== 'delete-yes') asking.stop();
     switch (action) {
       case 'tab': ui.tab = el.dataset.tab; render(store.getState()); break;
+      case 'world': toggleWorld(store, 'starwars', CATEGORY_MAP.starwars.label); break;
       case 'watched': toggleDone('sw', id); break;
       case 'watching': store.toggleSwWatching(id); break;
       case 'season': store.toggleSwSeason(id, Number(el.dataset.index)); break;

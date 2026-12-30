@@ -3,6 +3,7 @@
 
 import { createSeedState } from './seed.js';
 import { after, stampEdits } from './edits.js';
+import { isWorldOn } from './franchises.js';
 import { mergeMedia, normalizeEntry } from './media.js';
 import { normalizeState, normalizeItem, normalizeSwTitle, uid, MAX_SW_SEASONS } from './schema.js';
 
@@ -61,11 +62,15 @@ export function createStore(adapter) {
     return next;
   }
 
+  const withWorld = (id, on) => ({ ...state.worlds, [id]: { on, updatedAt: after(state.worlds?.[id]?.updatedAt) } });
+
   function patchSw(id, fn) {
     const t = findSw(id);
     if (!t) return;
     const next = stampEdits(t, stamp(t, fn({ ...t, seasons: [...t.seasons] }), 'watched'));
-    commit({ ...state, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
+    // Starting to watch something brings Star Wars back to the list, or it would be in progress and shown nowhere.
+    const worlds = next.status === 'watching' && state.worlds?.starwars?.on === false ? withWorld('starwars', true) : state.worlds;
+    commit({ ...state, worlds, starWars: state.starWars.map((x) => (x.id === id ? next : x)) });
   }
 
   return {
@@ -124,7 +129,7 @@ export function createStore(adapter) {
 
     // ---------- Franchises ----------
     setWorld(id, on) {
-      commit({ ...state, worlds: { ...state.worlds, [id]: { on, updatedAt: after(state.worlds?.[id]?.updatedAt) } } });
+      commit({ ...state, worlds: withWorld(id, on) });
     },
 
     // ---------- Star Wars ----------
@@ -132,7 +137,8 @@ export function createStore(adapter) {
       const order = Math.max(-1, ...state.starWars.map((t) => t.order)) + 1;
       const title = normalizeSwTitle({ ...data, id: uid('sw'), order, status: 'unwatched', createdAt: now(), updatedAt: now() });
       if (!title) throw new Error('Invalid title');
-      commit({ ...state, starWars: [...state.starWars, title] });
+      const worlds = isWorldOn(state, 'starwars') ? state.worlds : withWorld('starwars', true); // adding to it is wanting it
+      commit({ ...state, worlds, starWars: [...state.starWars, title] });
       return title;
     },
     updateSwTitle(id, patch) {

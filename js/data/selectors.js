@@ -2,7 +2,8 @@
 
 import { displayTitle } from './titles.js';
 import { nameKey } from './wiki.js';
-import { PRIORITY_MAP, STATUS_ORDER } from './constants.js';
+import { CATEGORIES, PRIORITY_MAP, STATUS_ORDER } from './constants.js';
+import { isWorldOn, swStarted } from './franchises.js';
 
 const collator = new Intl.Collator('he', { sensitivity: 'base', numeric: true });
 const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
@@ -24,12 +25,15 @@ export function categoryStats(state, categoryId) {
   return tally(state.items.filter((i) => i.category === categoryId), itemDone, itemActive);
 }
 
-/** The Star Wars checklist comes with the site. It is part of the user's list once something in it was marked. */
-export const swStarted = (state) => state.starWars.some((t) => t.status !== 'unwatched' || t.notes || t.seasons.some(Boolean));
+/** The Star Wars titles in the user's list. Once it was removed, only what was watched still counts, as with any franchise. */
+export const swTitles = (state) => (isWorldOn(state, 'starwars') ? state.starWars : state.starWars.filter(swDone));
+
+/** The lists to show in the menus and on the home page. */
+export const shownCategories = (state) => CATEGORIES.filter((c) => c.id !== 'starwars' || isWorldOn(state, 'starwars'));
 
 export function overallStats(state) {
   const a = tally(state.items, itemDone, itemActive);
-  const b = tally(swStarted(state) ? state.starWars : [], swDone, swActive);
+  const b = tally(swStarted(state) ? swTitles(state) : [], swDone, swActive);
   const total = a.total + b.total;
   const completed = a.completed + b.completed;
   return { total, completed, inProgress: a.inProgress + b.inProgress, percent: pct(completed, total) };
@@ -84,7 +88,7 @@ export function filterItems(items, { category, query = '', status = 'all', prior
 /** Everything currently in progress across the app, for the dashboard: what was changed last comes first. */
 export function nowPlaying(state) {
   const items = state.items.filter(itemActive).map((i) => ({ kind: 'item', ...i }));
-  const sw = state.starWars.filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
+  const sw = swTitles(state).filter(swActive).map((t) => ({ kind: 'sw', ...t, category: 'starwars' }));
   return [...items, ...sw].map((e, n) => ({ e, n })).sort((a, b) => (b.e.updatedAt ?? '').localeCompare(a.e.updatedAt ?? '') || a.n - b.n).map((x) => x.e);
 }
 

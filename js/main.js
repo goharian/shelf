@@ -25,7 +25,7 @@ import { mountCredits } from './views/credits.js';
 import { mountPrivacy } from './views/privacy.js';
 import { mountSoon } from './views/soon.js';
 import { mountFranchises, mountFranchise } from './views/franchises.js';
-import { FRANCHISE_MAP } from './data/franchises.js';
+import { FRANCHISE_MAP, isWorldOn } from './data/franchises.js';
 import { mountItem, findEntity, categoryHref } from './views/item.js';
 import { calendarDialog } from './ui/calendar.js';
 import { createReleases } from './data/releases.js';
@@ -62,8 +62,10 @@ const scrolls = new Map(); // where each page was, for coming back from an item
 const href = categoryHref;
 
 function renderNav(state) {
-  renderSidebar(el.sidebar, state, current?.nav, sync.getStatus());
-  renderBottomNav(el.bottomNav, current?.nav);
+  // Without its own link in the menu, Star Wars is found under the franchises.
+  const nav = current?.nav === 'starwars' && !isWorldOn(state, 'starwars') ? 'franchises' : current?.nav;
+  renderSidebar(el.sidebar, state, nav, sync.getStatus());
+  renderBottomNav(el.bottomNav, nav);
 }
 
 function parseRoute() {

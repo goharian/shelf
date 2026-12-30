@@ -9,6 +9,16 @@ import { quoted } from './dom.js';
 export const DONE = { books: 'נקרא', movies: 'נצפה', tv: 'נצפה', games: 'סיימתי' };
 export const DOING = { books: 'בקריאה', movies: 'בצפייה', tv: 'בצפייה', games: 'במשחק' };
 
+/** Adding a franchise to the backlog, or taking it out. What was ticked in it stays either way. */
+export const worldButtonText = (on) => (on ? 'הסרה מהבקלוג' : '+ הוספה לבקלוג');
+export function toggleWorld(store, id, label) {
+  const on = !isWorldOn(store.getState(), id);
+  store.setWorld(id, on);
+  toast(on ? `הוספת את ${quoted(label)} לבקלוג. יש כרטיס גם בדף הבית.` : `הסרת את ${quoted(label)} מהבקלוג. כל הסימונים נשמרו.`, {
+    tone: on ? 'success' : undefined, actionLabel: 'ביטול', onAction: () => store.setWorld(id, !on),
+  });
+}
+
 /** Ticking a title changes its item; a title that isn't in the list yet is added to it. */
 export function markTitle(store, w, id, status) {
   const t = worldTitles(store.getState(), w).find((x) => x.id === id);

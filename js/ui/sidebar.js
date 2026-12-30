@@ -1,5 +1,5 @@
-import { CATEGORIES, MARVEL_URL } from '../data/constants.js';
-import { categoryStats, overallStats } from '../data/selectors.js';
+import { MARVEL_URL } from '../data/constants.js';
+import { categoryStats, overallStats, shownCategories } from '../data/selectors.js';
 import { renderInto } from './dom.js';
 import { icon } from './icons.js';
 import { canInstall } from './install.js';
@@ -55,8 +55,8 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       ${link('dashboard', '#/', 'נקודת השמירה', `${stats.percent}%`, 0)}
       ${link('trophies', '#/trophies', 'חדר הגביעים', `${trophySum.unlocked}/${trophySum.total}`, 9)}
       ${link('soon', '#/soon', 'בקרוב', `x${waitingCount(state)}`, 'S')}
-      ${CATEGORIES.map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
-      ${link('franchises', '#/worlds', 'פרנצ׳ייזים', `x${worldsOn(state).length + 1}`, 8)}
+      ${shownCategories(state).map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
+      ${link('franchises', '#/worlds', 'פרנצ׳ייזים', `x${worldsOn(state).length + Number(isWorldOn(state, 'starwars'))}`, 8)}
       ${isWorldOn(state, 'marvel') ? '' : link('marvel', MARVEL_URL, 'מארוול', '', null, true)}
     </nav>
     <div class="sidebar__foot">
