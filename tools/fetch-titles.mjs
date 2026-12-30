@@ -3,14 +3,18 @@
 //
 //   TMDB_KEY=… IGDB_ID=… IGDB_SECRET=… node tools/fetch-titles.mjs posters.json out-folder
 //
+// IGDB tells about games only in English, so their summaries are looked for in the Hebrew Wikipedia: slowly, some every day
+// until all were looked for, and once a week again for those that have none.
+//
 // Writes one file per world; js/data/title-details.js says what is in it and reads it.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { getJSON, igdbHeaders, mapLimit, tmdb } from './fetch-releases.mjs';
+import { USER_AGENT, getJSON, igdbHeaders, mapLimit, tmdb } from './fetch-releases.mjs';
 import { FRANCHISES } from '../js/data/franchise-lists.js';
 import { posterId } from '../js/data/world-posters.js';
-import { shorten } from '../js/data/about.js';
+import { findAbout, shorten } from '../js/data/about.js';
+import { isHebrew } from '../js/data/wiki.js';
 import { shardOf } from '../js/data/watch.js';
 
 const GAME_GENRES = {
@@ -53,23 +57,57 @@ export const gameFacts = (g) => tidy({
   on: [...new Set((g.platforms ?? []).map((p) => p.abbreviation ?? p.name).filter(Boolean))],
 });
 
+/** Minutes of a normal playthrough. Rounded: it is an average, and the files should not change with every report. */
+export function playMinutes(t) {
+  const minutes = (t.normally || t.hastily || 0) / 60;
+  return minutes < 60 ? Math.ceil(minutes / 5) * 5 : Math.round(minutes / 30) * 30;
+}
+
 async function fromIgdb(urls) {
   const headers = await igdbHeaders();
   const out = new Map();
   for (let i = 0; i < urls.length; i += 100) {
     const slugs = urls.slice(i, i + 100).map((u) => `"${u.split('/').pop()}"`).join(',');
     const list = await getJSON('https://api.igdb.com/v4/games', headers, { method: 'POST', body: `fields url,summary,${GAME_FIELDS}; where slug = (${slugs}); limit 200;` });
-    for (const g of list) out.set(g.url, { ...tidy({ o: shorten(g.summary) }), ...gameFacts(g) });
+    const times = new Map();
+    try {
+      const ids = list.map((g) => g.id).filter(Boolean);
+      const found = ids.length ? await getJSON('https://api.igdb.com/v4/game_time_to_beats', headers, { method: 'POST', body: `fields game_id,hastily,normally; where game_id = (${ids.join(',')}); limit 500;` }) : [];
+      for (const t of found) times.set(t.game_id, playMinutes(t));
+    } catch (err) { console.log(`times: ${err.message}`); } // the previous ones stay
+    for (const g of list) out.set(g.url, { ...tidy({ o: shorten(g.summary), h: times.get(g.id) }), ...gameFacts(g) });
   }
   return out;
 }
 
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+/** Puts Hebrew summaries on the games: o and w, the article's address; w is 0 when there is none. Stops when Wikipedia refuses three times in a row. */
+async function addHebrew(games, out, today, { budget, pause }) {
+  const until = Date.now() + budget;
+  const due = games.filter((t) => { const d = out[t.w][t.id]; return d && (d.w === undefined || (d.w === 0 && Number(shardOf(t.url)) % 7 === today)); })
+    .sort((a, b) => (out[a.w][a.id].w === 0) - (out[b.w][b.id].w === 0)); // never looked for: first
+  let asked = 0;
+  let refused = 0; // in a row
+  for (const t of due) {
+    if (Date.now() > until || refused >= 3) break;
+    try {
+      const a = await findAbout({ category: 'games', title: t.title });
+      Object.assign(out[t.w][t.id], a && isHebrew(a.text) && a.url.startsWith('https://he.') ? { o: a.text, w: a.url } : { w: 0 });
+      asked += 1;
+      refused = 0;
+    } catch (err) { console.log(`Wikipedia: ${err.message}`); refused += 1; }
+    await wait(pause * (1 + 5 * refused));
+  }
+  console.log(`Hebrew summaries of games: looked for ${asked} of ${due.length}`);
+}
+
 /**
- * { [world id]: { [title id]: { u: the page it came from, o: summary, g: genres, m: minutes, e: episodes, y: YouTube id, by: makers, on: platforms } } }
+ * { [world id]: { [title id]: { u: the page it came from, o: summary, g: genres, m: minutes, e: episodes, y: YouTube id, by: makers, on: platforms,
+ *   h: minutes to finish, w: the Hebrew Wikipedia article of the summary, 0 when there is none } } }
  * A film or series is asked about again once a week, a seventh of them every day.
  */
-export async function collectTitles(posters, previous = {}, worlds = FRANCHISES, today = new Date().getUTCDay()) {
-  const all = worlds.flatMap((w) => w.titles.map((t) => ({ w: w.id, id: t.id, game: t.category === 'games', url: posters[posterId(w, t)]?.u }))).filter((t) => t.url);
+export async function collectTitles(posters, previous = {}, worlds = FRANCHISES, today = new Date().getUTCDay(), { budget = 150000, pause = 700 } = {}) {
+  const all = worlds.flatMap((w) => w.titles.map((t) => ({ w: w.id, id: t.id, title: t.title, game: t.category === 'games', url: posters[posterId(w, t)]?.u }))).filter((t) => t.url);
   const out = Object.fromEntries(worlds.map((w) => [w.id, {}]));
   for (const t of all) { const old = previous[t.w]?.[t.id]; if (old?.u === t.url) out[t.w][t.id] = old; }
   const save = (t, d) => { if (d) out[t.w][t.id] = { u: t.url, ...d }; };
@@ -79,8 +117,12 @@ export async function collectTitles(posters, previous = {}, worlds = FRANCHISES,
     try { await mapLimit(due, 8, async (t) => { save(t, await fromTmdb(t.url)); return true; }); } catch (err) { console.log(`TMDB: ${err.message}`); }
   }
   if (process.env.IGDB_ID && process.env.IGDB_SECRET && games.length) {
-    try { const found = await fromIgdb([...new Set(games.map((t) => t.url))]); games.forEach((t) => save(t, found.get(t.url))); } catch (err) { console.log(`IGDB: ${err.message}`); }
+    try { const found = await fromIgdb([...new Set(games.map((t) => t.url))]); games.forEach((t) => {
+      const [d, old] = [found.get(t.url), out[t.w][t.id]];
+      save(t, d && { ...(old?.h && { h: old.h }), ...d, ...(old?.w ? { o: old.o, w: old.w } : old?.w === 0 && { w: 0 }) });
+    }); } catch (err) { console.log(`IGDB: ${err.message}`); }
   }
+  await addHebrew(games, out, today, { budget, pause });
   const have = all.map((t) => out[t.w][t.id]).filter(Boolean);
   console.log(`titles: ${have.length} of ${all.length}; asked TMDB about ${due.length}; summary ${have.filter((d) => d.o).length} (Hebrew ${have.filter((d) => /[א-ת]/.test(d.o ?? '')).length}), trailer ${have.filter((d) => d.y).length}`);
   return out;
@@ -89,6 +131,9 @@ export async function collectTitles(posters, previous = {}, worlds = FRANCHISES,
 if (process.argv[1]?.endsWith('fetch-titles.mjs')) {
   const [, , file = 'posters.json', dir = 'titles'] = process.argv;
   mkdirSync(dir, { recursive: true });
+  // Wikipedia wants to know who asks, and refuses many requests from those who don't say.
+  const plainFetch = globalThis.fetch;
+  globalThis.fetch = (url, init = {}) => plainFetch(url, /\.wikipedia\.org\//.test(url) ? { ...init, headers: { ...USER_AGENT, ...init.headers } } : init);
   const read = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return undefined; } };
   const previous = Object.fromEntries(FRANCHISES.map((w) => [w.id, read(join(dir, `${w.id}.json`))]));
   const files = await collectTitles(read(file) ?? {}, previous);

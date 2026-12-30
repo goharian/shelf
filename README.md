@@ -106,7 +106,7 @@ js/data/              Data layer (no DOM)
   artists.js            Artists and their albums for the album form (MusicBrainz)
   authors.js            Authors and their books for the book form (Open Library, Wikidata, Hebrew Wikipedia)
   watch.js              Where to watch in Israel: reads the files of tools/fetch-watch.mjs
-  details.js            Details and places to watch for an item's page, found ahead of time in the background
+  details.js            Details, places to watch and summaries for an item's page, found ahead of time in the background
   kept.js               What item pages show, kept on the device only, so they open complete
   tracks.js             The songs of an album and their lengths (MusicBrainz)
   covers.js             Album and podcast covers (TheAudioDB, Wikipedia, MusicBrainz, Cover Art Archive, gpodder.net, fyyd)

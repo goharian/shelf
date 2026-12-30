@@ -15,6 +15,8 @@ const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '');
 export const cleanDetails = (d) => ({
   released: date(d?.r), time: count(d?.h), about: text(d?.o, 900), genres: list(d?.g), minutes: count(d?.m), seasons: count(d?.s), episodes: count(d?.e),
   trailer: /^[\w-]{6,15}$/.test(d?.y ?? '') ? d.y : '', by: list(d?.by), platforms: list(d?.on, 50).map(platformName),
+  // The Hebrew Wikipedia article the summary was taken from; noHebrew: the job looked and there is none.
+  aboutUrl: /^https:\/\/he\.wikipedia\.org\/wiki\/[^\s"<>]+$/.test(d?.w ?? '') ? d.w.slice(0, 1000) : '', noHebrew: d?.w === 0,
   pages: count(d?.p), series: text(d?.in, 120), label: text(d?.l, 80), language: /^[a-z]{2,3}$/.test(d?.la ?? '') ? d.la : '', latest: date(d?.z), // books, albums and podcasts (facts.js)
 });
 

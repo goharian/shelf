@@ -21,7 +21,7 @@ import { hasWatch, searchUrl } from '../data/watch.js';
 import { plain } from '../data/wiki.js';
 import { FRANCHISE_MAP, franchiseHref, placeOf, titleHref, titleOf, worldOf, worldTitles } from '../data/franchises.js';
 import { cleanDetails } from '../data/title-details.js';
-import { findDetails, findWatch, savedDetails, savedWatch } from '../data/details.js';
+import { findDetails, findWatch, isTold, savedDetails, savedSummary, savedWatch } from '../data/details.js';
 import { isFresh, keep, kept } from '../data/kept.js';
 import { factsOf, hasFacts } from '../data/facts.js';
 import { loadWorldPosters, sourcePage } from '../data/world-posters.js';
@@ -214,8 +214,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
 
   function aboutHTML(e, state) {
     const at = spot(e);
-    const known = at && details?.key === at.title.id && details.about ? { text: details.about, url: sourcePage(at.title)?.url, src: sourcePage(at.title)?.site } : null;
-    const looked = e.guest ? (guestAbout === null ? {} : guestAbout) : savedAbout(state, e);
+    const known = at && details?.key === at.title.id && details.about ? { text: details.about, ...(details.aboutUrl ? { url: details.aboutUrl, src: 'ויקיפדיה' } : { url: sourcePage(at.title)?.url, src: sourcePage(at.title)?.site }) } : null;
+    const looked = e.guest ? (guestAbout === null ? {} : guestAbout) : savedAbout(state, e) ?? savedSummary(e);
     const a = known && (HEBREW.test(known.text) || !HEBREW.test(looked?.text ?? '')) ? known : looked;
     const body = a?.text
       ? `<p dir="auto">${esc(a.text)}</p>${a.url ? `<a class="link-btn" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">עוד ב-${esc(a.src)} ${icon('external', { size: 12 })}</a>` : ''}`
@@ -227,8 +227,8 @@ export function mountItem(root, { store, params, toggleDone, progress, releases 
 
   async function loadAbout() {
     const e = entity();
-    if (!e || !hasAbout(e) || (spot(e) && !hasFacts(e) && (!details || details.wait || HEBREW.test(details.about))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English
-    if (e.guest ? guestAbout !== undefined : savedAbout(store.getState(), e)) return;
+    if (!e || !hasAbout(e) || (spot(e) && !hasFacts(e) && (!details || details.wait || isTold(details))) || aboutState === 'loading') return; // the daily job's summary comes first, unless it is in English and may exist in Hebrew
+    if (e.guest ? guestAbout !== undefined : savedAbout(store.getState(), e) ?? savedSummary(e)) return;
     aboutState = 'loading';
     try { if (e.guest) { guestAbout = await findAbout(e); keep('about', guestKey, guestAbout); } else await lookupAbout(store, e); aboutState = ''; } catch { aboutState = 'failed'; }
     if (!gone) renderAbout();

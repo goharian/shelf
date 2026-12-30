@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getJSON, igdbHeaders } from './fetch-releases.mjs';
-import { GAME_FIELDS, gameFacts } from './fetch-titles.mjs';
+import { GAME_FIELDS, gameFacts, playMinutes } from './fetch-titles.mjs';
 import { SHARDS, nameKey, shardOf } from '../js/data/games.js';
 
 const PAGE = 500;
@@ -52,9 +52,8 @@ export async function collectTimes({ pause = 260 } = {}) {
       method: 'POST', body: `fields game_id,hastily,normally; where id > ${last}; sort id asc; limit ${PAGE};`,
     });
     for (const t of list) {
-      const minutes = (t.normally || t.hastily || 0) / 60;
-      // Rounded: it is an average, and the files should not change with every report.
-      if (minutes > 0) times.set(t.game_id, minutes < 60 ? Math.ceil(minutes / 5) * 5 : Math.round(minutes / 30) * 30);
+      const minutes = playMinutes(t);
+      if (minutes) times.set(t.game_id, minutes);
     }
     if (list.length < PAGE) return times;
     last = list.at(-1).id;

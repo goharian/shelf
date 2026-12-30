@@ -4,7 +4,7 @@
 //   { ['details:' | 'watch:' | 'about:' + key]: { t: time, v: value } }, the oldest first
 
 const KEY = 'shelf.pages.v1';
-const MAX = 1000;
+const MAX = 1600; // three answers for each title the background looks at (details.js), and those of franchise pages
 let all = null;
 let full = false; // the list needed the room: kept only until the page is closed
 

@@ -8,11 +8,13 @@ globalThis.localStorage = {
 };
 let asked = []; let offline = false; let hold = null;
 const json = (o) => ({ ok: true, status: 200, json: async () => o });
+const WIKI = { query: { pages: { 1: { title: 'Heat (film)', extract: 'A film about a robbery.', description: '1995 film' } } } };
 const FILM = { r: '2001-02-03', g: ['דרמה'], m: 111 };
 globalThis.fetch = async (u) => {
   const { host, pathname: p } = new URL(u);
   asked.push(p);
   if (offline) throw new Error('offline');
+  if (host === 'en.wikipedia.org' && /Heat/.test(u)) return json(WIKI);
   if (host !== 'raw.githubusercontent.com') return { ok: false, status: 404 };
   if (p.includes('/titles/')) return json({ botw: { o: 'About it', g: ['הרפתקה'] }, 'iron-man-3': { o: 'Tony', g: ['פעולה'] } });
   if (p.includes('/games/')) { await hold; return json(p.includes('/info/') ? { co1: { r: '2017-03-03', on: ['PC'] } } : {}); }
@@ -21,7 +23,7 @@ globalThis.fetch = async (u) => {
   return { ok: false, status: 404 };
 };
 
-const { createDetailsFinder, findDetails, findWatch, savedDetails, savedWatch } = await import('../js/data/details.js');
+const { createDetailsFinder, findDetails, findWatch, isTold, savedDetails, savedSummary, savedWatch } = await import('../js/data/details.js');
 const { forgetKept, keep, kept, isFresh } = await import('../js/data/kept.js');
 const { createLocalStorageAdapter } = await import('../js/data/storage.js');
 
@@ -50,8 +52,8 @@ const early = parts.join(); open();
 const whole = await both;
 ok('what the world knows comes first, the rest joins it', early === 'About it' && whole.details.about === 'About it' && whole.details.platforms.join() === 'PC', early);
 
-for (let i = 0; i < 1005; i += 1) keep('about', `n${i}`, i);
-ok('only the last ones are kept', !kept('about', 'n4') && kept('about', 'n5').v === 5 && kept('about', 'n1004').v === 1004 && !isFresh(undefined, 1));
+for (let i = 0; i < 1605; i += 1) keep('about', `n${i}`, i);
+ok('only the last ones are kept', !kept('about', 'n4') && kept('about', 'n5').v === 5 && kept('about', 'n1604').v === 1604 && !isFresh(undefined, 1));
 
 // ---- In the background ----
 forgetKept();
@@ -61,8 +63,19 @@ await new Promise((r) => { setTimeout(r, 150); });
 const { titleOf } = await import('../js/data/franchises.js');
 const iron = state.items[2];
 ok('everything in the list is found ahead of time, a franchise title too', savedDetails(heat, null)?.details.minutes === 111 && savedWatch(heat, null) && kept('details', `marvel/${titleOf(iron).title.id}`) && !kept('details', 'books|Dune|||'), [...saved.keys()].join());
+ok('summaries too, on the device only', savedSummary(heat)?.text === 'A film about a robbery.' && savedSummary(iron) === undefined, JSON.stringify(savedSummary(heat)));
+ok('a summary in Hebrew is enough, one in English only when there is no other', isTold({ about: 'תקציר' }) && !isTold({ about: 'About' }) && isTold({ about: 'About', noHebrew: true }) && !isTold({ about: '', noHebrew: true }) && !isTold(null));
 asked = []; await finder.run();
 ok('nothing is asked twice', asked.length === 0, asked.join());
+
+// Reading our own files doesn't wait in line, and what was just added doesn't wait for the summaries of the others.
+state = { items: Array.from({ length: 8 }, (_, i) => ({ id: `g${i}`, category: 'games', title: `Game ${i}`, poster: 'https://images.igdb.com/igdb/image/upload/t_cover_big/co1.jpg' })), starWars: [] };
+let added; createDetailsFinder({ getState: () => state, subscribe: (f) => { added = f; } }, { delay: 1, gap: 300 });
+await new Promise((r) => { setTimeout(r, 40); });
+const early8 = state.items.every((i) => savedDetails(i, null));
+state = { ...state, items: [...state.items, { ...state.items[0], id: 'new', title: 'Just added' }] };
+added(state); await new Promise((r) => { setTimeout(r, 40); });
+ok('games of the list are found together, and a new one at once', early8 && savedDetails(state.items[8], null)?.details.released === '2017-03-03');
 state = { items: [], starWars: [] }; tell(state, { replaced: true });
 ok('a reset leaves nothing of the old list', savedDetails(heat, null) === null && !saved.has('shelf.pages.v1'));
 await new Promise((r) => { setTimeout(r, 30); });

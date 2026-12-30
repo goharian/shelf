@@ -48,7 +48,7 @@ const inWorld = (x) => [x.original, x.title].some((name) => worldOf({ category: 
 const ROMAN = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9 };
 /** "Lords of the Fallen II" = "Lords of the Fallen 2"; "Exodus (Archetype Entertainment)" = "Exodus". */
 const gameKey = (s) => plain(String(s).replace(/\([^)]*\)/g, '').replace(/×/g, 'x')).split(' ').map((w) => ROMAN[w] ?? w).join(' ');
-const USER_AGENT = { 'User-Agent': 'shelf-releases/1.0 (GitHub Actions)' };
+export const USER_AGENT = { 'User-Agent': 'shelf-releases/1.0 (GitHub Actions)' };
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
 /** Errors name only the host and path: RAWG and TMDB v3 keys travel in the query string. */
