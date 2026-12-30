@@ -512,7 +512,7 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .tile__card .tile__cover, .tile:hover .tile__card .tile__cover { box-shadow: none; transform: none; }
 /* One row under the poster: the status, which is also the checkbox, and a quiet bin. The poster stays whole. */
 .tile__bar { display: flex; border-top: 3px solid var(--sc); background: var(--ink-3); }
-.tile__done, .tile__remove { display: flex; align-items: center; min-width: 0; height: 34px; min-height: 0 !important; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: none; }
+.tile__done, .tile__remind, .tile__remove { display: flex; align-items: center; min-width: 0; height: 34px; min-height: 0 !important; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: none; }
 .tile__done { flex: 1; gap: 8px; padding-inline: 9px 4px; font: 600 13px var(--font); color: var(--sc); white-space: nowrap; }
 .tile__done i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; box-shadow: inset 0 0 0 2px currentColor; }
 .tile__done i .icon { opacity: 0; }
@@ -520,7 +520,12 @@ button.prog__open:hover :is(.prog__text, .prog__none) { color: var(--text); text
 .tile__done:hover i .icon { opacity: 0.6; }
 .tile__done[aria-pressed="true"] i { background: var(--done); color: #0e2a10; box-shadow: none; }
 .tile__done[aria-pressed="true"] i .icon { opacity: 1; }
-.tile__remove { flex: 0 0 34px; width: 34px; justify-content: center; color: var(--text-3); }
+.tile__remind, .tile__remove { flex: 0 0 34px; width: 34px; justify-content: center; color: var(--text-3); }
+.tile__remind { color: #5fc7d8; }
+.tile__remind:hover { background: #2d2840; color: #8fe3f0; }
+/* On a narrow card there is no room for the word beside two buttons; the badge below says when it comes out. */
+.tile__card { container-type: inline-size; }
+@container (max-width: 124px) { .tile__bar:has(.tile__remind) .tile__done span { display: none; } }
 .tile__yes, .tile__no { display: flex; align-items: center; justify-content: center; gap: 5px; height: 40px; min-width: 0; padding: 0; border: 0; cursor: pointer; font: 700 13px var(--font); white-space: nowrap; }
 .tile__yes { flex: 1; background: #a8323d; color: #fff; }
 .sw-item__tools .tile__yes { flex: none; height: 44px; padding: 0 12px; }
@@ -1281,9 +1286,9 @@ a.tile__cover, span.tile__cover { display: block; }
   .tab, .view-toggle__btn { height: 40px; }
   .season { min-width: 38px; min-height: 38px; }
   .seasons { gap: 7px; }
-  .tile__done, .tile__remove { height: 40px; }
+  .tile__done, .tile__remind, .tile__remove { height: 40px; }
   .tile__done { gap: 5px; padding-inline: 5px 0; font-size: 12.5px; }
-  .tile__remove { flex-basis: 30px; width: 30px; min-width: 0 !important; }
+  .tile__remind, .tile__remove { flex-basis: 30px; width: 30px; min-width: 0 !important; }
   .ipage__world, .link-btn { min-height: 36px; align-items: center; }
   .rate span { min-height: 40px; }
   .choice span { min-height: 44px; }

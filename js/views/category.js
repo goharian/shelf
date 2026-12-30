@@ -7,6 +7,7 @@ import { esc, renderInto, debounce, quoted, textDir } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { askBeforeRemove, statusSelect, priorityBadge, ratingBadge, animateIn, poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
+import { remindButton } from '../ui/calendar.js';
 import { toast } from '../ui/toast.js';
 import { filterButton, updateFilterButton, toggleFilters, pagetopHTML, updatePagehead, mountPagetop } from './pagetop.js';
 import { progressLine } from '../ui/progressDialog.js';
@@ -94,6 +95,9 @@ function seasonBadge(item, news) {
   return `<span class="season-badge ${out ? 'season-badge--out' : ''}" title="${dateLabel(n.release)}">${icon('sparkle', { size: 11, fill: true })}עונה ${n.season} ${out ? 'יצאה!' : `· ${countdown(n.release) || dateLabel(n.release)}`}</span>`;
 }
 
+/** Puts the release date in the user's calendar. Only for what is waited for and has an exact date. */
+const calendarButton = (item, cls = '') => (item.status === 'future' ? remindButton({ title: displayTitle(item), release: item.release, id: item.id }, { cls: `icon-btn ${cls}`, label: '' }) : '');
+
 const removeButton = (item, cls = '') => `<button type="button" class="icon-btn icon-btn--danger ${cls}" data-action="delete" data-id="${esc(item.id)}" aria-label="הסרה מהרשימה: ${esc(displayTitle(item))}" title="הסרה מהרשימה">${icon('trash', { size: 15 })}</button>`;
 
 function itemTile(item, i, media, news) {
@@ -105,7 +109,7 @@ function itemTile(item, i, media, news) {
       <button type="button" class="tile__cover" data-action="open" data-id="${esc(item.id)}" data-focus-key="tile-${esc(item.id)}" aria-label="${esc(displayTitle(item))}, לעמוד הפריט">
         ${poster(item, { cls: 'poster--fill' })}
       </button>
-      <div class="tile__bar">${doneButton(item)}${removeButton(item, 'tile__remove')}</div>
+      <div class="tile__bar">${doneButton(item)}${calendarButton(item, 'tile__remind')}${removeButton(item, 'tile__remove')}</div>
       </div>
       <div class="tile__body">
         <p class="tile__title"><bdi>${esc(displayTitle(item))}</bdi></p>
@@ -144,6 +148,7 @@ function itemRow(item, i, media, news) {
           ${icon('check', { size: 14 })}<span>הושלם</span>
         </button>
         <span class="sw-item__tools">
+          ${calendarButton(item)}
           <button type="button" class="icon-btn" data-action="edit" data-id="${id}" aria-label="עריכה: ${name}" title="עריכה">${icon('pencil', { size: 15 })}</button>
           ${removeButton(item)}
         </span>

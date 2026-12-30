@@ -38,9 +38,9 @@ does **not** work, because browsers block ES modules on `file://`.
   as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
 - **Coming soon:** upcoming films, series and games as one timeline, from this week to five years ahead (tabs jump between months), with a countdown to the next title you wait for and a log of dates that moved, from a list refreshed once a day. "Waiting for it" adds the title
-  to the backlog with its release date; the dashboard counts down to the next three and says when something is out.
+  to the backlog with its release date; the page says when it is out. The dashboard shows a row of other titles that come out soon.
   Series you started or finished are checked once a week on TVmaze and get a badge when a new season is coming or out.
-  "תזכורת ביומן" adds an exact release date to Google Calendar or as an `.ics` file.
+  "תזכורת ביומן" (on the category pages, the coming-soon page and the item's page) adds an exact release date to Google Calendar or as an `.ics` file.
 - **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
   book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.
   Any item can be given its own number of hours.

@@ -134,6 +134,8 @@ export function seasonNews(state, list) {
 }
 
 const waiting = (item) => item.status === 'future' && item.release;
+/** An entry the user chose to wait for, unlike a new season or a planned item that is found in the list by itself. */
+const isWaited = (e) => e.item?.status === 'future';
 export const waitingCount = (state) => state.items.filter((i) => waiting(i) && !isOut(i.release)).length;
 
 /**
@@ -232,9 +234,14 @@ export function tabsOf(stops, months = 6) {
   return tabs.map(({ label, first, last }) => ({ label, first, last }));
 }
 
-/** The best known titles of the next two months, a few of each type, by date. Only ones with a picture and an exact date. */
-export function highlights({ all }, count = 6, skip = new Set()) {
-  const soon = all.filter((e) => e.poster && !skip.has(e.key) && e.release.precision === 'day' && daysUntil(e.release.date) <= 60).sort((a, b) => a.rank - b.rank);
+/**
+ * The best known titles of the next two months, a few of each type, by date. The ones of the next two weeks are chosen first.
+ * Only ones with a picture and an exact date, and nothing the user already waits for: that is in the user's own list.
+ */
+export function highlights({ all }, count = 6) {
+  const near = (e) => Boolean(e.top) && daysUntil(e.release.date) <= 14;
+  const soon = all.filter((e) => e.poster && !isWaited(e) && e.release.precision === 'day' && daysUntil(e.release.date) <= 60)
+    .sort((a, b) => near(b) - near(a) || a.rank - b.rank);
   const each = count / RELEASE_TYPES.length;
   const first = RELEASE_TYPES.flatMap((t) => soon.filter((e) => e.type === t).slice(0, each));
   return [...first, ...soon.filter((e) => !first.includes(e))].slice(0, count).sort(byDate);

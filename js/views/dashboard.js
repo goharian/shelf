@@ -18,7 +18,7 @@ import { mountWorld } from '../pixel/world.js';
 import { TINT, pixelIcon, worldLogo, segBar, setSeg, trophyIcon, diceIcon } from '../pixel/theme.js';
 import { backlogTime, formatTime } from '../data/time.js';
 import { buildSoon } from '../data/releases.js';
-import { soonBlock, moveOut, waitFor } from './soon.js';
+import { soonBlock, waitFor } from './soon.js';
 import { evaluate, summary, levelOf } from '../data/achievements.js';
 import { isWorldOn, worldsOn } from '../data/franchises.js';
 import { franchiseCard } from './franchises.js';
@@ -322,8 +322,6 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       toast(`${quoted(displayTitle(item))} בתהליך`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.revertStatus(item) });
     } else if (action === 'wait') {
       waitFor(store, buildSoon(store.getState(), releases.list()), el.dataset.id);
-    } else if (action === 'release-out') {
-      moveOut(store, el.dataset.id);
     } else if (action === 'open' && openEntity) {
       e.preventDefault();
       openEntity(el.dataset.cat, el.dataset.id);

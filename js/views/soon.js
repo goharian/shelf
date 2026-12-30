@@ -5,7 +5,7 @@ import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP } from '../data/constants.js';
 import { titleOf } from '../data/franchises.js';
 import { plain } from '../data/wiki.js';
-import { buildSoon, byDate, countdown, dateLabel, highlights, isOut, monthName, tabsOf, timeline, toItem, RELEASE_TYPES } from '../data/releases.js';
+import { buildSoon, countdown, dateLabel, highlights, isOut, monthName, tabsOf, timeline, toItem, RELEASE_TYPES } from '../data/releases.js';
 import { moveKey, moveKind, moveLabel, moveOf, recentMoves } from '../data/moves.js';
 import { esc, renderInto, debounce, prefersReducedMotion, quoted } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
@@ -112,7 +112,7 @@ export function mountSoon(root, { store, openEntity, releases }) {
     renderInto(ref('bar'), `
       <div class="soonseg" role="group" aria-label="מה להציג">${['all', ...RELEASE_TYPES].map((t) => pressed(`style="--tint:${TINT[t] ?? 'currentColor'}" data-action="type" data-type="${t}" data-focus-key="type-${t}"`, ui.type === t, '',
         t === 'all' ? 'הכול' : `${icon(CATEGORY_MAP[t].icon, { size: 20 })}${CATEGORY_MAP[t].label}`)).join('')}</div>
-      ${pressed('data-action="only-mine" data-focus-key="only-mine" title="רק מה שמחכים לו"', ui.mine && !q, 'soonmine', `${icon('check', { size: 19 })}<span class="soonmine__long">מחכים לו</span><span class="soonmine__short" aria-hidden="true">שלי</span>${mine.size ? `<em>${mine.size}</em>` : ''}`)}`);
+      ${pressed('data-action="only-mine" data-focus-key="only-mine" title="רק מה שמחכים לו"', ui.mine && !q, 'soonmine', `${icon('check', { size: 19 })}<span class="soonmine__long">מחכה להם</span><span class="soonmine__short" aria-hidden="true">שלי</span>${mine.size ? `<em>${mine.size}</em>` : ''}`)}`);
     const link = (action, label) => `<button type="button" class="link-btn" data-action="${action}" data-focus-key="count-act">${label}</button>`;
     renderInto(ref('count'), !every.length ? '' : q ? `${shown.length === 1 ? 'תוצאה אחת' : `${shown.length} תוצאות`} · ${link('clear', 'ניקוי החיפוש')}`
       : ui.mine ? `${shown.length === 1 ? 'כותר אחד שמחכים לו' : `${shown.length} כותרים שמחכים להם`} · ${link('only-mine', 'חזרה להכול')}`
@@ -279,7 +279,7 @@ export function waitFor(store, { all, mine }, key) {
   const item = store.addItem(toItem(r));
   toast(`${quoted(r.title)} נוסף ל${CATEGORY_MAP[r.type].label} כ"עתידי"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.removeItem(item.id) });
 }
-export function moveOut(store, id) {
+function moveOut(store, id) {
   const item = store.updateItem(id, { status: 'planned' });
   if (item) toast(`${quoted(displayTitle(item))} עבר ל"בתכנון"`, { tone: 'success', actionLabel: 'ביטול', onAction: () => store.updateItem(id, { status: 'future' }) });
 }
@@ -291,13 +291,10 @@ function outRows(list) {
       <button type="button" class="px-btn px-btn--sm px-btn--primary" data-action="release-out" data-id="${esc(e.item.id)}">להעביר ל"בתכנון"</button></li>`).join('')}</ul>`;
 }
 
-/** The dashboard's block: what just came out, and one row of posters: first what is waited for, then the best known. */
+/** The dashboard's block: one row of posters of what comes out soon, without what the user already waits for. */
 export function soonBlock(state, releases) {
-  const data = buildSoon(state, releases.list());
-  const mine = data.mine.filter((e) => e.release.precision === 'day').slice(0, 3);
-  const row = [...mine, ...highlights(data, 6, new Set(mine.map((e) => e.key))).slice(0, 6 - mine.length)];
-  if (!row.length && !data.out.length) return '';
+  const row = highlights(buildSoon(state, releases.list()));
+  if (!row.length) return '';
   return `<div class="block__head"><h2><a href="#/soon">יוצאים בקרוב</a></h2><a class="block__more" href="#/soon">לכל מה שיוצא בקרוב</a></div>
-    ${data.out.length ? outRows(data.out) : ''}
-    ${row.length ? cards(row, { cls: 'rcards--row', scope: 'home-' }) : ''}`;
+    ${cards(row, { cls: 'rcards--row', scope: 'home-' })}`;
 }

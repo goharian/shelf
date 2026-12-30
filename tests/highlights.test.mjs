@@ -9,7 +9,12 @@ const all = [e('m1', 'movies', 1, 30), e('m2', 'movies', 2, 3), e('m3', 'movies'
 const keys = (...a) => highlights(...a).map((x) => x.key).join();
 ok('two of each type, by date; no far, undated or pictureless ones', keys({ all }) === 'm2,t1,t2,g1,g2,m1');
 ok('a type with too few leaves its place to the others', keys({ all: all.filter((x) => x.key !== 'g2') }) === 'm2,m3,t1,t2,g1,m1');
-ok('skips what is already shown', !keys({ all }, 6, new Set(['m2'])).includes('m2'));
+ok('what the user waits for stays out of the row', !keys({ all: all.map((x) => (x.key === 'm2' ? { ...x, item: { status: 'future' } } : x)) }).includes('m2'));
+ok('an item with another status may show', keys({ all: all.map((x) => (x.key === 'm2' ? { ...x, item: { status: 'planned' } } : x)) }).includes('m2'));
+const month = ['a', 'b', 'c'].map((k, i) => e(k, 'movies', i + 1, 30 + i, { top: true }));
+const week = ['x', 'y'].map((k, i) => e(k, 'movies', 20 + i, 2 + i, { top: true }));
+ok('the next two weeks come before better known titles that are further away', keys({ all: [...month, ...week] }, 3) === 'x,y,a');
+ok('but not titles that few people know', keys({ all: [...month, e('tiny', 'movies', 300, 1, { top: false })] }, 3) === 'a,b,c');
 
 const stops = timeline([...all, e('later', 'movies', 9, 700), e('none', 'games', 2, 0, { release: { date: '9999-12-31', precision: 'none' } }), e('today', 'tv', 7, 0)]);
 const flat = stops.flatMap((s) => s.list);

@@ -35,7 +35,7 @@ export function icsFile({ title, date, id }, now = new Date()) {
 
 /** Button that opens the dialog from any page (handled in main.js). Only for exact dates that are still ahead. */
 export const remindButton = ({ title, release, id }, { cls = 'px-btn px-btn--sm', label = 'תזכורת ביומן' } = {}) => (release?.precision === 'day' && Date.parse(`${release.date}T23:59:59`) > Date.now()
-  ? `<button type="button" class="${cls}" data-action="remind" data-title="${esc(title)}" data-date="${release.date}" data-uid="${esc(id)}" aria-label="תזכורת ביומן: ${esc(title)}">${icon('calendar', { size: 14 })}<span>${label}</span></button>` : '');
+  ? `<button type="button" class="${cls}" data-action="remind" data-title="${esc(title)}" data-date="${release.date}" data-uid="${esc(id)}" aria-label="תזכורת ביומן: ${esc(title)}" title="תזכורת ביומן">${icon('calendar', { size: label ? 14 : 16 })}${label ? `<span>${label}</span>` : ''}</button>` : '');
 
 export function calendarDialog({ title, date, id }) {
   return openDialog(`
