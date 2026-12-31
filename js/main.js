@@ -21,6 +21,7 @@ import { mountCategory } from './views/category.js';
 import { mountStarWars } from './views/starwars.js';
 import { say, hideDialogue } from './ui/dialogue.js';
 import { mountTrophies } from './views/trophies.js';
+import { mountHistory } from './views/history.js';
 import { mountCredits } from './views/credits.js';
 import { mountPrivacy } from './views/privacy.js';
 import { mountSoon } from './views/soon.js';
@@ -83,6 +84,7 @@ function parseRoute() {
     location.replace(w ? `#/worlds/${w.id}` : '#/worlds'); return null;
   }
   if (parts[0] === 'trophies') return { key: 'trophies', mount: mountTrophies, title: 'חדר הגביעים' };
+  if (parts[0] === 'history') return { key: 'history', mount: mountHistory, title: 'היסטוריה' };
   if (parts[0] === 'soon') return { key: 'soon', mount: mountSoon, title: 'בקרוב' };
   if (parts[0] === 'worlds') {
     const w = Object.hasOwn(FRANCHISE_MAP, parts[1] ?? '') ? FRANCHISE_MAP[parts[1]] : null;
@@ -308,6 +310,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit8' && !e.shiftKey) location.hash = '#/worlds';
   else if (e.code === 'Digit9' && !e.shiftKey) location.hash = '#/trophies';
   else if (e.code === 'KeyS' && !e.shiftKey) location.hash = '#/soon';
+  else if (e.code === 'KeyH' && !e.shiftKey) location.hash = '#/history';
   else if (e.code === 'KeyG' && !e.shiftKey) el.view.querySelector('[data-action="view"][aria-pressed="false"]')?.click();
   else if (/^Digit[0-7]$/.test(e.code) && !e.shiftKey) {
     const n = Number(e.code.slice(5));

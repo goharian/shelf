@@ -101,21 +101,3 @@ export function upNext(state, count = 4) {
     .map((i, n) => ({ i, n })).sort((a, b) => b.i.createdAt.localeCompare(a.i.createdAt) || b.n - a.n)
     .slice(0, count).map(({ i }) => ({ kind: 'item', ...i }));
 }
-
-// ---------- Activity ----------
-const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export { dayKey };
-
-/** Completions grouped by local day: Map<'YYYY-MM-DD', {title, category}[]>. */
-export function completionsByDay(state) {
-  const map = new Map();
-  const add = (iso, title, category) => {
-    if (!iso) return;
-    const key = dayKey(new Date(iso));
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push({ title, category });
-  };
-  state.items.forEach((i) => { if (i.status === 'completed') add(i.completedAt, displayTitle(i), i.category); });
-  state.starWars.forEach((t) => { if (t.status === 'watched') add(t.completedAt, t.title, 'starwars'); });
-  return map;
-}

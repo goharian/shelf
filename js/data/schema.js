@@ -57,6 +57,7 @@ export function normalizeItem(raw) {
     hours: normalizeHours(raw.hours), // how long it takes, if the user says so
     release: normalizeRelease(raw.release), // when it comes out, for things not released yet
     poster: normalizePoster(raw.poster),
+    startedAt: isoOrNull(raw.startedAt),
     completedAt: isoOrNull(raw.completedAt),
     // What it was before it was completed, for taking the mark off.
     statusBefore: raw.status === 'completed' && raw.statusBefore !== 'completed' && has(STATUS_MAP, raw.statusBefore) ? raw.statusBefore : null,
@@ -88,6 +89,7 @@ export function normalizeSwTitle(raw, fallbackOrder = 0) {
     seasons,
     notes: str(raw.notes),
     poster: normalizePoster(raw.poster),
+    startedAt: isoOrNull(raw.startedAt),
     completedAt: isoOrNull(raw.completedAt),
     createdAt: str(raw.createdAt, 40) || now,
     updatedAt: str(raw.updatedAt, 40) || now,

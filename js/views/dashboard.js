@@ -1,9 +1,9 @@
 // Dashboard: the "save point" — a living pixel world, an XP-style HUD, the quest log of what's in
-// progress, one card per world (each with its own animated diorama) and the activity map.
+// progress and one card per world (each with its own animated diorama).
 
 import { displayTitle } from '../data/titles.js';
 import { CATEGORY_MAP, MARVEL_URL, SW_STATUSES, statusLabel } from '../data/constants.js';
-import { overallStats, categoryStats, nowPlaying, upNext, completionsByDay, dayKey, shownCategories } from '../data/selectors.js';
+import { overallStats, categoryStats, nowPlaying, upNext, shownCategories } from '../data/selectors.js';
 import { esc, renderInto, quoted, textDir } from '../ui/dom.js';
 import { poster, hydratePosters, seasonsTag, refreshSeasons } from '../ui/components.js';
 import { itemDialog } from '../ui/dialogs.js';
@@ -174,71 +174,6 @@ function worldCards(state) {
   </a>`;
 }
 
-const WEEKS = 26;
-const MONTHS = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'];
-const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
-
-const DAY_LABEL = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long' });
-/** Six months of completions, one square per day (weeks start on Sunday). */
-function activitySection(state) {
-  const byDay = completionsByDay(state);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const start = new Date(today);
-  start.setDate(start.getDate() - today.getDay() - (WEEKS - 1) * 7);
-
-  let total = 0;
-  let week = 0;
-  let last = null;
-  const weekAgo = new Date(today); weekAgo.setDate(weekAgo.getDate() - 6);
-  const cols = [];
-  const months = [];
-  for (let w = 0; w < WEEKS; w += 1) {
-    const cells = [];
-    for (let d = 0; d < 7; d += 1) {
-      const date = new Date(start);
-      date.setDate(start.getDate() + w * 7 + d);
-      if (d === 0 && (w === 0 || date.getDate() <= 7)) months.push({ w, label: MONTHS[date.getMonth()] });
-      if (date > today) { cells.push('<i class="heat__cell heat__cell--future"></i>'); continue; }
-      const list = byDay.get(dayKey(date)) ?? [];
-      total += list.length;
-      if (date >= weekAgo) week += list.length;
-      if (list.length) last = { date, title: list[list.length - 1].title };
-      const level = Math.min(list.length, 4);
-      const dateLabel = DAY_LABEL.format(date);
-      const tip = list.length ? `${dateLabel}: ${list.map((x) => x.title).join(', ')}` : `${dateLabel}: אין השלמות`;
-      cells.push(`<i class="heat__cell" data-level="${level}" title="${esc(tip)}"></i>`);
-    }
-    cols.push(`<span class="heat__week">${cells.join('')}</span>`);
-  }
-  // Drop a month label that would collide with the next one.
-  const monthLabels = months.filter((m, i) => !months[i + 1] || months[i + 1].w - m.w >= 3)
-    .map((m) => `<span class="heat__month ${m.w < 8 ? 'heat__month--old' : ''}" style="--w:${m.w}">${m.label}</span>`).join('');
-
-  const lastText = last
-    ? `<bdi>${esc(last.title)}</bdi> · ${last.date.toLocaleDateString('he-IL', { day: 'numeric', month: 'short' })}`
-    : 'עוד אין — סמנו משהו כהושלם';
-  return `
-    <section class="section reveal" data-ref="activity">
-      <div class="section__head"><h2 class="section__title">פעילות</h2><span class="muted">חצי שנה אחרונה</span></div>
-      <div class="activity card">
-        <div class="activity__map">
-          <div class="heat" style="--weeks:${WEEKS}" role="img" aria-label="${total} השלמות בחצי השנה האחרונה">
-            <span class="heat__months" aria-hidden="true">${monthLabels}</span>
-            <span class="heat__days" aria-hidden="true">${DAYS.map((d, i) => `<span>${i % 2 === 0 ? d : ''}</span>`).join('')}</span>
-            <span class="heat__grid" aria-hidden="true">${cols.join('')}</span>
-          </div>
-          <div class="heat__legend" aria-hidden="true">פחות<i class="heat__cell" data-level="0"></i><i class="heat__cell" data-level="1"></i><i class="heat__cell" data-level="2"></i><i class="heat__cell" data-level="3"></i><i class="heat__cell" data-level="4"></i>יותר</div>
-        </div>
-        <dl class="activity__facts">
-          <div><dt>השלמות</dt><dd class="num">${total}</dd></div>
-          <div><dt>7 ימים אחרונים</dt><dd class="num">${week}</dd></div>
-          <div class="activity__last"><dt>האחרונה</dt><dd>${lastText}</dd></div>
-        </dl>
-      </div>
-    </section>`;
-}
-
 function template(state, releases) {
   return `
     <header class="world" data-ref="world" aria-label="העולם">
@@ -265,8 +200,7 @@ function template(state, releases) {
     <section class="block">
       <div class="block__head"><h2>העולמות</h2><span class="block__count num">${worldCount(state)}</span><a class="block__more" href="#/worlds">עוד פרנצ׳ייזים</a></div>
       <div class="worlds" data-ref="worlds">${worldCards(state)}</div>
-    </section>
-    <div data-ref="activity-wrap">${activitySection(state)}</div>`;
+    </section>`;
 }
 
 export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases, sync }) {
@@ -377,7 +311,6 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
       ref('time').innerHTML = timeHTML(state);
       renderSoon();
       updateCards(state);
-      ref('activity-wrap').innerHTML = activitySection(state).replace('section reveal', 'section');
       hydratePosters(root);
     },
     /** Lengths found online arrived. */

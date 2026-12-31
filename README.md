@@ -53,11 +53,13 @@ does **not** work, because browsers block ES modules on `file://`.
   and opened offline. It opens from the saved copy; a new deploy is fetched in the background and the page offers to refresh.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
-- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories (as numbered in the menu), `8` franchises,
+- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories (as numbered in the menu), `8` franchises, `H` history,
   `G` toggle poster grid / list, `?` list of shortcuts. They match the physical key, so they also work
   with a Hebrew keyboard layout.
-- **Activity map:** the dashboard shows the last six months, one square per day you finished something.
-  Completion dates are recorded from now on (items completed before this feature have no date).
+- **History:** a page (`#/history`) that works as a time machine: the posters stand one behind the other, what is open now in front, and the older
+  ones out of focus. Move with the wheel, a drag, the arrow keys or the wave below, which is taller on days when more was open; a far jump leafs
+  through what is on the way. Each title says how long it took, what else was open, and the level or trophy it brought. "הכול" (`G`) shows all of it, month by month.
+  Dates are kept from the moment a title changes status; the page says how many titles have none, from before dates were kept.
 - **Sync between devices:** each device signs in once with Google. Anyone can; each account sees only its own list,
   kept in the site's Firebase project (Firestore), and changes appear on the other devices within seconds. Changes are merged per item (the newer edit
   wins), deletions are remembered, and the first time a device signs in its list is joined with the shared one.
@@ -117,12 +119,14 @@ js/data/              Data layer (no DOM)
   episodes.js           Seasons and episode counts from TVmaze
   merge.js              Merging two versions of the data (per item, newest wins)
   achievements.js       Achievements, levels and ranks (derived from the data, nothing stored)
+  history.js            What was finished and what is open: dates, lengths and what else was going on (derived)
   sync.js               Sync engine; cloud.js is its Firebase storage and Google sign-in
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
-                        picker.js = "what now?" slot machine, celebrate.js = level-up and unlocks,
+                        picker.js = "what now?" slot machine, wave.js = the line of time in the history, celebrate.js = level-up and unlocks,
                         progressDialog.js = "where did I stop?", install.js = install as an app)
 js/views/             privacy.js, credits.js, dashboard.js, category.js, starwars.js, trophies.js (trophy room),
+                        history.js (the time machine: what was finished and what is open),
                         pagetop.js (banner + page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
                         sprites.js, art.js, world.js (save-point panorama), dioramas.js

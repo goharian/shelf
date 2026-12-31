@@ -48,6 +48,7 @@ export function createPalette({ store, actions }) {
       { group: 'ניווט', label: 'פרנצ׳ייזים', keywords: 'franchises worlds עולמות פרנצייז', iconHtml: icon('layers', { size: 16 }), kbd: '8', run: () => { location.hash = franchiseHref(); } },
       ...FRANCHISES.map((w) => ({ group: 'ניווט', label: w.label, keywords: w.keywords, iconHtml: icon('layers', { size: 16 }), run: () => { location.hash = franchiseHref(w.id); } })),
       { group: 'ניווט', label: 'חדר הגביעים', keywords: 'trophies achievements הישגים גביעים', iconHtml: icon('star', { size: 16 }), kbd: '9', run: () => { location.hash = '#/trophies'; } },
+      { group: 'ניווט', label: 'היסטוריה: מה סיימתי ומה התחלתי', keywords: 'history finished started completed הושלם יומן', iconHtml: icon('calendar', { size: 16 }), kbd: 'H', run: () => { location.hash = '#/history'; } },
       { group: 'ניווט', label: 'בקרוב: סרטים, סדרות ומשחקים שעומדים לצאת', keywords: 'soon upcoming releases בקרוב לוח', iconHtml: icon('hourglass', { size: 16 }), kbd: 'S', run: () => { location.hash = '#/soon'; } },
       { group: 'ניווט', label: 'קרדיטים וזכויות', keywords: 'credits sources copyright מקורות', iconHtml: icon('help', { size: 16 }), run: () => { location.hash = '#/credits'; } },
       { group: 'ניווט', label: 'מארוול – רשימת צפייה', keywords: 'marvel mcu', iconHtml: `<span style="color:#f05252">${icon('shield', { size: 16 })}</span>`, hint: 'אתר חיצוני',

@@ -5,12 +5,14 @@
 
 // Parts that only make sense together change together.
 const PARTS = {
-  title: ['title'], category: ['category'], status: ['status', 'completedAt', 'seasons', 'statusBefore'], priority: ['priority'],
+  title: ['title'], category: ['category'], status: ['status', 'completedAt', 'seasons', 'statusBefore', 'startedAt'], priority: ['priority'],
   notes: ['notes'], rating: ['rating'], progress: ['progress'], hours: ['hours'], release: ['release'], poster: ['poster'],
   format: ['format'], animated: ['animated'], released: ['released'], order: ['order'],
 };
 const NAMES = Object.keys(PARTS);
-const value = (x, part) => JSON.stringify(PARTS[part].map((k) => x[k] ?? null));
+// No start date is '' and not null: when two versions have the same time, the larger one is kept, and a date is larger than ''.
+// (A device that still runs an older version of the site sends records without it.)
+const value = (x, part) => JSON.stringify(PARTS[part].map((k) => x[k] ?? (k === 'startedAt' ? '' : null)));
 const timeOf = (x, part) => x.edits?.[part] ?? x.edits?.at ?? x.updatedAt ?? '';
 
 export function normalizeEdits(raw) {

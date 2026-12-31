@@ -54,6 +54,7 @@ export function renderSidebar(el, state, activeKey, sync = null) {
       <p class="nav__section">מפת העולם</p>
       ${link('dashboard', '#/', 'נקודת השמירה', `${stats.percent}%`, 0)}
       ${link('trophies', '#/trophies', 'חדר הגביעים', `${trophySum.unlocked}/${trophySum.total}`, 9)}
+      ${link('history', '#/history', 'היסטוריה', '', 'H')}
       ${link('soon', '#/soon', 'בקרוב', `x${waitingCount(state)}`, 'S')}
       ${shownCategories(state).map((c, i) => link(c.id, href(c.id), c.label, `x${categoryStats(state, c.id).total}`, i + 1)).join('')}
       <button type="button" class="nav__link nav__btn" data-action="lists" data-focus-key="nav-lists" aria-haspopup="dialog"><span class="nav__icon">${icon('plus', { size: 17 })}</span><span class="nav__label">עוד רשימות</span></button>

@@ -52,13 +52,18 @@ export function createStore(adapter) {
   const back = ({ edits: _whole, ...x }) => ({ ...x, updatedAt: after([x.updatedAt, state.deleted?.[x.id] ?? ''].sort()[1]) });
   const findSw = (id) => state.starWars.find((t) => t.id === id);
 
-  /** Record when something becomes done (feeds the activity map); clear it when it's undone. */
+  /** Record when something is started and when it becomes done (the history page); clear it when it's undone. */
   function stamp(prev, next, doneStatus) {
     const wasDone = prev?.status === doneStatus;
     const isDone = next.status === doneStatus;
     if (isDone && !wasDone) next.completedAt = now();
     else if (!isDone) next.completedAt = null;
     else next.completedAt = prev.completedAt ?? next.completedAt ?? now();
+    const active = (x) => ['in_progress', 'watching'].includes(x?.status);
+    const known = prev?.startedAt ?? null;
+    // Something that was in progress before dates were kept has no start date, and does not get today's.
+    if (active(next)) next.startedAt = known ?? (active(prev) || prev?.statusBefore === 'in_progress' ? null : now());
+    else next.startedAt = isDone || next.status === 'abandoned' ? known : null;
     return next;
   }
 
@@ -115,7 +120,7 @@ export function createStore(adapter) {
     /** Undo a change of status: the status as it was, with its original date (and seasons), and nothing else. */
     revertStatus(before) {
       const list = before.category ? 'items' : 'starWars';
-      const back = (x) => ({ ...x, status: before.status, completedAt: before.completedAt, ...(before.seasons ? { seasons: before.seasons } : { statusBefore: before.statusBefore ?? null }) });
+      const back = (x) => ({ ...x, status: before.status, startedAt: before.startedAt ?? null, completedAt: before.completedAt, ...(before.seasons ? { seasons: before.seasons } : { statusBefore: before.statusBefore ?? null }) });
       if (state[list].some((x) => x.id === before.id)) commit({ ...state, [list]: state[list].map((x) => (x.id === before.id ? stampEdits(x, back(x)) : x)) }, { undo: true });
     },
     removeItem(id) {
