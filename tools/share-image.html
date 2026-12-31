@@ -22,7 +22,7 @@
   <script type="module">
     import { mountWorld } from '../js/pixel/world.js';
     import { pixelIcon } from '../js/pixel/theme.js';
-    mountWorld(document.querySelector('.world'), { onEgg() {} });
+    mountWorld(document.querySelector('.world'), { onEgg() {}, hour: 22, scale: 3 });
     // The logo is the one in the site.
     const site = new DOMParser().parseFromString(await (await fetch('../index.html')).text(), 'text/html');
     document.body.append(document.importNode(site.getElementById('logo').closest('svg'), true));

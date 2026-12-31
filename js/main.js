@@ -179,7 +179,7 @@ function pick(scope = 'all') {
 }
 
 store.subscribe((state, meta) => {
-  if (meta?.media) { current?.view.updateMedia?.(state); return; } // found online: only the time estimate changes
+  if (meta?.media) { current?.view.updateMedia?.(state); return; } // found online: no full render
   celebrate(state, meta);
   if (meta?.replaced) { navigate({ replaced: true }); return; } // full data swap: remount cleanly
   current?.view.update(state, meta);
@@ -351,7 +351,7 @@ navigate();
 setupUpdates();
 setupInstall({ onChange: () => renderNav(store.getState()) });
 
-// ---- Film lengths, book pages and episodes, for the time estimate ----
+// ---- Film lengths, book pages and episodes, for the time estimates ----
 createLengthFinder(store);
 
 // ---- Details of films, series and games, so their pages open complete ----

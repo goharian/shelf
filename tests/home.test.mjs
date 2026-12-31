@@ -7,7 +7,6 @@ import { evaluate } from '../js/data/achievements.js';
 import { isWorldOn } from '../js/data/franchises.js';
 import { mergeStates } from '../js/data/merge.js';
 import { normalizeState } from '../js/data/schema.js';
-import { backlogTime } from '../js/data/time.js';
 import { buildSoon, waitingCount } from '../js/data/releases.js';
 
 let saved = JSON.stringify(createSeedState());
@@ -15,17 +14,17 @@ const store = createStore({ load: () => JSON.parse(saved), save: (s) => { saved 
 const year = new Date().getFullYear() + 1;
 const ahsoka = [{ id: 'tv-1', type: 'tv', title: 'Ahsoka', original: 'Ahsoka', season: 2, date: `${year}-03-01`, precision: 'day', rank: 1, platforms: [] }];
 
-ok('a new visitor starts from zero', overallStats(store.getState()).total === 0 && backlogTime(store.getState()).left === 0);
+ok('a new visitor starts from zero', overallStats(store.getState()).total === 0);
 ok('and waits for nothing', buildSoon(store.getState(), ahsoka).mine.length === 0);
 const first = store.addItem({ title: 'Hades', category: 'games' });
-ok('the first item is the only one counted', overallStats(store.getState()).total === 1 && backlogTime(store.getState()).worlds.map((w) => w.id).join() === 'games');
+ok('the first item is the only one counted', overallStats(store.getState()).total === 1);
 store.addItem({ title: 'Dune', category: 'books' });
 store.addItem({ title: 'Seen', category: 'movies', status: 'completed' });
 ok('what was added last comes first, without what is finished', upNext(store.getState()).map((i) => i.title).join() === 'Dune,Hades');
 store.updateItem(first.id, { status: 'in_progress' });
 ok('nor what was started', upNext(store.getState()).map((i) => i.title).join() === 'Dune');
 store.toggleSwWatching('sw-ahsoka');
-ok('Star Wars counts once something in it was marked', overallStats(store.getState()).total === 31 && backlogTime(store.getState()).worlds.some((w) => w.id === 'starwars'));
+ok('Star Wars counts once something in it was marked', overallStats(store.getState()).total === 31);
 ok('and a new season of a series that was started is waited for', buildSoon(store.getState(), ahsoka).mine.length === 1);
 
 // ---- Taking Star Wars out of the backlog, and bringing it back
@@ -49,7 +48,7 @@ ok('and a new season of a series that was started is waited for', buildSoon(stor
   shop.toggleSwWatched('sw-ep4');
   shop.toggleSwWatching('sw-andor');
   shop.setWorld('starwars', false);
-  ok('removed: no list, nothing in progress, no hours left', !lists().includes('starwars') && lists().length === 4 && nowPlaying(now()).length === 0 && backlogTime(now()).left === 0);
+  ok('removed: no list, nothing in progress', !lists().includes('starwars') && lists().length === 4 && nowPlaying(now()).length === 0);
   ok('what was watched still counts', overallStats(now()).total === 1 && overallStats(now()).completed === 1);
   ok('and so does a trophy that was won, without those that are left', galaxy() === 'padawan');
   ok('the marks are kept', now().starWars.length === 28 && now().starWars.find((t) => t.id === 'sw-andor').status === 'watching');
@@ -82,8 +81,8 @@ ok('and a new season of a series that was started is waited for', buildSoon(stor
   const s = open(old);
   ok('podcasts and albums are not shown until added', lists(s) === 'games,books,movies,tv' && lists(open(createSeedState())) === lists(s));
   ok('nothing in them is saved any less', s.getState().items.length === 7 && normalizeState(JSON.parse(s.exportData())).items.length === 7);
-  ok('hidden: not in progress, not offered, not waited for, no hours', nowPlaying(s.getState()).length === 0 && upNext(s.getState()).map((i) => i.id).join() === 'Hades'
-    && waitingCount(s.getState()) === 0 && buildSoon(s.getState(), []).mine.length === 0 && backlogTime(s.getState()).worlds.map((w) => w.id).join() === 'games');
+  ok('hidden: not in progress, not offered, not waited for', nowPlaying(s.getState()).length === 0 && upNext(s.getState()).map((i) => i.id).join() === 'Hades'
+    && waitingCount(s.getState()) === 0 && buildSoon(s.getState(), []).mine.length === 0);
   ok('what was completed still counts', overallStats(s.getState()).completed === 3 && listItems(s.getState()).length === 4);
   ok('a trophy that was won stays, one that was not is gone', trophies(s).includes('world-albums') && !trophies(s).includes('world-podcasts'));
   s.setWorld('albums', true);

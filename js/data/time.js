@@ -1,18 +1,13 @@
-// How long things take. Pure functions: an estimate per item and the time left in the whole backlog.
+// How long things take. Pure functions: an estimate per item.
 //
 // Best source first: hours typed by the user → what was found online (state.media: film length, game length, book pages,
 // episodes × episode length) → typical length for that kind of thing (`rough: true`).
 
-import { listItems, swTitles } from './selectors.js';
-import { swStarted } from './franchises.js';
-import { CATEGORIES } from './constants.js';
 import { posterKey, showKey } from './media.js';
 
 const MIN_PER_PAGE = 1.7; // about 35 pages an hour
-const EPISODE = { tv: 45, podcasts: 45, starwars: 40 };
+const EPISODE = { tv: 45, podcasts: 45 };
 const TYPICAL = { games: 25 * 60, books: 350 * MIN_PER_PAGE, movies: 120, tv: 10 * EPISODE.tv, albums: 45 };
-const SW_FILM = 130;
-const SW_SEASON = 8 * EPISODE.starwars;
 
 // For games whose length wasn't found: approximate hours for a normal playthrough with some side content.
 const GAMES = [
@@ -66,33 +61,6 @@ export function itemTime(item, media) {
   const p = item.progress;
   const done = item.status === 'completed' ? 1 : p?.total ? Math.min(1, p.cur / p.total) : 0;
   return { total: t[0], left: t[0] * (1 - done), rough: t[1] };
-}
-
-export function swTime(t, media) {
-  let total;
-  let left;
-  let rough = false;
-  if (t.format === 'film') {
-    const found = get(media?.lengths, posterKey({ ...t, category: 'starwars' }))?.n;
-    total = left = found ?? SW_FILM;
-    rough = !found;
-  } else {
-    const s = show(media, t.title);
-    const per = t.seasons.map((_, i) => (s?.seasons?.[i] ? s.seasons[i] * (s.runtime || EPISODE.starwars) : SW_SEASON));
-    rough = !s?.runtime;
-    total = per.reduce((a, b) => a + b, 0);
-    left = per.reduce((a, b, i) => a + (t.seasons[i] ? 0 : b), 0);
-  }
-  return { total, left: t.status === 'watched' ? 0 : left, rough };
-}
-
-/** Minutes left overall and per world (abandoned items don't count), longest first. */
-export function backlogTime(state) {
-  const by = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0]));
-  for (const i of listItems(state)) if (i.status !== 'abandoned') by[i.category] += itemTime(i, state.media)?.left ?? 0;
-  if (swStarted(state)) for (const t of swTitles(state)) by.starwars += swTime(t, state.media).left;
-  const worlds = Object.entries(by).map(([id, left]) => ({ id, left })).filter((w) => w.left > 0).sort((a, b) => b.left - a.left);
-  return { left: worlds.reduce((a, w) => a + w.left, 0), worlds };
 }
 
 /** To the minute, for things whose length is known: "53 דק׳", "שעה ו-14 דק׳" */

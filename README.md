@@ -17,8 +17,9 @@ does **not** work, because browsers block ES modules on `file://`.
 
 ## Features
 
-- **Dashboard:** total, completed and in-progress counts, overall completion ring, category cards
-  with progress and poster previews, an "in progress now" list, and a Marvel card that links to
+- **Home page:** a pixel-art world whose sky follows the hour of the day, "ממשיכים מכאן" with everything in progress (a card per
+  title in the colour of its poster, with "+1", "where did I stop?" and "done"; with one or two titles it also offers what to start next),
+  a row of what comes out soon, and a row of posters for every list and every franchise that was added. The Marvel row links to
   marvelwatchlist.com.
 - **Categories:** add, edit and delete items (deleting offers undo); search by title; filter by status and
   priority; sort by status, priority, title or recently added; switch between a poster grid and a list.
@@ -30,7 +31,7 @@ does **not** work, because browsers block ES modules on `file://`.
   watched or currently watching, track seasons, and see progress for films, series and the whole franchise.
 - **Franchises:** a page per world (Middle-earth, Marvel, DC, The Witcher, Dune, Star Trek, Harry Potter, Game of Thrones, Alien and Predator, sci-fi classics, Doctor Who, games that became series, Zelda, Final Fantasy, Pokémon, Dragon Ball and Ghost in the Shell) with its books, films, series and games in a recommended order or by
   release. Ticking a title updates the same item in the normal lists, or adds it. Worlds are opt-in: a button on each card and
-  on the world's own page adds it to the backlog or removes it, and the ones added also get a card on the dashboard.
+  on the world's own page adds it to the backlog or removes it, and the ones added also get a row on the home page.
   Star Wars works the same way, and is also added once something in it is marked. What was ticked is always kept. The lists are in `js/data/franchise-lists.js`.
 - **Optional lists:** podcasts and albums are not shown until they are added, under "עוד רשימות" in the menu (on a phone, in "הרשימות שלי").
   Removing a list only hides it: its items are kept, and what was completed still counts.
@@ -38,13 +39,13 @@ does **not** work, because browsers block ES modules on `file://`.
   MusicBrainz, gpodder.net, fyyd; no API keys).
   The edit dialog can search for other posters, use an image URL, or show no poster.
 - **Progress:** games (percent), books (page), series and podcasts (episode) can record where you stopped. It shows
-  as a small bar in the quest log and on the world pages, with a quick "+1" for episodes. For series, the number of
+  as a small bar on the home page and on the world pages, with a quick "+1" for episodes. For series, the number of
   seasons and episodes is filled in from TVmaze.
 - **Coming soon:** upcoming films, series and games as one timeline, from this week to five years ahead (tabs jump between months), with a countdown to the next title you wait for and a log of dates that moved, from a list refreshed once a day. "Waiting for it" adds the title
-  to the backlog with its release date; the page says when it is out. The dashboard shows a row of other titles that come out soon.
+  to the backlog with its release date; the page says when it is out. The home page shows a row of other titles that come out soon.
   Series you started or finished are checked once a week on TVmaze and get a badge when a new season is coming or out.
   "תזכורת ביומן" (on the category pages, the coming-soon page and the item's page) adds an exact release date to Google Calendar or as an `.ics` file.
-- **Time left:** the dashboard estimates how many hours the backlog holds, per world. Film lengths come from Wikidata,
+- **How long it takes:** every item shows an estimate of its length. Film lengths come from Wikidata,
   book pages from Open Library and episode lengths from TVmaze; games use a short built-in list or a typical length.
   Any item can be given its own number of hours.
 - **Looked up once:** poster links and episode counts are saved with the data (synced and backed up), so they are
@@ -53,7 +54,7 @@ does **not** work, because browsers block ES modules on `file://`.
   and opened offline. It opens from the saved copy; a new deploy is fetched in the background and the page offers to refresh.
 - **Command bar:** `Ctrl+K` (`⌘K` on Mac) finds any item, page or action. `Enter` opens the result;
   `Ctrl+Enter` marks an item as done (with undo).
-- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` dashboard, `1`–`7` categories (as numbered in the menu), `8` franchises, `H` history,
+- **Keyboard shortcuts:** `/` search this page, `N` new item, `0` home page, `1`–`7` categories (in the order of the menu), `8` franchises, `H` history,
   `G` toggle poster grid / list, `?` list of shortcuts. They match the physical key, so they also work
   with a Hebrew keyboard layout.
 - **History:** a page (`#/history`) that works as a time machine: the posters stand one behind the other, what is open now in front, and the older
@@ -104,7 +105,7 @@ js/data/              Data layer (no DOM)
   posters.js            Poster lookup
   media.js              Posters and episode counts found online, saved with the data
   releases.js           The upcoming list, release dates and matching with the backlog
-  time.js               Time estimates per item and for the backlog
+  time.js               Time estimates per item
   lengths.js            Background lookup of film lengths, book pages and episode lengths
   progress.js           Progress inside an item (page / episode / percent)
   titles.js             How names are shown (albums: artist first)
@@ -124,12 +125,13 @@ js/data/              Data layer (no DOM)
 js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
                         picker.js = "what now?" slot machine, wave.js = the line of time in the history, celebrate.js = level-up and unlocks,
-                        progressDialog.js = "where did I stop?", install.js = install as an app)
-js/views/             privacy.js, credits.js, dashboard.js, category.js, starwars.js, trophies.js (trophy room),
+                        progressDialog.js = "where did I stop?", install.js = install as an app,
+                        strip.js = a row that scrolls sideways, tone.js = the main colour of a poster)
+js/views/             privacy.js, credits.js, dashboard.js (home page; its parts are homeContinue.js and homeWorlds.js), category.js, starwars.js, trophies.js (trophy room),
                         history.js (the time machine: what was finished and what is open),
                         pagetop.js (banner + page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
-                        sprites.js, art.js, world.js (save-point panorama), dioramas.js
+                        sprites.js, art.js, world.js (the home page's world, by the hour), dioramas.js
                         (world cards), scenes.js + banner.js (per-page banners and easter eggs),
                         empties.js (empty-page scenes), theme.js (world tints and icons), hall.js (trophy-room hall)
 ```
