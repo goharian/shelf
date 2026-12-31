@@ -60,7 +60,7 @@ const template = () => `
     <section class="hworlds" data-ref="worlds" aria-label="העולמות"></section>`;
 
 export function mountDashboard(root, { store, toggleDone, openEntity, pick, progress, releases, sync }) {
-  root.classList.add('view--home');
+  root.classList.add('view--clean');
   root.innerHTML = template();
   const ref = (name) => root.querySelector(`[data-ref="${name}"]`);
   const going = mountContinue(ref('continue'), store);
@@ -150,7 +150,7 @@ export function mountDashboard(root, { store, toggleDone, openEntity, pick, prog
     updateMedia() { going.updateMedia(); },
     summonDragon() { world.summonDragon(); },
     destroy() {
-      root.classList.remove('view--home');
+      root.classList.remove('view--clean');
       root.removeEventListener('click', onClick);
       worlds.destroy();
       stopReleases();

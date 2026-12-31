@@ -22,7 +22,8 @@ does **not** work, because browsers block ES modules on `file://`.
   a row of what comes out soon, and a row of posters for every list and every franchise that was added. The Marvel row links to
   marvelwatchlist.com.
 - **Categories:** add, edit and delete items (deleting offers undo); search by title; filter by status and
-  priority; sort by status, priority, title or recently added; switch between a poster grid and a list.
+  priority; sort by status, priority, title or recently added; switch between a poster grid and a list. What is in progress is a card,
+  as on the home page. "⋯" on a title changes its status, edits it, adds a calendar reminder or removes it.
 - **Item page:** every item has its own page with a large poster, a short summary (Hebrew Wikipedia when there is an
   article, otherwise English Wikipedia or TVmaze), a trailer search, rating, progress and notes that save themselves.
 - **Title suggestions:** while typing a name in the add form, matching titles appear with a poster and a year
@@ -126,10 +127,11 @@ js/ui/                Shared UI (components, dialogs, toasts, sidebar, backup,
                         palette.js = command bar, dialogue.js = easter-egg dialogue box and 8-bit sounds,
                         picker.js = "what now?" slot machine, wave.js = the line of time in the history, celebrate.js = level-up and unlocks,
                         progressDialog.js = "where did I stop?", install.js = install as an app,
-                        strip.js = a row that scrolls sideways, tone.js = the main colour of a poster)
+                        strip.js = a row that scrolls sideways, tone.js = the main colour of a poster,
+                        progressCard.js = the card of a title in progress, itemMenu.js = the "⋯" menu on the list pages)
 js/views/             privacy.js, credits.js, dashboard.js (home page; its parts are homeContinue.js and homeWorlds.js), category.js, starwars.js, trophies.js (trophy room),
                         history.js (the time machine: what was finished and what is open),
-                        pagetop.js (banner + page head)
+                        pagetop.js (the scenes at the top of the pages, and the page head)
 js/pixel/             Pixel-art engine: pixel.js (canvas helpers, shared animation clock),
                         sprites.js, art.js, world.js (the home page's world, by the hour), dioramas.js
                         (world cards), scenes.js + banner.js (per-page banners and easter eggs),

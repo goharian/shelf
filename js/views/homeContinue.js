@@ -4,50 +4,25 @@
 
 import { CATEGORY_MAP } from '../data/constants.js';
 import { resolvePoster } from '../data/posters.js';
-import { PROGRESS_UNITS, progressView } from '../data/progress.js';
 import { nowPlaying, upNext } from '../data/selectors.js';
 import { displayTitle } from '../data/titles.js';
 import { hydratePosters, poster, refreshSeasons, seasonsTag } from '../ui/components.js';
 import { esc, renderInto } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
+import { moveOn, stopHTML, tintCards, whereOf } from '../ui/progressCard.js';
 import { strip, wireStrips } from '../ui/strip.js';
-import { posterTone } from '../ui/tone.js';
 import { diceIcon } from '../pixel/theme.js';
 
 const href = (id) => `#/i/${encodeURIComponent(id)}`;
 
-/** Where it was stopped, in words, and how much is done (null when unknown). */
-function whereOf(e) {
-  if (e.kind === 'sw') { // seasons are ticked on the Star Wars page
-    if (e.format !== 'series' || e.seasons.length < 2) return null;
-    const done = e.seasons.filter(Boolean).length;
-    return { text: `עונות ${done} מתוך ${e.seasons.length}`, percent: Math.round((done / e.seasons.length) * 100) };
-  }
-  const unit = PROGRESS_UNITS[e.category];
-  const p = unit && progressView(e);
-  if (!p) return null;
-  const text = !p.cur && unit.step === 1 ? `מתחילים מ${unit.label} 1`
-    : p.where !== p.text || !p.total || unit.fixedTotal ? p.where
-      : `${unit.label} ${p.cur} מתוך ${p.total}`;
-  return { text, percent: p.percent, atEnd: p.atEnd };
-}
-
 function details(e, media) {
   const id = esc(e.id);
   const name = esc(displayTitle(e));
-  const unit = e.kind === 'sw' ? null : PROGRESS_UNITS[e.category];
   const at = whereOf(e);
-  const main = !unit ? ''
-    : unit.step === 1 && !at?.atEnd
-      ? `<button type="button" class="cbtn cbtn--main" data-action="progress-bump" data-id="${id}" data-focus-key="bump-${id}" aria-label="עוד ${unit.label}: ${name}"><bdi dir="ltr">+1</bdi> ${unit.label}</button>`
-      : `<button type="button" class="cbtn cbtn--main" data-action="progress" data-id="${id}" data-focus-key="set-${id}" aria-label="עדכון התקדמות: ${name}">${at ? 'עדכון' : 'איפה עצרתי?'}</button>`;
-  const where = !at ? '' : unit
-    ? `<button type="button" class="ccard__where" data-action="progress" data-id="${id}" data-focus-key="prog-${id}" title="עדכון התקדמות" aria-label="עדכון התקדמות: ${name}, ${at.text}">${at.text}</button>`
-    : `<span class="ccard__where">${at.text}</span>`;
   return `<a class="ccard__title" href="${href(e.id)}" data-focus-key="open-${id}" title="${name}" dir="auto">${name}</a>
       <span class="ccard__kind">${CATEGORY_MAP[e.category].singular ?? CATEGORY_MAP[e.category].label}${seasonsTag(e, media, 'ccard__seasons')}</span>
-      <div class="ccard__at">${where}${at?.percent != null ? `<span class="ccard__bar" role="progressbar" aria-valuenow="${at.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="התקדמות"><i style="width:${at.percent ? Math.max(3, at.percent) : 0}%"></i></span>` : ''}</div>
-      <div class="ccard__acts">${main}<button type="button" class="cbtn" data-action="quest-done" data-kind="${e.kind}" data-id="${id}" data-focus-key="done-${id}" aria-label="סיימתי: ${name}">${icon('check', { size: 16 })} סיימתי</button></div>`;
+      ${stopHTML(e, at)}
+      <div class="ccard__acts">${moveOn(e, at)}<button type="button" class="cbtn" data-action="quest-done" data-kind="${e.kind}" data-id="${id}" data-focus-key="done-${id}" aria-label="סיימתי: ${name}">${icon('check', { size: 16 })} סיימתי</button></div>`;
 }
 
 const card = (e, media) => `<li class="ccard" data-card="${esc(e.id)}">
@@ -98,15 +73,7 @@ export function mountContinue(root, store) {
     tint();
   }
 
-  /** Each card takes its colour from its poster. */
-  function tint() {
-    for (const e of nowPlaying(store.getState())) {
-      posterTone(e).then((c) => {
-        const el = c && root.querySelector(`[data-card="${CSS.escape(e.id)}"]`);
-        if (el) { el.style.setProperty('--tone', c.tone); el.style.setProperty('--light', c.light); }
-      });
-    }
-  }
+  const tint = () => tintCards(root, nowPlaying(store.getState()));
   draw();
   return {
     update: draw,

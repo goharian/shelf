@@ -259,6 +259,7 @@ function toggleDone(kind, id) {
 
 /** "New item" from anywhere: the page's own button, or the dialog itself where there is none. */
 async function addNew() {
+  if (current?.view.add) { current.view.add(); return; }
   const button = el.view.querySelector('[data-action="add"]');
   if (button) { button.click(); return; }
   const here = CATEGORY_MAP[current?.nav];

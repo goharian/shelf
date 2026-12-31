@@ -1,15 +1,14 @@
-// The top of every category page: an animated pixel banner for that world (with easter eggs) and
-// the page head (icon, title, progress, add button).
+// The top of the pages of lists and franchises: an animated pixel scene of that world, with easter eggs.
+// Franchises and Star Wars have a page head under it (icon, title, progress, buttons).
 
 import { CATEGORY_MAP } from '../data/constants.js';
-import { icon } from '../ui/icons.js';
 import { say, chiptune } from '../ui/dialogue.js';
 import { SCENES } from '../pixel/scenes.js';
 import { mountBanner } from '../pixel/banner.js';
 import { TINT, worldLogo, segBar, setSeg } from '../pixel/theme.js';
 
-/** `button` replaces the add button. */
-export function pagetopHTML(id, { addLabel, label = CATEGORY_MAP[id]?.label, button }) {
+/** `button` = the HTML of the buttons in the page head. */
+export function pagetopHTML(id, { label = CATEGORY_MAP[id]?.label, button }) {
   const scene = SCENES[id];
   return `
     <div class="pagetop reveal" style="--tint:${TINT[id]}">
@@ -27,7 +26,7 @@ export function pagetopHTML(id, { addLabel, label = CATEGORY_MAP[id]?.label, but
           <div class="pagehead__nums" data-ref="head-nums"></div>
           ${segBar(0, 30)}
         </div>
-        ${button ?? `<button type="button" class="px-btn px-btn--primary" data-action="add">+ ${addLabel}</button>`}
+        ${button}
       </section>
     </div>`;
 }
@@ -48,16 +47,14 @@ export function mountPagetop(root, id) {
   return mountBanner(root.querySelector('.banner'), SCENES[id], { say, extras: { chiptune } });
 }
 
-// ---- On a phone the filters wait behind one button (a wide screen shows them all, and no button) ----
-export const filterButton = () => `<button type="button" class="px-btn toolbar__more" data-action="filters" data-ref="filters" aria-expanded="false" aria-controls="filters">${icon('filter', { size: 16 })}<span>סינון</span><b class="num"></b></button>`;
-export function updateFilterButton(root, active) {
-  const b = root.querySelector('[data-ref="filters"]');
-  b.querySelector('b').textContent = active || '';
-  b.classList.toggle('is-on', active > 0);
-}
-export function toggleFilters(root) {
-  const b = root.querySelector('[data-ref="filters"]');
-  const open = b.getAttribute('aria-expanded') !== 'true';
-  b.setAttribute('aria-expanded', String(open));
-  b.closest('.toolbar').classList.toggle('is-open', open);
-}
+// ---- The top of a list page: the same scene from edge to edge, and the title in its sky ----
+export const headHTML = (id, label) => `
+    <header class="world lhead" aria-label="${SCENES[id].place}">
+      <canvas data-layer="bg" aria-hidden="true"></canvas>
+      <canvas data-layer="front" aria-hidden="true"></canvas>
+      <canvas data-layer="ground" aria-hidden="true"></canvas>
+      <div class="world__spots banner__spots" aria-hidden="true"></div>
+      <div class="world__title"><h1>${label}</h1><p class="world__sub" data-ref="sub"></p></div>
+    </header>`;
+
+export const mountHead = (root, id) => mountBanner(root.querySelector('.lhead'), SCENES[id], { say, extras: { chiptune }, scale: 2, ground: '#140f1c' });

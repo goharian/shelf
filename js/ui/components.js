@@ -208,7 +208,7 @@ export function askBeforeRemove() {
     ask(bin, id) {
       stop?.();
       if (!window.matchMedia('(max-width: 720px), (hover: none)').matches) return false;
-      const bar = bin.closest('.tile__bar, .sw-item__tools');
+      const bar = bin.closest('.sw-item__tools');
       const before = bar.innerHTML;
       bar.classList.add('is-asking');
       bar.innerHTML = `<button type="button" class="tile__yes" data-action="delete-yes" data-id="${esc(id)}">${icon('trash', { size: 14 })}<span>להסיר?</span></button><button type="button" class="tile__no" data-action="delete-no">לא</button>`;
