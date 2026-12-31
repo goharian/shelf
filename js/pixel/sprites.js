@@ -278,6 +278,24 @@ export const ARMOR_FLYER = {
   rows: ['.yr.....', 'wyrrrrrr', '.rrrryrr', '.....rr.'],
 };
 
+// A grey wizard with a pointed hat, a long beard and a staff (faces right).
+export const WIZARD = {
+  pal: { g: '#8d92a2', d: '#666b7c', H: '#747a8e', s: '#e0b08a', k: '#1c1a24', b: '#eceaf0', w: '#8a5c36', l: '#dff0ff' },
+  rows: ['...HH......', '...HHH.....', '...HHHH..l.', '..HHHHH..w.', 'HHHHHHHHHw.', '..bssks..w.', '..bbsss..w.', '..bbbbb..w.', '.gdbbbbg.w.', '.ggdbbbggs.', '.gggdbbg.w.', '.ggggdg..w.', '.ggdggg..w.', '.ggdgggg.w.', '.ggdgggg.w.', 'gggdggggg..'],
+};
+
+// A big, quiet spirit of the forest, larger than the people.
+export const SPIRIT = (blink) => ({
+  pal: { G: '#858d9b', L: '#e6e0ca', d: '#858d9b', w: blink ? '#858d9b' : '#ffffff', k: '#15131c' },
+  rows: ['....G.......G....', '...GGG.....GGG...', '...GGG.....GGG...', '....GG.....GG....', '....GGGGGGGGG....', '...GGGGGGGGGGG...', '..GGwwGGGGGwwGG..', '..GGwkGkkkGkwGG..', '..GGGGGGGGGGGGG..', '..GGGGGGGGGGGGG..', '.GGGGLLLLLLLGGGG.', '.GGGLLLdLdLLLGGG.', 'GGGLLdLLdLLdLLGGG', 'GGGLLLLLLLLLLLGGG', 'GGGLLLLLLLLLLLGGG', 'GGGLLLLLLLLLLLGGG', '.GGGLLLLLLLLLGGG.', '.GGGGLLLLLLLGGGG.', '..GGGG.....GGGG..'],
+});
+
+// A boy with wild hair riding a golden cloud (faces left).
+export const CLOUD_BOY = {
+  pal: { k: '#1a1620', s: '#e8b48a', o: '#ee7a2c', b: '#2f55b0', y: '#f2c14e', Y: '#ffe59a', c: '#c8923a' },
+  rows: ['....k.k.k........', '....kkkkkk.......', '...kskkkkkk......', '....sssskk.......', '.....sss.........', '....oobooo.......', '...soooooso......', '....bbbbb........', '....ooooo........', '..yyYYYYyyy......', '.yYYYYYYYYyyy.yy.', 'yyYYYYyyyyyyyyy.y', '..cccccccccc.cc..'],
+};
+
 /** A die (showing five) for the "what now?" picker. */
 export const DICE = {
   pal: { d: '#5a4e6b', l: '#f3ecdc', k: '#14111d' },

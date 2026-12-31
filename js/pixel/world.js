@@ -1,6 +1,6 @@
 // The header panorama: one world where every fandom has a corner, at the hour it is now.
-// Right → left (RTL reading order): forest & campfire, castle & wizard tower, a meadow with a chest,
-// a neon city with a rooftop vigilante, desert dunes with a sandworm and a droid.
+// Right → left (RTL reading order): forest & campfire, castle & wizard tower, a meadow with a chest and the hero who found it,
+// a neon city with a rooftop vigilante, a wall-crawler and a blue box, desert dunes with a sandworm and a droid.
 // Five canvases: far (sky) and mid (silhouettes) change with the hour and have parallax; clouds, front and fx are animated.
 
 import { makeRng, setup, rect, px, sprite, ditherSky, circle, ring, text, animate, reducedMotion } from './pixel.js';
@@ -52,8 +52,7 @@ export function inkAt(hour, from, to) {
 
 // Who comes to the fire for each list, and where they stand. The hunter keeps it burning.
 const HAT = { rows: S.HAT_MAN.rows, pal: Object.fromEntries(Object.entries(S.HAT_MAN.pal).map(([c, h]) => [c, parseInt(h.slice(1, 3), 16) < 64 ? '#3d3850' : h])) };
-const REX = { rows: S.TREX.rows, pal: { ...S.TREX.pal, k: '#4a7a42' } };
-const GUESTS = { games: [S.SPARTAN, -27], tv: [HAT, -39], books: [S.OWL, 21], movies: [REX, -63], podcasts: [S.GOLD_DROID, -71], albums: [S.DROID(0), -81] };
+const GUESTS = { games: [S.SPARTAN, -27], tv: [HAT, -39], books: [S.OWL, 21], movies: [S.WIZARD, -53], podcasts: [S.GOLD_DROID, -62], albums: [S.DROID(0), -81] };
 
 const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 
@@ -202,19 +201,20 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
     while (x < c1) {
       const w = 6 + Math.floor(rng() * 8);
       let h = 16 + Math.floor(rng() * 26);
-      if (Math.abs(x - X(0.33)) < 6) h = 48;
+      if (!tallest.h && x + w >= X(0.33)) h = 48; // exactly one, at every width
       const col = tone(['#15111f', '#1d172c', '#120f1b'][idx % 3], 'wall');
       rect(ctx, x, G - h, w, h + 1, col);
       const inset = Math.floor((w - (Math.floor((w - 2) / 3) * 3 - 1)) / 2);
       for (let wy = G - h + 3; wy < G - 4; wy += 4) for (let wx = x + inset; wx + 2 < x + w; wx += 3) { const q = lamp(); rect(ctx, wx, wy, 2, 2, q < awake ? (q * 97 % 1 < 0.8 ? '#ffc765' : '#8fd6ee') : mix(col, P.dark > 0.4 ? '#4a3f68' : '#cfe4f0', 0.22)); }
       if (rng() < 0.4) rect(ctx, x + Math.floor(w / 2), G - h - 4, 1, 4, tone('#231c33', 'wall'));
-      if (h === 48) tallest = { x: x + Math.floor(w / 2), y: G - h };
+      if (h === 48) tallest = { x: x + Math.floor(w / 2), y: G - h, h, end: x + w };
       if (idx === 2) geo.signs.push({ kind: 'v', x: x + w, y: G - h + 5 });
       if (idx === 5 && w >= 8) geo.signs.push({ kind: 'h', x: x + Math.floor(w / 2) - 8, y: G - h - 8 });
       x += w + (rng() < 0.3 ? 1 : 0);
       idx += 1;
     }
     if (!geo.signs.some((s) => s.kind === 'h')) geo.signs.push({ kind: 'h', x: X(0.27), y: G - 40 });
+    geo.ledge = [tallest.end, tallest.y + 3];
     geo.roof = tallest;
     if (geo.signs.some((q) => q.kind === 'h' && q.x < tallest.x + 8 && q.x + 17 > tallest.x - 4 && q.y > tallest.y - 14 && q.y < tallest.y)) geo.roof = { x: tallest.x, y: tallest.y - 8 }; // he stands on the sign, not in front of it
     // Hill + castle.
@@ -344,7 +344,16 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
     // Rooftop vigilante, cape in the wind.
     const v = S.VIGILANTE[Math.floor(f / 6) % 2];
     sprite(ctx, v.rows, v.pal, geo.roof.x - 4, geo.roof.y - 13);
+    // A wall-crawler hangs from a ledge of the same building.
+    {
+      const [lx, ly] = geo.ledge; const long = 9 + Math.round(Math.sin(f / 22) * 2);
+      rect(ctx, lx, ly, 5, 1, tone('#231c33', 'wall'));
+      rect(ctx, lx + 4, ly + 1, 1, long, '#e9e4f0');
+      sprite(ctx, S.SPIDER_HERO.rows, S.SPIDER_HERO.pal, lx + 1, ly + 1 + long);
+    }
     ctx.drawImage(groundCache, 0, 0);
+    // The blue box has landed at the end of the street.
+    if (V > 380) { const b = S.POLICE_BOX(f % 24 < 12); sprite(ctx, b.rows, b.pal, X(0.4375) - 6, G - 19); }
     // Campfire + sparks + hunter.
     const fx = geo.fire;
     const blaze = 0.62 + 0.38 * P.dark;
@@ -363,10 +372,14 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
       if (id === 'books') { rect(ctx, fx + 21, G - 6, 7, 6, '#4a2f1d'); rect(ctx, fx + 21, G - 6, 7, 1, '#7a5232'); }
       sprite(ctx, g.rows, g.pal, fx + dx, G - g.rows.length - (id === 'books' ? 6 : 0), { flip: id === 'games' });
     }
-    // Chest (sometimes a mimic).
+    // The spirit stands at the edge of the forest, beside the last guest, when there is room.
+    const edge = fx + Math.min(-15, ...cast.map((id) => GUESTS[id]?.[1] ?? 0));
+    if (edge - 20 > geo.chest + 24) { const g = S.SPIRIT(f % 53 < 2); sprite(ctx, g.rows, g.pal, edge - 20, G - g.rows.length); }
+    // Chest (sometimes a mimic), and the hero who found it.
     const chx = geo.chest;
     if (state.mimic) sprite(ctx, S.MIMIC.rows, S.MIMIC.pal, chx, G - 12 - (f % 4 < 2 ? 1 : 0));
     else sprite(ctx, S.CHEST.rows, S.CHEST.pal, chx, G - 8);
+    if (geo.chest + 25 < edge) sprite(ctx, S.HERO.rows, S.HERO.pal, geo.chest + 14, G - 13);
     // A capture ball resting in the grass.
     sprite(ctx, S.BALL.rows, S.BALL.pal, X(V < 260 ? 0.42 : 0.615), G - 7);
     // Droid on the sand.
@@ -395,6 +408,9 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
       sprite(ctx, ship.rows, ship.pal, x, y);
       px(ctx, x - 2, y + 3, '#ffad42'); px(ctx, x - 5, y + 3, '#7a4a2a');
     }
+    // And a boy on a golden cloud, the other way.
+    const cb = f % 260 - 120;
+    if (cb >= 0 && cb < 110) sprite(ctx, S.CLOUD_BOY.rows, S.CLOUD_BOY.pal, W + 10 - ((W + 40) * cb) / 110, (small ? 52 : 38) + Math.round(Math.sin(cb / 7) * 2));
     // The hour colours everybody, and the fire warms whoever sits by it.
     ctx.globalCompositeOperation = 'source-atop';
     const [light, much] = P.dark > 0.7 ? ['#120c3a', 0.26] : P.dark > 0.2 ? ['#d0503c', 0.16] : ['#ffffff', 0];
