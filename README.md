@@ -17,7 +17,7 @@ does **not** work, because browsers block ES modules on `file://`.
 
 ## Features
 
-- **Home page:** a pixel-art world whose sky follows the hour of the day, "ממשיכים מכאן" with everything in progress (a card per
+- **Home page:** a pixel-art world whose sky follows the hour of the day (and the title's colour follows the sky), "ממשיכים מכאן" with everything in progress (a card per
   title in the colour of its poster, with "+1", "where did I stop?" and "done"; with one or two titles it also offers what to start next),
   a row of what comes out soon, and a row of posters for every list and every franchise that was added. The Marvel row links to
   marvelwatchlist.com.

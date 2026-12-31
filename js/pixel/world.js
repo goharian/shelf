@@ -28,6 +28,28 @@ function paletteAt(hour) {
   return { sky: a.sky.map((c, k) => mix(c, b.sky[k], t)), far: mix(a.far, b.far, t), near: mix(a.near, b.near, t), wall: pair('wall'), tree: pair('tree'), sand: pair('sand'), grass: pair('grass'), dark: a.dark + (b.dark - a.dark) * t };
 }
 
+// Where each colour of the sky begins, as a part of the height.
+const skyMarks = (P) => [[0, P.sky[0]], [0.2, P.sky[1]], [0.38, P.sky[2]], [0.52, P.sky[3]], [0.66, P.sky[4]], [1, P.sky[4]]];
+const RIDGE = 0.5; // the highest the far mountains reach
+
+const luminance = (c) => { const [r, g, b] = rgb(c).map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const INKS = ['#fff8e8', '#14111d'];
+/**
+ * The colour a line of text needs at this hour, and its weakest contrast. The line is between `from` and `to`, parts of the height.
+ * `edge`: an outline, for when half of the line is on a bright sky and half on a dark mountain, and no colour suits both.
+ */
+export function inkAt(hour, from, to) {
+  const P = paletteAt(hour); const marks = skyMarks(P); const behind = to > RIDGE ? [P.far] : [];
+  for (let k = 0; k <= 4; k += 1) {
+    const y = Math.min(1, Math.max(0, from + ((to - from) * k) / 4));
+    let i = 0; while (i < marks.length - 2 && y >= marks[i + 1][0]) i += 1;
+    behind.push(mix(marks[i][1], marks[i + 1][1], (y - marks[i][0]) / (marks[i + 1][0] - marks[i][0])));
+  }
+  const [best] = INKS.map((ink) => ({ ink, contrast: Math.min(...behind.map((c) => contrast(ink, c))) })).sort((a, b) => b.contrast - a.contrast);
+  return best.contrast < 3 ? { ...best, ink: INKS[0], edge: INKS[1] } : { ...best, edge: null };
+}
+
 // Who comes to the fire for each list, and where they stand. The hunter keeps it burning.
 const HAT = { rows: S.HAT_MAN.rows, pal: Object.fromEntries(Object.entries(S.HAT_MAN.pal).map(([c, h]) => [c, parseInt(h.slice(1, 3), 16) < 64 ? '#3d3850' : h])) };
 const REX = { rows: S.TREX.rows, pal: { ...S.TREX.pal, k: '#4a7a42' } };
@@ -71,12 +93,28 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
     drawMid(ctxM);
     groundCache = drawGround();
     placeSpots();
+    inkTitle();
     drawFront(lastFrame);
+  }
+
+  // Every line of the title takes the colour that reads best on the sky behind it.
+  function inkTitle() {
+    const title = host.querySelector('.world__title'); if (!title) return;
+    const top = far.getBoundingClientRect().top; const { left } = host.getBoundingClientRect();
+    const at = (y) => (y - top) / (H * scale);
+    for (const line of title.children) {
+      const r = line.getBoundingClientRect(); if (!r.height) continue;
+      const { ink, edge } = inkAt(clock, at(r.top), at(r.bottom));
+      line.style.color = ink;
+      line.style.textShadow = edge ? ['1px 0', '-1px 0', '0 1px', '0 -1px'].map((d) => `${d} ${edge}`).join() : '';
+    }
+    const box = title.getBoundingClientRect();
+    geo.title = [(box.left - left) / scale + 4, (box.right - left) / scale + 4];
   }
 
   // ---------------- far: sky, stars, moon, black hole, mountains ----------------
   function drawFar(ctx) {
-    const marks = [[0, P.sky[0]], [0.2, P.sky[1]], [0.38, P.sky[2]], [0.52, P.sky[3]], [0.66, P.sky[4]], [1, P.sky[4]]];
+    const marks = skyMarks(P);
     const shades = [];
     for (let k = 0; k < marks.length - 1; k += 1) for (let q = 0; q < 4; q += 1) shades.push([marks[k][0] + ((marks[k + 1][0] - marks[k][0]) * q) / 4, mix(marks[k][1], marks[k + 1][1], q / 4)]);
     ditherSky(ctx, 0, 0, W, H, [...shades, marks.at(-1)]);
@@ -275,8 +313,11 @@ export function mountWorld(host, { onEgg, cast = [], hour = null, scale = 2 }) {
     for (let i = 0; i < Math.ceil(V / 90) + 1; i += 1) {
       const rows = CLOUDS[i % CLOUDS.length]; const span = W + 60;
       const x = Math.round((i * 97 + f * (0.03 + (i % 3) * 0.012)) % span) - 45; const y = (V < 260 || small ? 50 : 37) + ((i * 7) % 13);
+      // A cloud thins out before it passes behind the title.
+      if (geo.title) ctxS.globalAlpha = Math.min(1, Math.max(0, Math.max(geo.title[0] - x - rows.at(-1)[1], x - geo.title[1]) / 24));
       rows.forEach(([o, w], k) => rect(ctxS, x + o, y + k * 2 - rows.length * 2, w, 2, k === rows.length - 1 ? under : cloud));
     }
+    ctxS.globalAlpha = 1;
     // A few birds by day, fireflies at the edge of the forest by night.
     if (P.dark < 0.4) for (let i = 0; i < 3; i += 1) {
       const x = ((f * 0.35 + 60) % (W + 160)) - 20 - i * 7; const y = 50 + (i % 2) * 4 + Math.round(Math.sin(f / 30) * 2); const up = Math.floor(f / 4 + i) % 2;

@@ -8,6 +8,16 @@ import { isWorldOn } from '../js/data/franchises.js';
 import { mergeStates } from '../js/data/merge.js';
 import { normalizeState } from '../js/data/schema.js';
 import { buildSoon, waitingCount } from '../js/data/releases.js';
+import { inkAt } from '../js/pixel/world.js';
+
+// The title of the world at every quarter of an hour: heading, line below it, and the heading on a phone.
+const hours = Array.from({ length: 96 }, (_, i) => i / 4);
+for (const [name, from, to] of [['heading', 0.11, 0.28], ['line below', 0.3, 0.41], ['phone heading', 0.48, 0.6]]) {
+  const weak = hours.filter((h) => { const t = inkAt(h, from, to); return t.contrast < 3 && !t.edge; });
+  ok(`the ${name} can be read at any hour`, !weak.length, weak.join());
+}
+ok('dark text by day, light text by night', inkAt(12, 0.11, 0.28).ink === '#14111d' && inkAt(23, 0.11, 0.28).ink === '#fff8e8');
+ok('an outline only where no colour is enough', hours.every((h) => !inkAt(h, 0.11, 0.41).edge || inkAt(h, 0.11, 0.41).contrast < 3) && !inkAt(12, 0.48, 0.6).edge && Boolean(inkAt(17.75, 0.48, 0.6).edge));
 
 let saved = JSON.stringify(createSeedState());
 const store = createStore({ load: () => JSON.parse(saved), save: (s) => { saved = JSON.stringify(s); return true; } });
